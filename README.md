@@ -22,7 +22,7 @@ This repository contains the core server files and configurations. It includes f
 <br>
 
 # Installation/Configuration
-If everything is done right in the setup and build of the [Server Source](https://github.com/d1str4ught/m2dev-server-src), this process should be quick and easy! If you haven't yet setup your Server Source, **now is the chance to do so as it is a required step to continue!**
+If everything is done right in the setup and build of the [Server Source](https://github.com/itsketz/m2dev-server-src), this process should be quick and easy! If you haven't yet setup your Server Source, **now is the chance to do so as it is a required step to continue!**
 
 Below you will find a comprehensive guide on how to configure all the necessary components from scratch.
 
@@ -37,10 +37,10 @@ This guide also uses the latest versions for all software demonstrated as of its
 ### 📋 Order of projects configuration
 If one or more of the previous items is not yet configured please come back to this section after you complete their configuration steps.
 
->  - ✅ [M2Dev Server Source](https://github.com/d1str4ught/m2dev-server-src)
->  - ▶️ [M2Dev Server](https://github.com/d1str4ught/m2dev-server)&nbsp;&nbsp;&nbsp;&nbsp;[**YOU ARE HERE**]
->  - ⏳ [M2Dev Client Source](https://github.com/d1str4ught/m2dev-client-src)
->  - ⏳ [M2Dev Client](https://github.com/d1str4ught/m2dev-client)&nbsp;&nbsp;&nbsp;&nbsp;[**ALSO CONTAINS ADDITIONAL INFORMATION FOR POST-INSTALLATION STEPS**]
+>  - ✅ [M2Dev Server Source](https://github.com/itsketz/m2dev-server-src)
+>  - ▶️ [M2Dev Server](https://github.com/itsketz/m2dev-server)&nbsp;&nbsp;&nbsp;&nbsp;[**YOU ARE HERE**]
+>  - ⏳ [M2Dev Client Source](https://github.com/itsketz/m2dev-client-src)
+>  - ⏳ [M2Dev Client](https://github.com/itsketz/m2dev-client)&nbsp;&nbsp;&nbsp;&nbsp;[**ALSO CONTAINS ADDITIONAL INFORMATION FOR POST-INSTALLATION STEPS**]
 
 <br>
 
@@ -75,7 +75,7 @@ First things first, find a folder of your choosing where you will be cloning the
   > ```
   > mkdir /usr/home/game
   > cd /usr/home/game
-  > git clone https://github.com/d1str4ught/m2dev-server.git .
+  > git clone https://github.com/itsketz/m2dev-server.git .
   > ```
   > Mind the `.` in the end of the last command.
   >
@@ -444,7 +444,7 @@ First things first, find a folder of your choosing where you will be cloning the
   > The, execute this command:
   >
   > ```
-  > git clone https://github.com/d1str4ught/m2dev-server.git
+  > git clone https://github.com/itsketz/m2dev-server.git
   > ```
   >
   > <br>
@@ -771,6 +771,6 @@ After finishing this part, you should now have knowledge of:
 <br>
 
 ## Next steps
-After following either the **FreeBSD** method or the **Windows** method, you should be ready to proceed to cloning, building and distributing the [Client Source project](https://github.com/d1str4ught/m2dev-client-src)
+After following either the **FreeBSD** method or the **Windows** method, you should be ready to proceed to cloning, building and distributing the [Client Source project](https://github.com/itsketz/m2dev-client-src)
 
-⭐ **NEW**: We are now on Discord, feel free to [check us out](https://discord.gg/ETnBChu2Ca)!
+⭐ **NEW**: We are now creating a Discord, feel free to [check us out](https://discord.gg/)!
