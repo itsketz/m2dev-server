@@ -1,0 +1,236 @@
+# STRUKTUR – Bestandsaufnahme `m2dev-server-src` + `m2dev-server`
+
+> Liegt inhaltsgleich in **beiden** Server-Repositories unter `Documents/STRUKTUR.md` (Branch `ki`).
+> Zugehörig: `Documents/WORKFLOW.md`, `Documents/TODO.md` (IDs wie `[2d-02]`), `Documents/DONE.md`.
+> Stand: 11.12.2026, Basis `m2dev-server-src@ff37302`, `m2dev-server@baece27`. Reine Bestandsaufnahme, nichts geändert.
+> Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
+
+---
+
+## Inhalt
+
+1. [Gesamtüberblick & Zusammenspiel](#1-gesamtüberblick--zusammenspiel)
+2. [Build-System, Toolset & Dependencies](#2-build-system-toolset--dependencies)
+3. [Verzeichnis- & Modulstruktur](#3-verzeichnis---modulstruktur)
+4. [Kern-Systeme & Datenflüsse](#4-kern-systeme--datenflüsse)
+5. [Hotspots](#5-hotspots)
+6. [Abgleich mit dem Client](#6-abgleich-mit-dem-client)
+
+---
+
+## 1. Gesamtüberblick & Zusammenspiel
+
+| Repo | Inhalt | Größe |
+|---|---|---|
+| `m2dev-server-src` | C++-Quellcode: `game` (Auth + Spielkanäle), `db` (DB-Cache-Server), `qc` (Quest-Compiler), Bibliotheken, eingebettete Lua 5.0.3, Vendor-Libs | ~180k LOC eigener Code (davon `game` 133k), 458 Build-Schritte |
+| `m2dev-server` | Laufzeitverzeichnis: Python-Verwaltungsskripte, `share/` (Konfiguration, Spieldaten, Karten, Quests, Locale), SQL-Dumps | ~7.300 Dateien, ~77 MB |
+
+### Prozesse zur Laufzeit
+
+```
+                 Client (m2dev-client)
+                    │ TCP 11000            │ TCP 110xy (Kanal x, Core y)
+                    ▼                      ▼
+             ┌──────────────┐       ┌───────────────────────┐
+             │ game (Auth)  │       │ game (channelX_coreY) │ × 13  (Kanal 1–4 × 3 Cores + Kanal 99)
+             │ AUTH_SERVER  │◄─P2P─►│  MAP_ALLOW: Karten     │◄─P2P 120xy─► andere Cores
+             └──────┬───────┘       └──────────┬────────────┘
+                    │ TCP 9000 (GD/DG-Protokoll)│
+                    └───────────►┌─────────────▼┐
+                                 │      db       │  Cache + Tabellen-Boot (mob/item_proto)
+                                 └──────┬────────┘
+                                        │ MariaDB Connector/C
+                                 MariaDB: account, player, common, log (+ hotbackup)
+```
+
+- **Ein Binary, zwei Rollen:** Auth ist ein `game`-Prozess mit `AUTH_SERVER: master` in seiner `CONFIG`; es gibt kein eigenes Auth-Projekt.
+- **Ports** (aus `srv:install.py`): Auth 11000 / P2P 12000; Kanal `c`, Core `n`: Spiel `11000 + c·10 + n`, P2P `12000 + c·10 + n`; DB `9000` (`share/conf/db.txt`, `BIND_PORT`). Passt zu `cl:assets/root/serverinfo.py` (11011, 11021, …).
+- **Kanal-Layout:** `srv:channels.py` – `MAP_ALLOW_NORMAL` (3 Cores mit je einer Karten-Liste) für Kanal 1–4, `MAP_ALLOW_SPECIAL` (1 Core) für Kanal 99 → **66 aktive Karten**.
+- **Verzeichnisaufbau zur Laufzeit:** `srv:install.py` erzeugt `channels/{db,auth,channelX/coreY}`, legt je Prozess eine `CONFIG` an und verlinkt `share/conf`, `share/data`, `share/locale`, `share/mark` und das Binary aus `share/bin` (Windows: Junctions bzw. Kopie der `.exe`). `start.py`/`stop.py`/`clear.py`/`perms.py` steuern die Prozesse (PIDs in `pids.json`).
+- **Build → Laufzeit:** `game`, `db`, `qc` aus `build/bin` nach `srv:share/bin` kopieren (README); Quests mit `qc` über `share/locale/english/quest/make.py` nach `quest/object/` kompilieren.
+
+---
+
+## 2. Build-System, Toolset & Dependencies
+
+| Bereich | Stand | Nachweis |
+|---|---|---|
+| Plattformen | **FreeBSD** (Hauptziel, kqueue) und **Windows** (MSVC, `select`); Linux laut README „nicht voll unterstützt“ – **Testbuild unter Linux erfolgreich** (siehe DONE 0b) | README, `src/libthecore/fdwatch.cpp` |
+| Build-System | CMake ≥ 3.15; Ausgabe `build/bin` (`game`, `db`, `qc`), `build/lib` | `CMakeLists.txt` |
+| Compiler | FreeBSD: clang (aus `devel/llvm` bzw. Basissystem); Windows: MSVC (`/utf-8 /Zc:preprocessor /MP`, statische CRT); GCC: `-finput-charset=UTF-8` | `CMakeLists.txt`, README |
+| C++ / C | **C++20**, **C17** | `CMakeLists.txt` |
+| Lua | **Lua 5.0.3** im Quelltext (`src/liblua`, inkl. `lua`/`luac`-Quellen) | `src/liblua/include/lua.h` |
+| SQL-Treiber | **MariaDB Connector/C 3.4.5** (statisch, Plugins eingebaut, Server-Zertifikatsprüfung aus) | `vendor/CMakeLists.txt` |
+| Krypto | **libsodium 1.0.20** (Schlüsseltausch + XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`) | `vendor/libsodium` |
+| Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`); für `server_attr` und Pakete | `src/game/minilzo.h` |
+| Logging | **spdlog 1.15.3** (+ eigene Syslog-Rotation `libthecore/syslog_rotate_sink.h`) | `vendor/spdlog-1.15.3` |
+| Sonstiges | stb_image/stb_image_write (`include/`, für Gildenlogos), XoshiroCpp (Zufall) | `include/`, `libthecore/XoshiroCpp.hpp` |
+| Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
+| Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
+| CI | GitHub Actions, FreeBSD-VM, nur bei Push auf `main` | `.github/workflows/main.yml` |
+| Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
+| Skripte | Python 3 (`install.py`, `start.py`, Quest-`make.py`) | `srv:` |
+
+---
+
+## 3. Verzeichnis- & Modulstruktur
+
+### 3.1 `m2dev-server-src`
+
+```
+m2dev-server-src/
+├── CMakeLists.txt, buildtool/Utils.cmake
+├── include/            stb_image(.h|_write.h)
+├── vendor/             libsodium, mariadb-connector-c-3.4.5, spdlog-1.15.3
+└── src/
+    ├── common/         Gemeinsame Header für game + db: packet_headers.h (CG/GC/GD/DG/…), tables.h (DB-Strukturen),
+    │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable
+    ├── libthecore/     Laufzeitkern: Heartbeat (Pulse/Sek.), fdwatch (kqueue/select), Sockets, Ring-Puffer,
+    │                   Logging, Signale, getopt/dirent-Ersatz für Windows, Hangul-Hilfen
+    ├── libsql/         CAsyncSQL (eigener Thread je Verbindung, Query-Queue), Statement, Semaphore
+    ├── libgame/        Attribut-Raster (Begehbarkeit), Grid (Inventar), Targa-Lader
+    ├── libpoly/        Formel-Parser (Skill-Formeln)
+    ├── liblua/         Lua 5.0.3
+    ├── game/           Spielserver (266 Dateien) – Details 3.2
+    ├── db/             DB-Server (50 Dateien) – Details 3.3
+    └── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (nutzt liblua)
+```
+
+| Modul | Typ | LOC | Abhängigkeiten |
+|---|---|---:|---|
+| common | lib | 3,7k | – |
+| libthecore | lib | 5,4k | common, spdlog |
+| libsql | lib | 1,3k | MariaDB Connector/C |
+| libgame | lib | 0,6k | – |
+| libpoly | lib | 1,2k | – |
+| liblua | lib | 15,4k | – |
+| **game** | exe | 133k | common, libgame, libpoly, libsql, libthecore, liblua, mariadbclient, sodium (+ pthread/md bzw. ws2_32) |
+| **db** | exe | 15k | common, libgame, libpoly, libsql, libthecore, mariadbclient |
+| **qc** | exe | 1,1k | liblua |
+
+### 3.2 `src/game` nach Bereichen
+
+| Bereich | Dateien (Auswahl) |
+|---|---|
+| Start/Loop | `main.cpp` (`main`, `start`, `idle`, `io_loop`, `heartbeat`), `config.cpp` (CONFIG + `conf/game.txt`) |
+| Verbindungen | `desc*.cpp` (Client/P2P/DB-Deskriptoren), `desc_manager.cpp` (Accept, Login-Keys), `SecureCipher.cpp`, `p2p.cpp` |
+| Paketverarbeitung | `input.cpp` (Framing, Dispatch), `input_login.cpp`, `input_auth.cpp`, `input_main.cpp` (3.500 Zeilen, Spielpakete), `input_db.cpp`, `input_p2p.cpp`, `packet_info.cpp` (Header → Größe/Name), `packet_structs.h`, `packet_reader/writer.h` |
+| Entities | `char*.cpp` (`char.cpp` 7.500 Zeilen; Kampf, Items, Skills, Affekte, Pferd, Drachenstein), `char_manager.cpp`, `entity*.cpp`, `mob_manager.cpp`, `motion.cpp`, `vid.h` |
+| Welt | `sectree*.cpp` (Sektoren 6400×6400, Zellen 50), `regen.cpp`, `dungeon.cpp`, `map_location.cpp`, `war_map.cpp`, `threeway_war.cpp`, `start_position.cpp` |
+| Items/Handel | `item*.cpp`, `exchange.cpp`, `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp` |
+| Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos) |
+| Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
+| Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks) |
+| Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
+| DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log), `log.cpp` |
+
+### 3.3 `src/db`
+
+| Datei | Aufgabe |
+|---|---|
+| `Main.cpp` | Start: `conf/db.txt`, SQL-Verbindungen (`SQL_PLAYER`, `SQL_ACCOUNT`, `SQL_COMMON`, `SQL_HOTBACKUP`), Heartbeat |
+| `ClientManager*.cpp` | Verarbeitet GD-Pakete der Game-Server: Login, Spieler laden/speichern, Gilden, Party, Event-Flags, Pferdenamen; `ClientManagerBoot.cpp` lädt Tabellen (mob/item_proto aus `conf/*.txt`, Shops, Refine, Skills …) und schickt sie an jeden Game-Server (`BOOT`) |
+| `Cache.cpp` | Schreib-Cache für Spieler/Items mit Flush-Intervallen (`PLAYER_CACHE_FLUSH_SECONDS` …) |
+| `ProtoReader.cpp`, `CsvReader.cpp` | Parser für die Proto-Textdateien |
+| `ItemIDRangeManager.cpp`, `ItemAwardManager.cpp`, `PrivManager.cpp`, `Marriage.cpp`, `GuildManager.cpp`, `HB.cpp` (Hot-Backup) | Fachlogik |
+| `Peer*.cpp`, `NetBase.cpp` | Netzwerk zu den Game-Servern (Eingangspuffer bis 2 MB) |
+
+### 3.4 `m2dev-server`
+
+```
+m2dev-server/
+├── channels.py           Kanal-/Core-Layout und Karten je Core
+├── install.py            erzeugt channels/ mit CONFIGs und Links
+├── start.py / stop.py / clear.py / perms.py
+├── sql/                  account.sql, player.sql, common.sql, log.sql, hotbackup, database_create, my.cnf(+.bak), Readme.txt
+└── share/
+    ├── bin/              (leer im Repo) Ziel für game, db, qc
+    ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)
+    ├── data/             Server-seitige Bewegungs-/Animationsdaten (pc, pc2, monster, dungeon, mob_spawn, DTA, easterevent) – 27 MB
+    ├── mark/             default_mark.jpg (Gildenlogo)
+    └── locale/english/
+        ├── map/          113 Kartenordner (66 im index) mit Setting.txt, Town.txt, regen.txt, npc.txt, server_attr; index; find_map.py/.sh
+        ├── quest/        286 .quest, locale_list (239), make.py/pre_qc.py, questlib.lua, GFquestlib.lua, locale.lua, questnpc.txt
+        ├── settings.lua, translate.lua (+ 13 × translate_<xx>.lua), BlueDragon.lua, oxquiz.lua
+        ├── locale_string[_xx].txt, insult.txt, blend.txt, cube.txt, fishing.txt, group*.txt, *_drop_item*.txt, skill_power.txt …
+        └── forkedmapindex.txt (Dreiwegekrieg), dragon_soul_table.txt
+```
+
+---
+
+## 4. Kern-Systeme & Datenflüsse
+
+### 4.1 Start `game`
+1. `main()` → `log_init`, `WriteVersion`, ~40 Manager-Singletons als lokale Objekte auf dem Stack von `main`.
+2. `start()` → Kommandozeile (`-p`, `-I`, `-n`, `-v`, `-r`), `config_init` (liest `CONFIG` + `conf/game.txt`), `thecore_init` (Heartbeat, Pulse/s), `forkedmapindex.txt`, `fdwatch_new(4096)`, Bind von Spiel- und P2P-Socket, Verbindung zum DB-Server (`PHASE_DBCLIENT`), bei Auth ggf. Master/Slave, sonst `LoadSpamDB()`.
+3. `quest::CQuestManager::Initialize` → `lua_open` + Base/Table/String/Math/IO/Debug-Libs → `settings.lua` (lädt `BlueDragon.lua`, `GFquestlib.lua`) → `questlib.lua` → `translate.lua` → `quest/locale[_xx].lua` → alle Zustandsdateien aus `quest/object/state/` (`RegisterQuest` + `lua_dofile`).
+4. Messenger, Gilden, Angeln, OX-Event, Cube, Blend-Items, Animationen (`ani_init`).
+5. `while (idle());` – Hauptschleife.
+6. Shutdown: Auth wartet auf leere DB-Queue; danach geordnetes `Destroy` der Manager, Sockets schließen, `thecore_destroy`.
+
+### 4.2 Hauptschleife (ein Thread)
+```
+idle():  thecore_idle() → Anzahl fälliger Pulse
+         je Puls: heartbeat()  (Spielerzähler an DB, Speicher-Rotation, Events)
+         CHARACTER_MANAGER::Update(pulse)
+         db_clientdesc->Update()
+         io_loop():  DestroyClosed, TryConnect, fdwatch(…, 0)
+                     neue Verbindungen → AcceptDesc / AcceptP2PDesc
+                     READ  → DESC::ProcessInput → CInputProcessor::Process
+                     WRITE → DESC::ProcessOutput
+```
+Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Queue).
+
+### 4.3 Paketverarbeitung
+- **Framing:** `[header:uint16][length:uint16][payload]`, `PACKET_HEADER_SIZE = 4`, `MAX_INPUT_LEN = 65536` (`game/desc.h`). Null-Header werden als 2-Byte-Padding übersprungen.
+- **Dispatch:** Jede Phase hat einen eigenen `CInputProcessor` (`Handshake`, `Login`, `Auth`, `Main`, `Dead`, `DB`, `P2P`) mit `CPacketInfo`-Tabelle (Header → Größe, Name). `Process()` prüft Länge und ob der Header registriert ist, ruft `Analyze()`; Phasenwechsel beendet die Schleife.
+- **Verschlüsselung:** Schlüsseltausch `KEY_CHALLENGE`/`KEY_RESPONSE`/`KEY_COMPLETE` (libsodium `crypto_kx`), danach verschlüsselter Strom (`SecureCipher`).
+- **Header-Definitionen** in `common/packet_headers.h`: Namespaces `CG`, `GC` (Client), `GD`, `DG` (Game↔DB), P2P u. a. – 374 Konstanten. **Die 183 `CG`/`GC`-Header sind identisch mit dem Client** (`cl:src/UserInterface/Packet.h` + `EterLib/ControlPackets.h`).
+
+### 4.4 Auth ↔ DB ↔ Game
+1. Client → Auth: `LOGIN3` → `CInputAuth::Login` escaped Login/Passwort und fragt `account` direkt per `DBManager` (MariaDB) ab; Passwortvergleich über MySQL-`PASSWORD()`.
+2. Auth erzeugt einen Login-Key (`DESC_MANAGER::CreateLoginKey`, `input_auth.cpp`) und gibt die Login-Daten an den DB-Server weiter (`db.cpp`). Der Client verbindet sich dann mit dem Kanal und sendet `CG::LOGIN2` mit dem Key; `CInputLogin::LoginByKey` fragt den DB-Server per `GD::LOGIN_BY_KEY` (`input_login.cpp`).
+3. Game ↔ DB über GD/DG-Pakete: Spieler laden (`PLAYER_LOAD`), speichern (`PLAYER_SAVE` im Heartbeat), Items, Gilden, Event-Flags. Der DB-Server cached und schreibt verzögert in MariaDB.
+4. Beim Verbinden schickt der DB-Server per `BOOT` alle Tabellen (Mob-/Item-Proto, Shops, Skills, Refine …) an den Game-Server.
+
+### 4.5 Welt, Entities, Inventar
+- Karten werden aus `locale/<land>/map/index` + `MAP_ALLOW` geladen (`SECTREE_MANAGER`); Begehbarkeit aus `server_attr` (LZO, je Sektor 128×128 Zellen à 4 Byte, Bits: Block 1, Wasser 2, Kein-PvP 4, Objekt 128).
+- Monster/NPCs: `regen.txt`/`npc.txt` je Karte, Gruppen aus `group*.txt`, Werte aus `mob_proto` (über DB-Boot).
+- Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern.
+
+### 4.6 Quest-System
+- Quellen: `share/locale/english/quest/*.quest` (286 Dateien), kompiliert werden nur die 239 in `locale_list` (`make.py` → `pre_qc.py` → `qc` → `quest/object/`).
+- **Nicht kompiliert (47):** `arne_test1`, `arne_test2`, `collect_quest_reset`, `deviltower_2`, `event_easter`, `event_easter_2012`, `event_mob_invasion`, `give_basic_weapon`, `ingame_message`, `mount_catcher`, `mount_prolongation`, `new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `penetration`, `polymarble_test`, `pricing_lv12`, `pricing_lv3`, `pricing_lv40`, `prototype_challenge`, `prototype_training_fight`, `purge_test`, `setstate_test`, `shop_ride`, `test`, `training_mount_v2`, `upgrade_mount`, `user_tracking`, `x_bernhard`, sowie 16 × `xxx_*` → TODO `[1d-01]`.
+- Lua-Hooks: 22 `questlua_*.cpp` registrieren Funktionstabellen; Events (Klick, Kill, Login, Timer, Level-up …) laufen über `questmanager.cpp`/`questevent.cpp`/`questnpc.cpp`.
+
+---
+
+## 5. Hotspots
+
+Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
+
+| Bereich | Wichtigste Punkte |
+|---|---|
+| Dead Code | nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC` (je 21×), `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE` `[1a-01…05]`; Debug-Allocator-Header `[1c-02]`; 47 ungeladene Karten-Ordner `[1c-01]`; Backup-Dateien `[1c-03]`; 47 nicht kompilierte Quests `[1d-01]` |
+| Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
+| DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-01]` |
+| Leaks | viele Roh-Allokationen, ASan-Lauf ausstehend `[4a-01]` |
+| Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; vorhandene, aber ungenutzte Profiler-Zähler `[5a-01]` |
+
+---
+
+## 6. Abgleich mit dem Client
+
+| Thema | Server | Client | Bewertung |
+|---|---|---|---|
+| C++-Standard | C++20, C17 | C++20, C nicht gesetzt | gleich (C++) |
+| Compiler | clang (FreeBSD), MSVC (Windows) | MSVC x64 | – |
+| libsodium | 1.0.20 | 1.0.20 | gleich |
+| LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version |
+| Paket-Header CG/GC | 183 | 183 | **identisch** (Name + Wert) |
+| Skriptsprache | Lua 5.0.3 (Quests) | Python 3.14.3 (UI) | unabhängig |
+| Kompression Assets | – | zstd 1.5.7 | nur Client |
+| Logging | spdlog 1.15.3 | eigenes Logging | – |
+| Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; Abweichungen u. a. bei `metin2_map_t1` – Details `cl:Documents/STRUKTUR.md` Kap. 6 |
+| Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | 464 von 488 Client-Modellordnern genutzt (Client-Analyse) |
+| Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
