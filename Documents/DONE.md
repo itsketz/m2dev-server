@@ -148,3 +148,27 @@
   - Migrationsskript auf das Originalschema (`main`) angewendet: Spaltenstruktur aller 57 Tabellen identisch mit dem bereinigten Schema, `CHECKSUM TABLE` aller Tabellen identisch; zweiter Lauf fehlerfrei.
 - **Nebenbefund:** Linux-Fehler im `select`-Backend (`[2a-05]`) beim Starttest gefunden; nur in einer lokalen Testkopie korrigiert, im Repo unverändert (gehört zu 2a).
 - **Offene Punkte / Risiken:** Externe Werkzeuge (Homepage, Adminpanel) können entfernte Tabellen nutzen – vor der Migration prüfen. `[1e-04]` Konfigurationsreste (`CMD`, `quest_functions`).
+
+## Schritt 2a — Core-Crashs, Speicherzugriffe & Lebenszyklus-Fixes
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 13:05–13:45 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 · Core Systems Engineer
+- **Branch-Prüfung vorher:** `m2dev-server-src` auf `ki`, sauber; `main` unverändert.
+- **Commit:** `src@51a374c` (10 Dateien, +94/−16), Doku-Commit in beiden Repos.
+- **Vorgehen:** Neben den Einträgen aus dem Audit ein Linux-Build mit AddressSanitizer + UndefinedBehaviorSanitizer (Debug) gegen die lokale MariaDB gestartet und mit einem eigenen Testclient betrieben: Schlüsselaustausch (libsodium), Login am Auth-Server, Login am Core, Reichswahl, Charakter anlegen und auswählen, Spiel betreten, Bewegen, Chat, Abmelden, erneutes Einloggen (Position gespeichert), Herunterfahren bei angemeldetem Spieler. Dazu Fehlerproben (zu kurze/zu lange/unbekannte Pakete, Zufallsdaten, 200 Verbindungen in Folge) und Zufalls-Fuzzing aller 68 registrierten Client-Pakete in Handshake-, Auth-, Login- und Spielphase (~75.000 Pakete).
+- **Behoben:**
+  - `[2a-06]` Use-after-free bei jedem erfolgreichen Auth-Login (ASan: Absturz beim ersten Testlogin).
+  - `[2a-01]` Mindestgrößen-Prüfung je Paket; dazu `[2d-06]` `CG::STATE_CHECKER` auf die tatsächlich gesendeten 4 Byte registriert (sonst hätte die neue Prüfung die Kanalstatus-Abfrage des Clients abgewiesen).
+  - `[2a-05]`/`[2a-07]` `select`-Backend unter Linux (`nfds`, `FD_SETSIZE`-Grenze).
+  - `[2a-02]` Segfault bei `game -p`/`game -I` ohne Argument; Portbereich geprüft.
+  - `[2a-08]` Signal-Handler async-signal-sicher.
+  - `[2a-09]` drei Fälle undefinierten Verhaltens (Singleton-Zeiger, float→unsigned, int-Überlauf).
+- **Geprüft, unverändert:** `[2a-03]` (gewollt), `[2a-04]` (Schleife endet immer), `[2a-10]`.
+- **Neue Befunde:** `[2a-11]` toter Shutdown-Pfad, `[2b-06]` Charakter mit Reich 0, `[2d-08]` offene Frames mit großer Länge, `[4a-05]` LeakSanitizer-Erstbefund, `[5a-04]` `select` ignoriert `oneshot`.
+- **Client-Abgleich-Status:** kein Abgleich nötig. Die STATE_CHECKER-Änderung passt den Server an das an, was der Client bereits sendet; alle 65 vom Client gesendeten Paketarten sind mindestens so groß wie die Server-Registrierung (Größenvergleich aus 0a).
+- **Verifikation:**
+  - Release-Build (clang 18) und ASan/UBSan-Build fehlerfrei.
+  - ASan/UBSan: nach den Fixes **keine** Speicher- oder UB-Fehler in Start, Testsitzungen, Fuzzing und Shutdown (nur Leak-Berichte beim Beenden → `[4a-05]`).
+  - Release-Build: Start von `db`, `game_auth`, `channel1_core1`; Testsitzung und alle Proben erfolgreich; `syserr` ohne `accept`-Fehler; Herunterfahren per SIGTERM sauber (`<shutdown> … thecore_destroy()`, DB: Cache-Flush), Spielerposition danach in der Datenbank.
+  - Alter Stand zum Vergleich: `game -p`/`-I` → Segfault (Exit 139); neuer Stand → Hilfetext.
+- **Hinweise:** Windows- und FreeBSD-Build hier nicht baubar; Änderungen sind dort entweder hinter `#ifndef OS_WINDOWS` oder plattformneutral. Der Testclient und die Testkonten liegen nur in der Arbeitsumgebung, nicht im Repo.

@@ -70,6 +70,7 @@
 | CI | GitHub Actions, FreeBSD-VM, nur bei Push auf `main` | `.github/workflows/main.yml` |
 | Neueste Upstream-Versionen (12.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, Lua 5.5.1 | `AUDIT.md` 1.2 |
 | Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
+| Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + `channel1_core1` gegen MariaDB 10.11 getestet, auch mit ASan/UBSan | `DONE.md` Schritt 2a |
 | Skripte | Python 3 (`install.py`, `start.py`, Quest-`make.py`) | `srv:` |
 
 ---
