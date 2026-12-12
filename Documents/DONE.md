@@ -81,3 +81,18 @@
   - Linux-Build (clang 18, Ninja, RelWithDebInfo): fehlerfrei, `game`/`db`/`qc` gebaut, keine neuen Warnungen im eigenen Code.
   - Werkzeug `unifdef.py` um BOM-Erkennung und `defined(A) && defined(B)`-Auswertung erweitert (außerhalb der Repos).
 - **Offene Punkte / Risiken:** Windows- und FreeBSD-Build nicht direkt gebaut (nur Präprozessor-Äquivalenz geprüft); Server-CI läuft nur auf `main` (`[3a-01]`).
+
+## Schritt 1b — Ungenutzte Funktionen, Klassen, Variablen, Pakete & Includes
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 12:05–12:50 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (empfohlen: Sonnet 5.5, Paket-Handler Opus) · Refactoring & Cleanup Engineer
+- **Branch-Prüfung vorher:** `m2dev-server-src` auf `ki`, sauber; `main` unverändert (`ff37302`).
+- **Commit:** `src@a164116` (Code), Doku-Commit in beiden Repos.
+- **Methode:** Separater Build (außerhalb des Repos) mit `-ffunction-sections -fdata-sections`, `lld --gc-sections --print-gc-sections` und Linker-Maps für `game`, `db`, `qc`: Funktion gilt als Kandidat, wenn sie in keinem Programm erreichbar ist, das ihr Objekt einbindet. Gegenprobe per Volltextsuche über `src/` (alle Plattformzweige): jede Fundstelle muss Deklaration, Definition oder Kommentar sein – kein Aufruf (auch nicht `return f(…)`), kein Funktionszeiger, kein Eintrag in Lua-Registrierungstabellen.
+- **Änderungen:** 111 Funktionen entfernt (u. a. `CAsyncSQL::PeekQuery/PopQuery*`, `CLock::Trylock/Unlock`, `thecore_msleep`, `LC_IsThailand/Vietnam/…`, `castle_*`-Hilfen, 6 nie registrierte `quest::pc_*`/`forked_*`-Lua-Funktionen, `CClientManager::*`-Altfunktionen); 1.569 Zeilen in 99 Dateien, nur Löschungen.
+- **Bewusst nicht geändert:** Fremdcode (stb, Lua 5.0, Vendor); `SecureCipher::ComputeClientKeys/ComputeChallengeResponse/DecryptToken` (Client-Hälfte der gemeinsamen Klasse); Paket-Handler `CG::TEXT` (Admin-Schnittstelle → `[2d-07]`), `CG::WARP`/`CG::CHARACTER_POSITION` (→ Warp-Analyse `[2b-05]`); `iRegisteredSize` (→ `[2a-01]`); nie eingebundene Header (Datei-Löschung → `[1c-08]`).
+- **Client-Abgleich-Status:** Keine Paket-IDs, Strukturen oder Konstanten geändert. Client hat 22 `GC::*`-Handler ohne Server-Sendestelle – dokumentiert in `[1b-03]`, Client-Repos nicht geändert.
+- **Verifikation:**
+  - Linux-Build (clang 18): fehlerfrei, `game`/`db`/`qc` gebaut.
+  - **Quest-Kompilierung:** alle 239 Quests aus `locale_list` mit dem neuen `qc` und mit `qc` vom Stand `main` kompiliert → je 9.579 Ausgabedateien, **bitgleich**, 0 Fehler.
+- **Offene Punkte / Risiken:** Windows-/FreeBSD-Build nicht direkt gebaut (Volltextsuche deckt deren Code-Zweige ab); Server-Start mit DB hier nicht testbar.
