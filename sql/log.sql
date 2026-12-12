@@ -207,32 +207,6 @@ LOCK TABLES `goldlog` WRITE;
 /*!40000 ALTER TABLE `goldlog` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `hack_crc_log`
---
-
-DROP TABLE IF EXISTS `hack_crc_log`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `hack_crc_log` (
-  `time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
-  `login` char(16) NOT NULL DEFAULT '',
-  `name` char(24) NOT NULL DEFAULT '',
-  `ip` char(15) NOT NULL DEFAULT '',
-  `server` char(100) NOT NULL DEFAULT '',
-  `why` char(255) NOT NULL DEFAULT '',
-  `crc` int(11) NOT NULL DEFAULT 0
-) ENGINE=Aria DEFAULT CHARSET=big5 COLLATE=big5_chinese_ci ROW_FORMAT=FIXED;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `hack_crc_log`
---
-
-LOCK TABLES `hack_crc_log` WRITE;
-/*!40000 ALTER TABLE `hack_crc_log` DISABLE KEYS */;
-/*!40000 ALTER TABLE `hack_crc_log` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `hack_log`
@@ -260,31 +234,6 @@ LOCK TABLES `hack_log` WRITE;
 /*!40000 ALTER TABLE `hack_log` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `hackshield_log`
---
-
-DROP TABLE IF EXISTS `hackshield_log`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `hackshield_log` (
-  `pid` int(11) unsigned NOT NULL DEFAULT 0,
-  `login` varchar(32) DEFAULT NULL,
-  `account_id` int(11) unsigned NOT NULL,
-  `name` varchar(25) DEFAULT NULL,
-  `time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
-  `reason` varchar(25) DEFAULT NULL
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci ROW_FORMAT=DYNAMIC;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `hackshield_log`
---
-
-LOCK TABLES `hackshield_log` WRITE;
-/*!40000 ALTER TABLE `hackshield_log` DISABLE KEYS */;
-/*!40000 ALTER TABLE `hackshield_log` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `levellog`
@@ -430,60 +379,6 @@ CREATE TABLE `money_log` (
 LOCK TABLES `money_log` WRITE;
 /*!40000 ALTER TABLE `money_log` DISABLE KEYS */;
 /*!40000 ALTER TABLE `money_log` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `pcbang_loginlog`
---
-
-DROP TABLE IF EXISTS `pcbang_loginlog`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `pcbang_loginlog` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `time` datetime DEFAULT NULL,
-  `pcbang_id` int(11) NOT NULL DEFAULT 0,
-  `ip` varchar(15) NOT NULL DEFAULT '000.000.000.000',
-  `pid` int(10) unsigned DEFAULT NULL,
-  `play_time` int(10) unsigned DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `pid` (`pid`) USING BTREE,
-  KEY `pcbang_id` (`pcbang_id`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=big5 COLLATE=big5_chinese_ci ROW_FORMAT=DYNAMIC;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `pcbang_loginlog`
---
-
-LOCK TABLES `pcbang_loginlog` WRITE;
-/*!40000 ALTER TABLE `pcbang_loginlog` DISABLE KEYS */;
-/*!40000 ALTER TABLE `pcbang_loginlog` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `playercount`
---
-
-DROP TABLE IF EXISTS `playercount`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `playercount` (
-  `date` datetime DEFAULT NULL,
-  `count_red` int(11) DEFAULT NULL,
-  `count_yellow` int(11) DEFAULT NULL,
-  `count_blue` int(11) DEFAULT NULL,
-  `count_total` int(11) DEFAULT NULL
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci ROW_FORMAT=FIXED;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `playercount`
---
-
-LOCK TABLES `playercount` WRITE;
-/*!40000 ALTER TABLE `playercount` DISABLE KEYS */;
-/*!40000 ALTER TABLE `playercount` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
