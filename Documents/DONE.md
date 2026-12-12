@@ -172,3 +172,27 @@
   - Release-Build: Start von `db`, `game_auth`, `channel1_core1`; Testsitzung und alle Proben erfolgreich; `syserr` ohne `accept`-Fehler; Herunterfahren per SIGTERM sauber (`<shutdown> … thecore_destroy()`, DB: Cache-Flush), Spielerposition danach in der Datenbank.
   - Alter Stand zum Vergleich: `game -p`/`-I` → Segfault (Exit 139); neuer Stand → Hilfetext.
 - **Hinweise:** Windows- und FreeBSD-Build hier nicht baubar; Änderungen sind dort entweder hinter `#ifndef OS_WINDOWS` oder plattformneutral. Der Testclient und die Testkonten liegen nur in der Arbeitsumgebung, nicht im Repo.
+
+## Schritt 2b — Paket-, Protokoll- & DB-Logikfehler
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 13:45–14:40 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 · Core Systems & Protocol Engineer
+- **Branch-Prüfung vorher:** `m2dev-server-src` auf `ki`, sauber; `main` unverändert.
+- **Commit:** `src@5a1fc9d` (11 Dateien, +63/−79), Doku-Commit in beiden Repos.
+- **Behoben:**
+  - `[2b-03]` `GC::VIEW_EQUIP` 426 statt 1.224 Byte (11 Plätze wie im Client), Paket genullt.
+  - `[2b-04]` `GC::PLAYER_CREATE_FAILURE` immer mit der 5-Byte-Struktur.
+  - `[2b-06]` Charaktererstellung nur mit gewähltem Reich.
+  - `[2b-07]` `GC::QUEST_INFO` mit korrektem Längenfeld (neu gefunden).
+  - `[2b-08]` Handler mit variabler Länge prüfen gegen den eigenen Frame; fehlerhafte Pakete trennen statt endlos neu verarbeitet zu werden (neu gefunden).
+  - `[2b-05]` toter `CG::WARP`-Pfad samt `WarpEnd` entfernt.
+  - `[2b-02]` SQL-Escaping aller 176 Queries mit Zeichenketten geprüft; einzige Lücke (`BlockChat` im DB-Server) geschlossen.
+- **Offen / neu:** `[2b-01]` Kartendaten (Client-Seite), `[2b-09]` toter `vote_block_chat`, `[2a-12]` Formatstrings (17 absturzrelevante Stellen, als 2a-Nachtrag vorgeschlagen).
+- **Client-Abgleich-Status:** kein Client-Eingriff nötig. Alle Änderungen bringen den Server auf das, was der Client bereits erwartet. Paketgrößen-Vergleich (Werkzeug aus 0a) erneut: 83 gemeinsame GC- und 64 CG-Pakete ohne Abweichung (einzige Meldung: `GC::GUILD` mit Unterpaketen, gewollt).
+- **Verifikation** (Testclient aus 2a erweitert; ASan/UBSan-Build und Release-Build; `db`, `auth`, Kanal 1 Kern 1–3 gegen MariaDB):
+  - Login, Reichswahl, Charakter anlegen (Erfolg, ohne Reich, ungültiger Name – danach jeweils Datenstrom synchron), Charakterwahl inkl. Charakter auf Kern 2 über den Port aus dem Login-Paket.
+  - Map-Wechsel Kern 1 → Kern 2 → Kern 1 per Warp: Ziel jeweils exakt erreicht.
+  - 65 GM-Befehle (Level, Items, Mobs, Kampf, Pferd, Gilde, Affekte, Polymorph, Safebox …) mit Längenprüfung jedes empfangenen Pakets: 28 Pakettypen, **keine** Framing-Fehler.
+  - Speicherung: Level 30 und Positionen nach dem Herunterfahren in der Datenbank.
+  - Fuzzing Spiel- und Login-Phase (~48.000 Pakete): Server stabil, keine ASan/UBSan-Fehler; fehlerhafte Pakete führen jetzt zur Trennung.
+- **Hinweis:** Testkonten (`kitest`, `kitest2`, GM-Eintrag) existieren nur in der lokalen Testdatenbank.
