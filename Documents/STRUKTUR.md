@@ -143,7 +143,8 @@ m2dev-server/
 ├── channels.py           Kanal-/Core-Layout und Karten je Core
 ├── install.py            erzeugt channels/ mit CONFIGs und Links
 ├── start.py / stop.py / clear.py / perms.py
-├── sql/                  account.sql, player.sql, common.sql, log.sql, hotbackup, database_create, my.cnf(+.bak), Readme.txt
+├── sql/                  account.sql (5 Tabellen), common.sql (4), log.sql (17), player.sql (31) – Stand 1e; hotbackup, database_create, my.cnf, Readme.txt,
+│                         migration/1e_unused_tables_columns.sql (für bestehende DBs)
 └── share/
     ├── bin/              (leer im Repo) Ziel für game, db, qc
     ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)
@@ -212,7 +213,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 
 | Bereich | Wichtigste Punkte |
 |---|---|
-| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 41 Test-/Alt-Quests und 22 tote Lua-Funktionen entfernt in 1d |
+| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 41 Test-/Alt-Quests und 22 tote Lua-Funktionen entfernt in 1d; 12 ungenutzte Tabellen und 9 Spalten entfernt in 1e |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; Admin-Textschnittstelle über den Spielport `[2d-07]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |

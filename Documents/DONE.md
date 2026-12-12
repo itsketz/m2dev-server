@@ -128,3 +128,23 @@
 - **Client-Abgleich-Status:** nicht betroffen.
 - **Verifikation:** `luac -p` mit dem Lua 5.0.3 aus `src/liblua` für `questlib.lua`, `GFquestlib.lua`, `settings.lua`: OK. Alle 239 Quests mit dem aktuellen `qc` kompiliert: 9.579 Dateien, 0 Fehler, **identisch mit dem Stand von `main`**.
 - **Weiteres:** Zusatzschritt **1e** (Datenbank) und Feature **`[F-01]` HWID-Bann** (nach Abschluss) in `TODO.md` angelegt.
+
+## Schritt 1e (Zusatzschritt) — Datenbank: ungenutzte Tabellen & Spalten
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 13:15–14:00 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 · Refactoring & Cleanup Engineer (Datenbank)
+- **Branch-Prüfung vorher:** beide Server-Repos auf `ki`, sauber; `main` unverändert.
+- **Commits:** `srv@022f1b5` (Schema + Migrationsskript), Doku-Commit in beiden Repos.
+- **Änderungen (`m2dev-server/sql`):**
+  - `log.sql`: 4 Tabellen entfernt; `player.sql`: 8 Tabellen entfernt (Liste `TODO.md` `[1e-01]`).
+  - `player.sql`: 9 Spalten entfernt (`item.socket3–5`, `item_proto.refine_set2/socket3–5`, `mob_proto.mount_capacity`, `skill_proto.szAttackGradePoly`), mitgelieferte Daten spaltengenau angepasst (71 + 5.743 + 1.334 + 77 Datensätze).
+  - Neu: `sql/migration/1e_unused_tables_columns.sql` für bestehende Datenbanken (`DROP … IF EXISTS`, wiederholt ausführbar, Backup-Hinweis). **Nicht** auf einer echten Datenbank ausgeführt – das macht der Projektinhaber nach Backup.
+- **Bewusst behalten:** `account.gametime*` (Homepage-Frage offen, im Skript optional/auskommentiert); Spalten in Tabellen mit `SELECT *` oder `INSERT … VALUES` ohne Spaltenliste; Homepage-typische `account`-Spalten (`[1e-03]`).
+- **Client-Abgleich-Status:** nicht betroffen (Datenbank ist rein serverseitig).
+- **Verifikation:**
+  - Je Tabelle/Spalte Suche in allen String-Literalen des C++-Codes, in Quests, Lua und Konfiguration, inkl. dynamischer Tabellennamen (`%s`/`TABLE_POSTFIX`).
+  - Bereinigtes Schema in lokale MariaDB 10.11 eingespielt: `account` 5, `common` 4, `log` 17, `player` 31 Tabellen, fehlerfrei.
+  - `db`, `game_auth`, `channel1_core1` gegen das bereinigte Schema gestartet und mit dem Referenzlauf (Originalschema) verglichen: `syserr` ohne neue Einträge (Mehrzeilen nur durch das Beenden des Referenzlaufs), keine SQL-Fehler, Protos geladen, 238 Quests geladen, `LoadSettings`/`LoadQuestlib`/`LoadTranslate`/`LoadQuestLocale` = 0.
+  - Migrationsskript auf das Originalschema (`main`) angewendet: Spaltenstruktur aller 57 Tabellen identisch mit dem bereinigten Schema, `CHECKSUM TABLE` aller Tabellen identisch; zweiter Lauf fehlerfrei.
+- **Nebenbefund:** Linux-Fehler im `select`-Backend (`[2a-05]`) beim Starttest gefunden; nur in einer lokalen Testkopie korrigiert, im Repo unverändert (gehört zu 2a).
+- **Offene Punkte / Risiken:** Externe Werkzeuge (Homepage, Adminpanel) können entfernte Tabellen nutzen – vor der Migration prüfen. `[1e-04]` Konfigurationsreste (`CMD`, `quest_functions`).
