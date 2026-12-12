@@ -44,17 +44,18 @@
 
 ### Schritt 1c
 *Verwaiste Quell-, Config- & Laufzeitdateien – Verifikation: Build und Server-Start ohne fehlende Dateien/Pfade*
-- [ ] `[1c-01]` **47 Kartenordner** in `srv:share/locale/english/map/` stehen nicht in `map/index` und werden nicht geladen (u. a. `metin2_map_siege_01–03`, `metin2_map_battlearena01–03`, `metin2_map_bf*`, `*_a`-Varianten, `metin2_map_spiderdungeon_03_old`, `metin_test`, `easter`, `mob_invasion`). Vor dem Löschen prüfen, ob Dungeon-Instanzen oder Quests sie per Name ansprechen (`metin2_map_skipia_dungeon_011…023`). Deckt sich mit den Client-Befunden `cl:[1c-09]`.
-- [x] `[1c-02]` → aufgegangen in `[1a-02]` (Code) und `[1c-08]` (Dateien). Ursprünglich: `src:src/game/debug_allocator.h`, `debug_allocator_adapter.h`, `debug_ptr.h` – nur unter `DEBUG_ALLOC` genutzt (→ `[1a-02]`).
-- [ ] `[1c-03]` Backup-/Altdateien im Repo trotz `.gitignore`: `srv:share/data/monster/ch_magician/torpedo.mse.bak`, `.../boar/run_old.msa`, `.../dog_god/run_old.msa`, `.../lion/run_old.msa`, `srv:share/locale/english/map/gm_guild_build/server_attr_old`, `.../metin2_map_n_flame_01/server_attr_old`, `.../metin2_map_skipia_dungeon_boss/regen.txt.bak`.
-- [ ] `[1c-04]` `srv:share/locale/english/quest/test.py` – Python-2-Skript (`print`-Anweisung, `file()`), durch `make.py` ersetzt.
-- [ ] `[1c-05]` Nicht geladene Lua-/Datendateien (zu prüfen): `srv:share/locale/english/translate_<xx>.lua` (13 Stück; der Core lädt nur `translate.lua`), `monkey_dungeon.lua`, `oxquiz_germany.lua`, `quest/questing.lua`, `mob_drop_item_hector.txt`, `ori_to_new_table.txt` – keine Referenz in Core oder Quests gefunden.
-- [ ] `[1c-06]` `install.py` verlinkt `share/package`, der Ordner existiert nicht im Repo (Symlink ins Leere auf Nicht-Windows) – `srv:install.py`.
-- [ ] `[1c-08]` Nach `[1a-01/02/05]` leer bzw. unbenutzt: `src:src/game/pool.h`, `debug_ptr.h` (nur noch Include-Guard), `src/libpoly/main.cpp` (nur noch `#include <windows.h>`) – löschen; ersetzt `[1c-02]`. Zusätzlich in 1b gefunden – **nirgends eingebundene Header:** `src/game/object_allocator.h`, `packet_writer.h`, `packet_reader.h`, `fifo_allocator.h`, `debug_allocator_adapter.h`, `malloc_allocator.h`, `debug_ptr.h`, `src/libsql/Tellwait.h`, `src/common/noncopyable.h`.
-- [ ] `[1c-07]` `srv:sql/my.cnf.bak_for_mysql5.6` – alte Beispielkonfiguration.
+- [x] `[1c-01]` **42 Kartenordner** entfernt (215 Dateien, ~7 MB) – `srv@3e04248`. Bleiben: `easter` (aktive Quest `event_easter_2013` lädt Regen-Dateien), `metin2_map_battlearena01–03` (GM-Befehl Kampfarena lädt `regen00.txt`), `mob_invasion` (nur von der nicht kompilierten Quest `event_mob_invasion` genutzt → mit `[1d-01]` entscheiden).
+- [x] `[1c-02]` → aufgegangen in `[1a-02]` und `[1c-08]`.
+- [x] `[1c-03]` 7 Backup-/Altdateien entfernt (nirgends referenziert) – `srv@3e04248`.
+- [x] `[1c-04]` `quest/test.py` (Python 2) entfernt – `srv@3e04248`.
+- [x] `[1c-05]` Entfernt: `quest/questing.lua` (Fremd-Questlib, nie geladen), `monkey_dungeon.lua` (ruft nicht existierende Funktion `add_goto_npc_for_monkey_dungeon` auf, nie geladen), `mob_drop_item_hector.txt` – `srv@3e04248`. **Korrektur:** `ori_to_new_table.txt` wird geladen (`input_db.cpp`) → bleibt. **Bewusst behalten [-]:** `translate_<xx>.lua` (13) und `oxquiz_germany.lua` – Sprachvarianten zum Austausch gegen `translate.lua`/`oxquiz.lua`.
+- [x] `[1c-06]` **Korrektur:** `install.py` legt `share/package` selbst an (keine defekte Verknüpfung); der Ordner wird aber von keinem Programm benutzt → Anlage und Verknüpfung entfernt – `srv@3e04248`.
+- [x] `[1c-08]` 11 verwaiste Quelldateien entfernt (`game/pool.h`, `debug_ptr.h`, `object_allocator.h`, `packet_writer.h`, `packet_reader.h`, `fifo_allocator.h`, `debug_allocator_adapter.h`, `malloc_allocator.h`, `libsql/Tellwait.h`, `common/noncopyable.h`, `libpoly/main.cpp`) – `src@173d2e2`.
+- [x] `[1c-07]` `sql/my.cnf.bak_for_mysql5.6` entfernt – `srv@3e04248`.
 
 ### Schritt 1d
 *Ungenutzte & verwaiste Lua-Quests / Lua-Skripte (gegen `quest_list`/Referenzen inventarisieren) – Verifikation: Quest-Kompilierung/Laden fehlerfrei*
+- [ ] `[1d-05]` Mit `[1d-01]` entscheiden: Kartenordner `srv:share/locale/english/map/mob_invasion` (Regen-Dateien) gehört allein zur nicht kompilierten Quest `event_mob_invasion.quest`.
 - [ ] `[1d-01]` **47 `.quest`-Dateien** in `srv:share/locale/english/quest/` stehen nicht in `locale_list` und werden nie kompiliert, darunter Testquests (`arne_test1/2`, `test`, `purge_test`, `setstate_test`, `polymarble_test`) und 16 `xxx_*`-Altquests. Vollständige Liste: STRUKTUR Kap. 4.6.
 - [ ] `[1d-02]` Test-Quests, die **doch** kompiliert werden: `test_att_resist.quest`, `notify_test_server.quest` (in `locale_list`) – prüfen, ob im Livebetrieb gewollt.
 - [ ] `[1d-03]` `quest/spider_dungeon_3floor_boss.quest.lua` neben `spider_dungeon_3floor_boss.quest` – Rest eines Vorverarbeitungsschritts? Zu prüfen.

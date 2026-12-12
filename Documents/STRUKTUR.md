@@ -150,7 +150,7 @@ m2dev-server/
     ├── data/             Server-seitige Bewegungs-/Animationsdaten (pc, pc2, monster, dungeon, mob_spawn, DTA, easterevent) – 27 MB
     ├── mark/             default_mark.jpg (Gildenlogo)
     └── locale/english/
-        ├── map/          113 Kartenordner (66 im index) mit Setting.txt, Town.txt, regen.txt, npc.txt, server_attr; index; find_map.py/.sh
+        ├── map/          71 Kartenordner (66 im index + easter, mob_invasion, 3× battlearena; Stand 1c) mit Setting.txt, Town.txt, regen.txt, npc.txt, server_attr; index; find_map.py/.sh
         ├── quest/        286 .quest, locale_list (239), make.py/pre_qc.py, questlib.lua, GFquestlib.lua, locale.lua, questnpc.txt
         ├── settings.lua, translate.lua (+ 13 × translate_<xx>.lua), BlueDragon.lua, oxquiz.lua
         ├── locale_string[_xx].txt, insult.txt, blend.txt, cube.txt, fishing.txt, group*.txt, *_drop_item*.txt, skill_power.txt …
@@ -212,7 +212,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 
 | Bereich | Wichtigste Punkte |
 |---|---|
-| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; leer gewordene bzw. nie eingebundene Header/`libpoly/main.cpp` `[1c-08]`; 47 ungeladene Karten-Ordner `[1c-01]`; Backup-Dateien `[1c-03]`; 47 nicht kompilierte Quests `[1d-01]` |
+| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 47 nicht kompilierte Quests `[1d-01]` |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; Admin-Textschnittstelle über den Spielport `[2d-07]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |

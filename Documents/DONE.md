@@ -96,3 +96,21 @@
   - Linux-Build (clang 18): fehlerfrei, `game`/`db`/`qc` gebaut.
   - **Quest-Kompilierung:** alle 239 Quests aus `locale_list` mit dem neuen `qc` und mit `qc` vom Stand `main` kompiliert → je 9.579 Ausgabedateien, **bitgleich**, 0 Fehler.
 - **Offene Punkte / Risiken:** Windows-/FreeBSD-Build nicht direkt gebaut (Volltextsuche deckt deren Code-Zweige ab); Server-Start mit DB hier nicht testbar.
+
+## Schritt 1c — Verwaiste Quell-, Config- & Laufzeitdateien
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 12:20–13:00 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (empfohlen: Sonnet 5.5) · Refactoring & Cleanup Engineer
+- **Branch-Prüfung vorher:** beide Server-Repos auf `ki`, sauber; `main` unverändert.
+- **Commits:** `src@173d2e2` (11 Quelldateien), `srv@3e04248` (Daten/Skripte), Doku-Commit in beiden Repos.
+- **Änderungen:**
+  - `m2dev-server-src`: 11 verwaiste Quelldateien gelöscht (nach 1a leer bzw. nirgends per `#include` eingebunden).
+  - `m2dev-server`: 42 ungeladene Kartenordner (215 Dateien, ~7 MB), 7 Backup-/Altdateien, `sql/my.cnf.bak_for_mysql5.6`, `quest/test.py`, `quest/questing.lua`, `monkey_dungeon.lua`, `mob_drop_item_hector.txt`; `install.py`: unbenutzte Anlage von `share/package` entfernt. 228 Dateien.
+- **Bewusst behalten:** Kartenordner `easter`, `metin2_map_battlearena01–03` (werden per Pfad geladen), `mob_invasion` (→ `[1d-05]`); `ori_to_new_table.txt` (wird geladen – alter TODO-Eintrag korrigiert); `translate_<xx>.lua`, `oxquiz_germany.lua` (Sprachvarianten).
+- **Client-Abgleich-Status:** nicht betroffen (nur Server-Daten; die gelöschten Karten sind auch im Client nicht aktiv, vgl. `cl:[1c-09]`).
+- **Verifikation:**
+  - Je Kandidat Namenssuche in Code, Quests, Lua, Konfiguration und Kartendaten; Kartenlader (`input_db.cpp` → `map/index`) geprüft.
+  - Linux-Build nach CMake-Neukonfiguration fehlerfrei.
+  - Alle 66 Index-Karten haben `Setting.txt` und `server_attr`; alle 34 Dateinamen, die der Code mit festem Pfad öffnet, vorhanden (einzige Ausnahme `shop_table_ex.txt` fehlte schon auf `main` und ist laut Code optional).
+  - `install.py` in einer Kopie ausgeführt: 7 Prozessverzeichnisse, 74 Verknüpfungen, **0 defekt**.
+- **Offene Punkte / Risiken:** echter Server-Start (DB) hier nicht testbar.
