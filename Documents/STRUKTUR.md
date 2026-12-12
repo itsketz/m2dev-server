@@ -212,7 +212,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 
 | Bereich | Wichtigste Punkte |
 |---|---|
-| Dead Code | nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC` (je 21×), `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE` `[1a-01…05]`; Debug-Allocator-Header `[1c-02]`; 47 ungeladene Karten-Ordner `[1c-01]`; Backup-Dateien `[1c-03]`; 47 nicht kompilierte Quests `[1d-01]` |
+| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; leer gewordene Header/`libpoly/main.cpp` `[1c-08]`; 47 ungeladene Karten-Ordner `[1c-01]`; Backup-Dateien `[1c-03]`; 47 nicht kompilierte Quests `[1d-01]` |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |

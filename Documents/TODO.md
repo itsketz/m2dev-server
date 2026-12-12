@@ -28,13 +28,13 @@
 
 ### Schritt 1a
 *Tote `#ifdef`-Blöcke & ungenutzte Feature-Flags – Verifikation: Build fehlerfrei*
-- [ ] `[1a-01]` `M2_USE_POOL` wird nirgends definiert (21 Abfragen) – `src:src/game/char_manager.*`, `event.*`, `event_queue.cpp` u. a.
-- [ ] `[1a-02]` `DEBUG_ALLOC` wird nirgends definiert (21 Abfragen) – `src:src/game/main.cpp`, `char_manager.*`, `item_manager*`, `debug_allocator.h`, `debug_ptr.h`. Zusammen mit `[1c-02]` betrachten.
-- [ ] `[1a-03]` `USE_STACKTRACE` nie definiert – `src:src/game/main.cpp` (2 Blöcke).
-- [ ] `[1a-04]` `TW1X1_TEST` nie definiert – `src:src/game/char.cpp`.
-- [ ] `[1a-05]` `LIBPOLY_STANDALONE` nie definiert, `main()` in `src:src/libpoly/main.cpp` dadurch toter Code.
-- [ ] `[1a-06]` Auskommentierter Unit-Test-Block (gtest) in `src:src/game/main.cpp` (`main()`), auskommentierte interne P2P-Bindung (`g_szInternalIP`) in `start()` – siehe auch `[2d-02]`.
-- [ ] `[1a-07]` Prüfen, ob `ENABLE_AUTODETECT_INTERNAL_IP`, `ENABLE_PROXY_IP`, `__PET_SYSTEM__` (`src:src/common/service.h`, alle definiert) als Schalter noch nötig sind oder fest eingebaut werden können.
+- [x] `[1a-01]` `M2_USE_POOL` (22 Stellen in 10 Dateien) entfernt – `src@d6ad8f1`.
+- [x] `[1a-02]` `DEBUG_ALLOC` (26 Stellen) entfernt, inkl. FreeBSD-Block in `main.cpp`; `debug_allocator.h` liefert weiter `M2_NEW`/`M2_DELETE` – `src@d6ad8f1`.
+- [x] `[1a-03]` `USE_STACKTRACE` (2 Blöcke) entfernt – `src@d6ad8f1`.
+- [x] `[1a-04]` `TW1X1_TEST` entfernt – `src@d6ad8f1`.
+- [x] `[1a-05]` `LIBPOLY_STANDALONE`-`main()` entfernt; `libpoly/main.cpp` ist danach leer → `[1c-08]` – `src@d6ad8f1`.
+- [x] `[1a-06]` Auskommentierter gtest-Block in `main()` und `#include <gtest/gtest.h>` entfernt – `src@d6ad8f1`. Die auskommentierte interne P2P-Bindung bleibt bewusst für `[2d-02]`.
+- [-] `[1a-07]` `ENABLE_AUTODETECT_INTERNAL_IP` (1 Abfrage), `ENABLE_PROXY_IP` (8), `__PET_SYSTEM__` (8) – **bleiben**: in `common/service.h` aktiv definiert, keine toten `#else`/`#ifndef`-Zweige; echte, abschaltbare Feature-Gates.
 
 ### Schritt 1b
 *Ungenutzte Funktionen, Klassen, Variablen, Pakete & Includes (mit Prüfung auf Client-Paket-Gegenstücke) – Verifikation: Build ohne neue Fehler*
@@ -45,11 +45,12 @@
 ### Schritt 1c
 *Verwaiste Quell-, Config- & Laufzeitdateien – Verifikation: Build und Server-Start ohne fehlende Dateien/Pfade*
 - [ ] `[1c-01]` **47 Kartenordner** in `srv:share/locale/english/map/` stehen nicht in `map/index` und werden nicht geladen (u. a. `metin2_map_siege_01–03`, `metin2_map_battlearena01–03`, `metin2_map_bf*`, `*_a`-Varianten, `metin2_map_spiderdungeon_03_old`, `metin_test`, `easter`, `mob_invasion`). Vor dem Löschen prüfen, ob Dungeon-Instanzen oder Quests sie per Name ansprechen (`metin2_map_skipia_dungeon_011…023`). Deckt sich mit den Client-Befunden `cl:[1c-09]`.
-- [ ] `[1c-02]` `src:src/game/debug_allocator.h`, `debug_allocator_adapter.h`, `debug_ptr.h` – nur unter `DEBUG_ALLOC` genutzt (→ `[1a-02]`).
+- [x] `[1c-02]` → aufgegangen in `[1a-02]` (Code) und `[1c-08]` (Dateien). Ursprünglich: `src:src/game/debug_allocator.h`, `debug_allocator_adapter.h`, `debug_ptr.h` – nur unter `DEBUG_ALLOC` genutzt (→ `[1a-02]`).
 - [ ] `[1c-03]` Backup-/Altdateien im Repo trotz `.gitignore`: `srv:share/data/monster/ch_magician/torpedo.mse.bak`, `.../boar/run_old.msa`, `.../dog_god/run_old.msa`, `.../lion/run_old.msa`, `srv:share/locale/english/map/gm_guild_build/server_attr_old`, `.../metin2_map_n_flame_01/server_attr_old`, `.../metin2_map_skipia_dungeon_boss/regen.txt.bak`.
 - [ ] `[1c-04]` `srv:share/locale/english/quest/test.py` – Python-2-Skript (`print`-Anweisung, `file()`), durch `make.py` ersetzt.
 - [ ] `[1c-05]` Nicht geladene Lua-/Datendateien (zu prüfen): `srv:share/locale/english/translate_<xx>.lua` (13 Stück; der Core lädt nur `translate.lua`), `monkey_dungeon.lua`, `oxquiz_germany.lua`, `quest/questing.lua`, `mob_drop_item_hector.txt`, `ori_to_new_table.txt` – keine Referenz in Core oder Quests gefunden.
 - [ ] `[1c-06]` `install.py` verlinkt `share/package`, der Ordner existiert nicht im Repo (Symlink ins Leere auf Nicht-Windows) – `srv:install.py`.
+- [ ] `[1c-08]` Nach `[1a-01/02/05]` leer bzw. unbenutzt: `src:src/game/pool.h`, `debug_ptr.h` (nur noch Include-Guard), `debug_allocator_adapter.h` (nirgends eingebunden), `src/libpoly/main.cpp` (nur noch `#include <windows.h>`) – löschen; ersetzt `[1c-02]`.
 - [ ] `[1c-07]` `srv:sql/my.cnf.bak_for_mysql5.6` – alte Beispielkonfiguration.
 
 ### Schritt 1d

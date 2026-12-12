@@ -65,3 +65,19 @@
 - **Änderungen:** Stand-Zeile; neueste Upstream-Versionen in Kap. 2; Protokoll-Hotspots in Kap. 5; falsche ID (`[3b-01]` → `[3b-03]`, Passwort-Hash) korrigiert; Kap. 6 auf den aktuellen Client-Stand gebracht (C++23/C23, libsodium 1.0.22, Python 3.14.11, zstd 1.6.0, Strukturgrößen, `WEAR_MAX_NUM`) und um die Fundstellen der Client-Schnittstellen ergänzt.
 - **Änderungen an Code/Daten:** keine.
 - **Verifikation:** Alle in Kap. 6 genannten Werte gegen die Repos auf `ki` geprüft.
+
+## Schritt 1a — Tote `#ifdef`-Blöcke & ungenutzte Feature-Flags
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 12:00–12:30 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (empfohlen: Sonnet 5.5) · Refactoring & Cleanup Engineer
+- **Branch-Prüfung vorher:** `m2dev-server-src` auf `ki`, sauber; `main` unverändert (`ff37302`).
+- **Commit:** `src@d6ad8f1` (Code), Doku-Commit in beiden Repos.
+- **Betroffene Dateien (16):** `src/game/{main.cpp, stdafx.h, char.cpp, char_manager.{h,cpp}, item_manager.{h,cpp}, event.{h,cpp}, event_queue.{h,cpp}, pool.h, object_allocator.h, debug_allocator.h, debug_ptr.h}`, `src/libpoly/main.cpp`.
+- **Änderungen:** `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE` samt Blöcken entfernt (alle nur als auskommentierte `#define` vorhanden, keine `-D`/CMake-Definition); auskommentierter gtest-Block und -Include in `main.cpp`; auskommentierte Schalter-Zeilen. 863 Zeilen, nur Löschungen.
+- **Bewusst nicht geändert:** auskommentierte interne P2P-Bindung (gehört zu `[2d-02]`); aktive Schalter `ENABLE_AUTODETECT_INTERNAL_IP`, `ENABLE_PROXY_IP`, `__PET_SYSTEM__` (`[1a-07]`, ohne tote Zweige); leer gewordene Dateien → `[1c-08]` (Datei-Löschungen sind Schritt 1c).
+- **Client-Abgleich-Status:** nicht betroffen (keine Pakete, Strukturen oder Konstanten geändert).
+- **Verifikation:**
+  - Token-Äquivalenz alt/neu aller 16 Dateien nach Auswertung der fünf Schalter (undefiniert) für **drei Plattformzweige**: `OS_*` undefiniert, `OS_FREEBSD`, `OS_WINDOWS` – jeweils 0 Abweichungen (einzige Differenz: Leerraum nach dem BOM in `stdafx.h`).
+  - Linux-Build (clang 18, Ninja, RelWithDebInfo): fehlerfrei, `game`/`db`/`qc` gebaut, keine neuen Warnungen im eigenen Code.
+  - Werkzeug `unifdef.py` um BOM-Erkennung und `defined(A) && defined(B)`-Auswertung erweitert (außerhalb der Repos).
+- **Offene Punkte / Risiken:** Windows- und FreeBSD-Build nicht direkt gebaut (nur Präprozessor-Äquivalenz geprüft); Server-CI läuft nur auf `main` (`[3a-01]`).
