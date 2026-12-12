@@ -102,7 +102,8 @@
 - **Durchgang / Zeit:** 1 · 12.12.2026, ca. 12:20–13:00 (Europe/Berlin)
 - **Modell / Rolle:** Claude Opus 5.5 (empfohlen: Sonnet 5.5) · Refactoring & Cleanup Engineer
 - **Branch-Prüfung vorher:** beide Server-Repos auf `ki`, sauber; `main` unverändert.
-- **Commits:** `src@173d2e2` (11 Quelldateien), `srv@3e04248` (Daten/Skripte), Doku-Commit in beiden Repos.
+- **Commits:** `src@173d2e2` (11 Quelldateien), `srv@3e04248` (nur `install.py`, s. Korrektur), `srv@b3c0734` (227 Dateilöschungen, Nachtrag), Doku-Commit in beiden Repos.
+- **Korrektur (12.12.2026, während 1d festgestellt):** Der ursprüngliche Commit `srv@3e04248` enthielt nur die `install.py`-Änderung. Die vorgemerkten Löschungen gingen durch `git stash`/`stash pop` während der Verifikation aus dem Index verloren und wurden mit `srv@b3c0734` nachgetragen. Die Verifikation (Kartenprüfung, `install.py`-Lauf) war auf dem Arbeitsverzeichnis mit den Löschungen erfolgt und bleibt gültig. Künftig kein `stash` mehr während eines Schritts; Commit-Inhalt wird nach jedem Commit per `git show --stat` geprüft.
 - **Änderungen:**
   - `m2dev-server-src`: 11 verwaiste Quelldateien gelöscht (nach 1a leer bzw. nirgends per `#include` eingebunden).
   - `m2dev-server`: 42 ungeladene Kartenordner (215 Dateien, ~7 MB), 7 Backup-/Altdateien, `sql/my.cnf.bak_for_mysql5.6`, `quest/test.py`, `quest/questing.lua`, `monkey_dungeon.lua`, `mob_drop_item_hector.txt`; `install.py`: unbenutzte Anlage von `share/package` entfernt. 228 Dateien.
@@ -114,3 +115,16 @@
   - Alle 66 Index-Karten haben `Setting.txt` und `server_attr`; alle 34 Dateinamen, die der Code mit festem Pfad öffnet, vorhanden (einzige Ausnahme `shop_table_ex.txt` fehlte schon auf `main` und ist laut Code optional).
   - `install.py` in einer Kopie ausgeführt: 7 Prozessverzeichnisse, 74 Verknüpfungen, **0 defekt**.
 - **Offene Punkte / Risiken:** echter Server-Start (DB) hier nicht testbar.
+
+## Schritt 1d — Ungenutzte & verwaiste Lua-Quests / Lua-Skripte
+
+- **Durchgang / Zeit:** 1 · 12.12.2026, ca. 12:35–13:15 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (empfohlen: Sonnet 5.5) · Refactoring & Cleanup Engineer (Lua)
+- **Branch-Prüfung vorher:** `m2dev-server` auf `ki`; `main` unverändert.
+- **Commit:** `srv@39386d5` (43 Dateien, nur Löschungen), Doku-Commit in beiden Repos.
+- **Inventur:** 286 → **246** `.quest`-Dateien; 239 in `locale_list`. Jede der 47 nicht kompilierten Quests auf Verweise aus aktiven Quests geprüft – Treffer waren nur Übersetzungsschlüssel (`gameforge.<name>`) oder gleichnamige aktive Neufassungen (z. B. `collect_quest_lv85/90`, `training_mount`, `deviltower_zone`).
+- **Änderungen:** 40 Quests + `spider_dungeon_3floor_boss.quest.lua` entfernt; 22 Lua-Funktionen ohne Aufrufer (geprüft gegen aktive + Saison-Quests, alle Bibliotheken, `qc`-Ausgabe und C++-Code) sowie das auskommentierte `dofile` entfernt.
+- **Bewusst behalten:** 7 Saison-Events (zum Aktivieren); `test_att_resist`/`notify_test_server` (nur auf Testservern aktiv); Kartenordner `mob_invasion` (gehört zu `event_mob_invasion`).
+- **Client-Abgleich-Status:** nicht betroffen.
+- **Verifikation:** `luac -p` mit dem Lua 5.0.3 aus `src/liblua` für `questlib.lua`, `GFquestlib.lua`, `settings.lua`: OK. Alle 239 Quests mit dem aktuellen `qc` kompiliert: 9.579 Dateien, 0 Fehler, **identisch mit dem Stand von `main`**.
+- **Weiteres:** Zusatzschritt **1e** (Datenbank) und Feature **`[F-01]` HWID-Bann** (nach Abschluss) in `TODO.md` angelegt.

@@ -200,8 +200,8 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern.
 
 ### 4.6 Quest-System
-- Quellen: `share/locale/english/quest/*.quest` (286 Dateien), kompiliert werden nur die 239 in `locale_list` (`make.py` → `pre_qc.py` → `qc` → `quest/object/`).
-- **Nicht kompiliert (47):** `arne_test1`, `arne_test2`, `collect_quest_reset`, `deviltower_2`, `event_easter`, `event_easter_2012`, `event_mob_invasion`, `give_basic_weapon`, `ingame_message`, `mount_catcher`, `mount_prolongation`, `new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `penetration`, `polymarble_test`, `pricing_lv12`, `pricing_lv3`, `pricing_lv40`, `prototype_challenge`, `prototype_training_fight`, `purge_test`, `setstate_test`, `shop_ride`, `test`, `training_mount_v2`, `upgrade_mount`, `user_tracking`, `x_bernhard`, sowie 16 × `xxx_*` → TODO `[1d-01]`.
+- Quellen: `share/locale/english/quest/*.quest` – **246 Dateien** (Stand 1d): 239 aktiv in `locale_list` (`make.py` → `pre_qc.py` → `qc` → `quest/object/`, 9.579 Ausgabedateien) + 7 Saison-Events zum Aktivieren (`new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `event_mob_invasion`). 41 Test-/Alt-/`xxx_*`-Quests in 1d entfernt.
+- Lua-Ladekette: `settings.lua` → `quest/questlib.lua` (53 Funktionen) → `quest/GFquestlib.lua` (5); dazu `translate.lua`, `quest/locale.lua`, `oxquiz.lua`; danach die kompilierten Zustände aus `quest/object/state`. Sprachvarianten `translate_<xx>.lua`, `oxquiz_germany.lua` liegen bei, werden nicht geladen.
 - Lua-Hooks: 22 `questlua_*.cpp` registrieren Funktionstabellen; Events (Klick, Kill, Login, Timer, Level-up …) laufen über `questmanager.cpp`/`questevent.cpp`/`questnpc.cpp`.
 
 ---
@@ -212,7 +212,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 
 | Bereich | Wichtigste Punkte |
 |---|---|
-| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 47 nicht kompilierte Quests `[1d-01]` |
+| Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 41 Test-/Alt-Quests und 22 tote Lua-Funktionen entfernt in 1d |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; Admin-Textschnittstelle über den Spielport `[2d-07]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |

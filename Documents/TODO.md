@@ -44,22 +44,27 @@
 
 ### Schritt 1c
 *Verwaiste Quell-, Config- & Laufzeitdateien – Verifikation: Build und Server-Start ohne fehlende Dateien/Pfade*
-- [x] `[1c-01]` **42 Kartenordner** entfernt (215 Dateien, ~7 MB) – `srv@3e04248`. Bleiben: `easter` (aktive Quest `event_easter_2013` lädt Regen-Dateien), `metin2_map_battlearena01–03` (GM-Befehl Kampfarena lädt `regen00.txt`), `mob_invasion` (nur von der nicht kompilierten Quest `event_mob_invasion` genutzt → mit `[1d-01]` entscheiden).
+- [x] `[1c-01]` **42 Kartenordner** entfernt (215 Dateien, ~7 MB) – `srv@b3c0734` (Nachtrag, s. DONE). Bleiben: `easter` (aktive Quest `event_easter_2013` lädt Regen-Dateien), `metin2_map_battlearena01–03` (GM-Befehl Kampfarena lädt `regen00.txt`), `mob_invasion` (nur von der nicht kompilierten Quest `event_mob_invasion` genutzt → mit `[1d-01]` entscheiden).
 - [x] `[1c-02]` → aufgegangen in `[1a-02]` und `[1c-08]`.
-- [x] `[1c-03]` 7 Backup-/Altdateien entfernt (nirgends referenziert) – `srv@3e04248`.
-- [x] `[1c-04]` `quest/test.py` (Python 2) entfernt – `srv@3e04248`.
-- [x] `[1c-05]` Entfernt: `quest/questing.lua` (Fremd-Questlib, nie geladen), `monkey_dungeon.lua` (ruft nicht existierende Funktion `add_goto_npc_for_monkey_dungeon` auf, nie geladen), `mob_drop_item_hector.txt` – `srv@3e04248`. **Korrektur:** `ori_to_new_table.txt` wird geladen (`input_db.cpp`) → bleibt. **Bewusst behalten [-]:** `translate_<xx>.lua` (13) und `oxquiz_germany.lua` – Sprachvarianten zum Austausch gegen `translate.lua`/`oxquiz.lua`.
-- [x] `[1c-06]` **Korrektur:** `install.py` legt `share/package` selbst an (keine defekte Verknüpfung); der Ordner wird aber von keinem Programm benutzt → Anlage und Verknüpfung entfernt – `srv@3e04248`.
+- [x] `[1c-03]` 7 Backup-/Altdateien entfernt (nirgends referenziert) – `srv@b3c0734`.
+- [x] `[1c-04]` `quest/test.py` (Python 2) entfernt – `srv@b3c0734`.
+- [x] `[1c-05]` Entfernt: `quest/questing.lua` (Fremd-Questlib, nie geladen), `monkey_dungeon.lua` (ruft nicht existierende Funktion `add_goto_npc_for_monkey_dungeon` auf, nie geladen), `mob_drop_item_hector.txt` – `srv@b3c0734`. **Korrektur:** `ori_to_new_table.txt` wird geladen (`input_db.cpp`) → bleibt. **Bewusst behalten [-]:** `translate_<xx>.lua` (13) und `oxquiz_germany.lua` – Sprachvarianten zum Austausch gegen `translate.lua`/`oxquiz.lua`.
+- [x] `[1c-06]` **Korrektur:** `install.py` legt `share/package` selbst an (keine defekte Verknüpfung); der Ordner wird aber von keinem Programm benutzt → Anlage und Verknüpfung entfernt – `srv@b3c0734`.
 - [x] `[1c-08]` 11 verwaiste Quelldateien entfernt (`game/pool.h`, `debug_ptr.h`, `object_allocator.h`, `packet_writer.h`, `packet_reader.h`, `fifo_allocator.h`, `debug_allocator_adapter.h`, `malloc_allocator.h`, `libsql/Tellwait.h`, `common/noncopyable.h`, `libpoly/main.cpp`) – `src@173d2e2`.
-- [x] `[1c-07]` `sql/my.cnf.bak_for_mysql5.6` entfernt – `srv@3e04248`.
+- [x] `[1c-07]` `sql/my.cnf.bak_for_mysql5.6` entfernt – `srv@b3c0734`.
 
 ### Schritt 1d
 *Ungenutzte & verwaiste Lua-Quests / Lua-Skripte (gegen `quest_list`/Referenzen inventarisieren) – Verifikation: Quest-Kompilierung/Laden fehlerfrei*
-- [ ] `[1d-05]` Mit `[1d-01]` entscheiden: Kartenordner `srv:share/locale/english/map/mob_invasion` (Regen-Dateien) gehört allein zur nicht kompilierten Quest `event_mob_invasion.quest`.
-- [ ] `[1d-01]` **47 `.quest`-Dateien** in `srv:share/locale/english/quest/` stehen nicht in `locale_list` und werden nie kompiliert, darunter Testquests (`arne_test1/2`, `test`, `purge_test`, `setstate_test`, `polymarble_test`) und 16 `xxx_*`-Altquests. Vollständige Liste: STRUKTUR Kap. 4.6.
-- [ ] `[1d-02]` Test-Quests, die **doch** kompiliert werden: `test_att_resist.quest`, `notify_test_server.quest` (in `locale_list`) – prüfen, ob im Livebetrieb gewollt.
-- [ ] `[1d-03]` `quest/spider_dungeon_3floor_boss.quest.lua` neben `spider_dungeon_3floor_boss.quest` – Rest eines Vorverarbeitungsschritts? Zu prüfen.
-- [ ] `[1d-04]` Auskommentiertes `dofile(... GFquestlib.lua)` in `quest/questlib.lua:1819`; `GFquestlib.lua` wird bereits aus `settings.lua` geladen.
+- [-] `[1d-05]` Kartenordner `mob_invasion` bleibt – gehört zum behaltenen Saison-Event `event_mob_invasion`.
+- [x] `[1d-01]` **41 Dateien entfernt** – `srv@39386d5`: 13 Test-/Prototyp-Quests, 7 Altversionen aktiver Quests (`deviltower_2`, `give_basic_weapon`, `training_mount_v2`, `event_easter`, `event_easter_2012`, `xxx_collect_quest_lv85/90`), Marketing/Tracking (`pricing_lv3/12/40`, `ingame_message`, `user_tracking`), `shop_ride`, `collect_quest_reset`, alle übrigen `xxx_*`. **Bewusst behalten [-]:** 7 Saison-Events `new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `event_mob_invasion` – bei Bedarf in `locale_list` aktivieren.
+- [-] `[1d-02]` `test_att_resist`, `notify_test_server` bleiben: beide nur mit `is_test_server()` aktiv, im Livebetrieb wirkungslos.
+- [x] `[1d-03]` `spider_dungeon_3floor_boss.quest.lua` (ältere Kopie ohne Übersetzungsschlüssel, nie geladen) entfernt – `srv@39386d5`.
+- [x] `[1d-04]` Auskommentiertes `dofile(GFquestlib.lua)` entfernt; zusätzlich **22 Lua-Funktionen ohne Aufrufer** entfernt (20 in `questlib.lua`, 2 in `GFquestlib.lua`) – `srv@39386d5`.
+
+### Schritt 1e (Zusatzschritt, vom Projektinhaber am 12.12.2026 beauftragt)
+*Datenbank: ungenutzte Tabellen und Spalten – Schema-Dateien `srv:sql/*.sql` bereinigen, Migrationsskript für bestehende Datenbanken beilegen (nicht ausführen) – Verifikation: Schema in lokale MariaDB einspielen, möglichst `db`/`game` dagegen starten*
+- [ ] `[1e-01]` 15 Tabellen ohne Erwähnung in Code/Quests (Erstanalyse 12.12.2026): `account`: `gametime`, `gametimeip`, `gametimelog` (altes Bezahlmodell nach Spielzeit; Homepage-Nutzung beim Projektinhaber erfragt); `log`: `hack_crc_log`, `hackshield_log`, `pcbang_loginlog`, `playercount`; `player`: `guild_war`, `monarch`, `monarch_candidacy`, `monarch_election`, `object_proto_original`, `pcbang_ip`, `player_deleted`, `sms_pool`.
+- [ ] `[1e-02]` Spalten nur mit Nachweis je Abfrage entfernen: 291 positionsbasierte Zugriffe (`row[n]`), 4× `SELECT *` – eine entfernte Spalte verschiebt dort alle folgenden Werte.
 
 ---
 
@@ -155,3 +160,9 @@
 ### Schritt 5c
 *Caching, Query-/Tick-Effizienz, Lastverhalten*
 - [ ] `[5c-01]` Noch nicht analysiert.
+
+---
+
+## Neue Features (nach Abschluss der Schritte 1–5)
+
+- [ ] `[F-01]` **HWID-Bann** gegen Cheater/Bots (Entscheidung Projektinhaber 12.12.2026: erst nach Abschluss der Bereinigung). Ist-Stand: keine Hardware-Kennung in Client, Login-Paket oder Datenbank; Sperren nur per `account.status`/`availDt`. Umfang: Client ermittelt Kennung (z. B. Machine-GUID + Datenträger-Seriennummer), sendet sie **gehasht** im Login-Paket (Protokolländerung Client + Server), Server prüft gegen Bann-Tabelle, GM-Befehle, Migrationsskript. Grenzen: vom Client gemeldet → fälschbar; nur Hash speichern (Datenschutz).
