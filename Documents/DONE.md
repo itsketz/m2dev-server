@@ -32,3 +32,36 @@
   - Paket-Header `CG`/`GC` mit dem Client verglichen: 183/183 identisch.
   - Quest-Liste gegen Dateien, Karten-Ordner gegen `index`/`channels.py` per Skript abgeglichen.
 - **Offene Punkte / Risiken:** Server-**Start** (MariaDB, Ports) nicht getestet. Kritischste Befunde: `[2d-02]` offener P2P-Port, `[2a-01]`/`[2d-01]` fehlende Paketgrößen-Prüfung.
+
+---
+
+> **Hinweis zur Nummerierung:** Die beiden Einträge oben folgen der unvollständigen Anweisung vom 11.12.2026 (dort 0a = Dokumente, 0b = STRUKTUR). Ab hier gilt die vollständige Anweisung vom 12.12.2026: 0a = Audit, 0b = `WORKFLOW`/`DONE`/`TODO`, 0c = `STRUKTUR`.
+
+## Schritt 0a — Technisches Audit (`Documents/AUDIT.md`)
+
+- **Durchgang / Zeit:** 2 · 12.12.2026, ca. 11:50–12:40 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 · Lead System Architect & Security Auditor
+- **Branch-Prüfung vorher:** beide Server-Repos auf `ki`, sauber; `main` unverändert (`src@ff37302`, `srv@baece27`).
+- **Betroffene Dateien (beide Repos):** `Documents/AUDIT.md` (neu).
+- **Änderungen an Code/Daten:** keine.
+- **Durchgeführt:** Ist-Zustand (Build, Standard, Libraries inkl. neuester Upstream-Versionen, Prozesse, Lua); Client-Abgleich gegen `m2dev-client-src@ki`: Paket-IDs, **Strukturgrößen aller zuordenbaren Pakete** (beide Header-Sätze unter Linux kompiliert, Packing/`time_t`/`long` als plattformneutral geprüft), Längen-Konstanten, `SecureCipher`, LZO; Risiken priorisiert; Modell-/Rollen-Empfehlung je Unterschritt.
+- **Client-Abgleich-Status:** Paket-IDs 70/113 identisch; 144/148 Strukturen gleich groß. **Neue Befunde:** `[2b-03]` `GC::VIEW_EQUIP` (32 vs. 11 Ausrüstungsplätze), `[2b-04]` `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte), `[2d-06]` `CG::STATE_CHECKER` falsch registriert, `[1b-03]` einseitige Handler. Client-Gegenstücke nur dokumentiert, Client-Repos nicht geändert.
+- **Verifikation:** Linux-Build des Servers aktuell (`ninja: no work to do`, Stand 458/458 aus 0b); Größenvergleich über kompilierte `sizeof`-Programme (Werkzeug außerhalb der Repos).
+- **Offene Punkte / Risiken:** Server-Start mit MariaDB und echten Clients hier nicht prüfbar.
+
+## Schritt 0b — `WORKFLOW.md`, `DONE.md`, `TODO.md` (aktualisiert)
+
+- **Durchgang / Zeit:** 2 · 12.12.2026, ca. 12:40
+- **Modell / Rolle:** Claude Opus 5.5 · Lead System Architect
+- **Betroffene Dateien (beide Repos):** `Documents/WORKFLOW.md` (vollständige Anweisung wörtlich, ersetzt die unvollständige Fassung), `Documents/TODO.md` (Gliederung 0a–0c und alle Unterschritte mit Kurzbeschreibung und Verifikation; neue Einträge `[1b-03]`, `[2b-03]`, `[2b-04]`, `[2d-06]`, `[3a-04]`, `[3a-05]`, `[3b-04]`; Hinweis auf fehlende Anweisungsteile entfernt), `Documents/DONE.md`.
+- **Änderungen an Code/Daten:** keine.
+- **Verifikation:** `git diff main..ki` enthält nur `Documents/`; Dokumente in beiden Repos identisch.
+
+## Schritt 0c — `Documents/STRUKTUR.md` (geprüft und aktualisiert)
+
+- **Durchgang / Zeit:** 2 · 12.12.2026, ca. 12:45
+- **Modell / Rolle:** Claude Opus 5.5 · Lead System Architect
+- **Betroffene Dateien (beide Repos):** `Documents/STRUKTUR.md`.
+- **Änderungen:** Stand-Zeile; neueste Upstream-Versionen in Kap. 2; Protokoll-Hotspots in Kap. 5; falsche ID (`[3b-01]` → `[3b-03]`, Passwort-Hash) korrigiert; Kap. 6 auf den aktuellen Client-Stand gebracht (C++23/C23, libsodium 1.0.22, Python 3.14.11, zstd 1.6.0, Strukturgrößen, `WEAR_MAX_NUM`) und um die Fundstellen der Client-Schnittstellen ergänzt.
+- **Änderungen an Code/Daten:** keine.
+- **Verifikation:** Alle in Kap. 6 genannten Werte gegen die Repos auf `ki` geprüft.

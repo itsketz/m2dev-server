@@ -1,8 +1,8 @@
 # STRUKTUR – Bestandsaufnahme `m2dev-server-src` + `m2dev-server`
 
 > Liegt inhaltsgleich in **beiden** Server-Repositories unter `Documents/STRUKTUR.md` (Branch `ki`).
-> Zugehörig: `Documents/WORKFLOW.md`, `Documents/TODO.md` (IDs wie `[2d-02]`), `Documents/DONE.md`.
-> Stand: 11.12.2026, Basis `m2dev-server-src@ff37302`, `m2dev-server@baece27`. Reine Bestandsaufnahme, nichts geändert.
+> Zugehörig: `Documents/WORKFLOW.md`, `Documents/AUDIT.md`, `Documents/TODO.md` (IDs wie `[2d-02]`), `Documents/DONE.md`.
+> Stand: 12.12.2026 (Schritt 0c), Basis `m2dev-server-src@ff37302`, `m2dev-server@baece27`; erstellt 11.12.2026, geprüft und aktualisiert 12.12.2026. Code unverändert.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -68,6 +68,7 @@
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
 | CI | GitHub Actions, FreeBSD-VM, nur bei Push auf `main` | `.github/workflows/main.yml` |
+| Neueste Upstream-Versionen (12.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, Lua 5.5.1 | `AUDIT.md` 1.2 |
 | Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
 | Skripte | Python 3 (`install.py`, `start.py`, Quest-`make.py`) | `srv:` |
 
@@ -213,7 +214,8 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 |---|---|
 | Dead Code | nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC` (je 21×), `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE` `[1a-01…05]`; Debug-Allocator-Header `[1c-02]`; 47 ungeladene Karten-Ordner `[1c-01]`; Backup-Dateien `[1c-03]`; 47 nicht kompilierte Quests `[1d-01]` |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
-| DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-01]` |
+| Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
+| DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
 | Leaks | viele Roh-Allokationen, ASan-Lauf ausstehend `[4a-01]` |
 | Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; vorhandene, aber ungenutzte Profiler-Zähler `[5a-01]` |
 
@@ -221,16 +223,24 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 
 ## 6. Abgleich mit dem Client
 
-| Thema | Server | Client | Bewertung |
+Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständige Prüfung und Methode: `AUDIT.md` Kap. 2.
+
+| Thema | Server | Client (`ki`) | Bewertung |
 |---|---|---|---|
-| C++-Standard | C++20, C17 | C++20, C nicht gesetzt | gleich (C++) |
-| Compiler | clang (FreeBSD), MSVC (Windows) | MSVC x64 | – |
-| libsodium | 1.0.20 | 1.0.20 | gleich |
+| C++-Standard | C++20, C17 | **C++23, C23** (`/std:clatest`) | Server anheben `[3a-04]` |
+| Compiler | clang (FreeBSD/Linux), MSVC (Windows) | MSVC 19.52 (VS 2026, v145), x64 | – |
+| libsodium | 1.0.20 | 1.0.22 | `[3b-04]` |
 | LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version |
-| Paket-Header CG/GC | 183 | 183 | **identisch** (Name + Wert) |
-| Skriptsprache | Lua 5.0.3 (Quests) | Python 3.14.3 (UI) | unabhängig |
-| Kompression Assets | – | zstd 1.5.7 | nur Client |
+| Paket-IDs CG/GC | 70 / 113 | 70 / 113 | **identisch** (Name + Wert) |
+| Paket-Strukturgrößen | – | – | 144 von 148 zugeordneten Paketen gleich; Abweichungen `VIEW_EQUIP` `[2b-03]`, `PLAYER_CREATE_FAILURE` `[2b-04]`, `STATE_CHECKER` `[2d-06]`, `GUILD` (Unterpakete, ok) |
+| Längen-Konstanten | `WEAR_MAX_NUM = 32` | `WEAR_MAX_NUM = 11` | Ursache von `[2b-03]`; übrige 18 gemeinsame Konstanten gleich |
+| Rahmung | `[header:2][length:2]`, `pack(1)` | gleich | gleich |
+| Verbindungs-Krypto | `game/SecureCipher.*` | `EterBase/SecureCipher.*` | gleiche Logik und Nonce-Richtungen |
+| Skriptsprache | Lua 5.0.3 (Quests) | Python 3.14.11 (UI) | unabhängig |
+| Kompression Assets | – | zstd 1.6.0 | nur Client |
 | Logging | spdlog 1.15.3 | eigenes Logging | – |
-| Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; Abweichungen u. a. bei `metin2_map_t1` – Details `cl:Documents/STRUKTUR.md` Kap. 6 |
-| Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | 464 von 488 Client-Modellordnern genutzt (Client-Analyse) |
+| Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `[2b-04]`, `[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
+| Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
+
+**Client-Schnittstellen (Fundstellen):** Paket-IDs `cl-src:src/UserInterface/Packet.h` (+ `EterLib/ControlPackets.h`), Empfangstabellen `cl-src:src/UserInterface/PythonNetworkStream.cpp` (`h[GC::…]`), Rahmung/Dispatch `PythonNetworkStream.cpp` (`DispatchPacket`), Verschlüsselung `cl-src:src/EterBase/SecureCipher.*`, LZO `cl-src:src/EterBase/lzo.cpp`, Server-Adressen `cl:assets/root/serverinfo.py`, Karten `cl:assets/root/atlasinfo.txt`.
