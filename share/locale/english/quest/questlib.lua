@@ -25,13 +25,7 @@ function color256(r, g, b) return "[COLOR r;"..(r/255.0).."|g;"..(g/255.0).."|b;
 function color(r,g,b) return "[COLOR r;"..r.."|g;"..g.."|b;"..b.."]" end
 function delay(v) return "[DELAY value;"..v.."]" end
 function setcolor(r,g,b) raw_script(color(r,g,b)) end
-function setdelay(v) raw_script(delay(v)) end
-function resetcolor(r,g,b) raw_script("[/COLOR]") end
-function resetdelay(v) raw_script("[/DELAY]") end
-
 -- trim a string
-function trim(s) return (string.gsub(s, "^%s*(.-)%s*$", "%1")) end
-
 -- minimap�� ���׶�� ǥ��
 function addmapsignal(x,y) raw_script("[ADDMAPSIGNAL x;"..x.."|y;"..y.."]") end
 
@@ -68,30 +62,11 @@ function makequestbutton(name)
     raw_script(name) raw_script("]")
 end
 
-function make_quest_button_ex(name, icon_type, icon_name)
-    test_chat(icon_type)
-    test_chat(icon_name)
-    raw_script("[QUESTBUTTON idx;")
-    raw_script(""..q.getcurrentquestindex()) 
-    raw_script("|name;")
-    raw_script(name)
-    raw_script("|icon_type;")
-    raw_script(icon_type)
-    raw_script("|icon_name;")
-    raw_script(icon_name)
-    raw_script("]")
-end
-
-function make_quest_button(name) makequestbutton(name) end
-
-function send_letter_ex(name, icon_type, icon_name) make_quest_button_ex(name, icon_type, icon_name) set_skin(NOWINDOW) q.set_title(name) q.start() end
-
 function send_letter(name) makequestbutton(name) set_skin(NOWINDOW) q.set_title(name) q.start() end
 function clear_letter() q.done() end
 function say_title(name) say(color256(255, 230, 186)..name..color256(196, 196, 196)) end
 function say_reward(name) say(color256(255, 200, 200)..name..color256(196, 196, 196)) end
 function say_pc_name() say(pc.get_name()..":") end
-function say_size(width, height) say("[WINDOW_SIZE width;"..width.."|height;"..height.."]") end
 function setmapcenterposition(x,y)
     raw_script("[SETCMAPPOS x;")
     raw_script(x.."|y;")
@@ -122,22 +97,6 @@ function pc_is_novice()
         return false
     end
 end
-function pc_get_exp_bonus(exp, text)
-    say_reward(text)
-    pc.give_exp2(exp)
-    set_quest_state("levelup", "run")
-end
-function pc_get_village_map_index(index)
-    return village_map[pc.get_empire()][index]
-end
-function pc_has_even_id()
-    return math.mod(pc.get_player_id(),2) == 0
-end
-
-function pc_get_account_id()
-    return math.mod(pc.get_account_id(), 2) !=0
-end
-
 village_map = {
     {1, 3},
     {21, 23},
@@ -283,36 +242,8 @@ function table_is_in(self, test)
 end
 
 
-function giveup_quest_menu(title)
-    local s=select("�����Ѵ�", "�����Ѵ�")
-    if 2==s then 
-    say(title.." ����Ʈ�� ������")
-    say("�����Ͻðڽ��ϱ�?")
-    local s=select("��, �׷����ϴ�", "�ƴմϴ�")
-    if 1==s then
-        say(title.."����Ʈ�� �����߽��ϴ�")
-        restart_quest()
-    end
-    end
-end
-
 function restart_quest()
     set_state("start")
-    q.done()
-end
-
-function complete_quest()
-    set_state("__COMPLETE__")
-    q.done()
-end
-
-function giveup_quest()
-    set_state("__GIVEUP__")
-    q.done()
-end
-
-function complete_quest_state(state_name)
-    set_state(state_name)
     q.done()
 end
 
@@ -338,67 +269,6 @@ SURA1_NPC_LIST 		= {20304, 20324, 20344, }
 SURA2_NPC_LIST 		= {20305, 20325, 20345, }
 SHAMAN1_NPC_LIST 	= {20306, 20326, 20346, }
 SHAMAN2_NPC_LIST 	= {20307, 20327, 20347, }
-
-function skill_group_dialog(e, j, g) -- e = ����, j = ����, g = �׷�
-    e = 1 -- XXX �޽����� ���󺰷� �ִٰ� �ϳ��� ���յǾ���
-    
-
-    -- �ٸ� �����̰ų� �ٸ� ������ ���
-    if pc.job != j then
-        say(locale.skill_group.dialog[e][pc.job][3])
-    elseif pc.get_skill_group() == 0 then
-        if pc.level < 5 then
-            say(locale.skill_group.dialog[e][j][g][1])
-            return
-        end
-        say(locale.skill_group.dialog[e][j][g][2])
-        local answer = select(locale.yes, locale.no)
-
-        if answer == 1 then
-            --say(locale.skill_group.dialog[e][j][g][2])
-            pc.set_skill_group(g)
-        else
-            --say(locale.skill_group.dialog[e][j][g][3])
-        end
-    --elseif pc.get_skill_group() == g then
-        --say(locale.skill_group.dialog[e][j][g][4])
-    --else
-        --say(locale.skill_group.dialog[e][j][g][5])
-    end
-end
-
-function show_horse_menu()
-    if horse.is_mine() then			
-        say(locale.horse_menu.menu)
-
-        local s = 0
-        if horse.is_dead() then
-            s = select(locale.horse_menu.revive, locale.horse_menu.ride, locale.horse_menu.unsummon, locale.horse_menu.close)
-        else
-            s = select(locale.horse_menu.feed, locale.horse_menu.ride, locale.horse_menu.unsummon, locale.horse_menu.close)
-        end
-
-        if s==1 then
-            if horse.is_dead() then
-                horse.revive()
-            else
-                local food = horse.get_grade() + 50054 - 1
-                if pc.countitem(food) > 0 then
-                pc.removeitem(food, 1)
-                horse.feed()
-                else
-                say(locale.need_item_prefix..item_name(food)..locale.need_item_postfix);
-                end
-            end
-        elseif s==2 then
-            horse.ride()
-        elseif s==3 then
-            horse.unsummon()
-        elseif s==4 then
-            -- do nothing
-        end
-    end
-end
 
 npc_index_table = {
     ['race'] = npc.getrace,
@@ -1562,21 +1432,7 @@ char_name_list = {}
    char_name_list[10] = {}
 
 --no return, just used for storing a name into the list
-function store_charname_by_id(id, charname, charid)
-       char_name_list[id]["name"] = charname
-       char_name_list[id]["eid"] = charid
-    return nil
-end
-
 -- returns the name of a given list item, id is the highscore slot
-function return_charname_by_id(charid)
-    local counter = 11
-    repeat
-        counter = counter -1
-    until char_name_list[counter]["eid"] == charid
-    return char_name_list[counter]["name"]
-end
-
  function get_map_name_by_number(number)
 map_name = {
 --EmpireNr-MapNrs
@@ -1815,8 +1671,6 @@ WEAPON_BELL = 4
 WEAPON_FAN = 5
 WEAPON_ARROW = 6
 WEAPON_MOUNT_SPEAR = 7
-
---dofile( get_locale_base_path() .. "/quest/GFquestlib.lua")
 
 function get_today_count(questname, flag_name)
     local today = math.floor(get_global_time() / 86400)

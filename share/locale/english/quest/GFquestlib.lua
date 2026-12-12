@@ -110,5 +110,3 @@ function is_destination_village(maps)
 	end
 	return map_lookup[pc.get_map_index()]
 end
-function say_important_title(name) say(color256(255, 230, 186)..name..color256(196, 196, 196)) end
-function say_important(name) say(color256(255, 230, 186)..name..color256(196, 196, 196)) end
