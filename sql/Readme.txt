@@ -2,7 +2,8 @@
 
 It is highly recommended to modify sql_mode to sql_mode=NO_ENGINE_SUBSTITUTION in your
 /usr/local/etc/mysql/my.cnf (MariaDB 10.6) or /usr/local/my.cnf (MySQL5.6) or you will have DATA TRUNCATED errors.
-On MariaDB, you'll need the "bind-address = *" line for enabling connection to MySQL from outside the server's local network.
+The example my.cnf binds MariaDB to 127.0.0.1 (step 2d, [2d-05]): the server files connect locally.
+Only if you need connections from outside, use "bind-address = *" and restrict port 3306 with a firewall.
 If you don't have the my.cnf file, just create it, here's the content what you should put:
 MariaDB 10.6: https://pastebin.com/ps9ZyX4U
 MySQL 5.6: https://pastebin.com/xNsP6pVA
@@ -28,6 +29,18 @@ mysql -u root -p
 CREATE USER 'root'@'%' IDENTIFIED BY '123456789';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
+
+SECURITY NOTES (step 2d, [2d-05] - please read before going live):
+- The user/password examples above are examples only. Use your own long random passwords and put
+  them into share/conf/game.txt and share/conf/db.txt (*_SQL lines).
+- "ALL PRIVILEGES ON *.* ... WITH GRANT OPTION" is more than the server files need. Prefer
+  ALL PRIVILEGES on the databases account, common, player, log and hotbackup only, without GRANT OPTION.
+- Do not create root@'%' or other remote users unless you really need them.
+- Admin text interface of the game cores (share/conf/game.txt): it is only active if both
+  ADMINPAGE_PASSWORD and ADMINPAGE_IP are set. Use a long random password and only trusted
+  (ideally local) addresses; the line is sent unencrypted over the game port.
+- Several machines: game cores on other hosts must be listed in P2P_ALLOW_IP (game.txt or CONFIG),
+  otherwise their P2P connections are refused.
 
 3.: How to import the databases:
 
