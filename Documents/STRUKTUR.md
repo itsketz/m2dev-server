@@ -57,9 +57,10 @@
 | Bereich | Stand | Nachweis |
 |---|---|---|
 | Plattformen | **FreeBSD** (Hauptziel, kqueue) und **Windows** (MSVC, `select`); Linux laut README „nicht voll unterstützt“ – **Testbuild unter Linux erfolgreich** (siehe DONE 0b) | README, `src/libthecore/fdwatch.cpp` |
-| Build-System | CMake ≥ 3.15; Ausgabe `build/bin` (`game`, `db`, `qc`), `build/lib` | `CMakeLists.txt` |
-| Compiler | FreeBSD: clang (aus `devel/llvm` bzw. Basissystem); Windows: MSVC (`/utf-8 /Zc:preprocessor /MP`, statische CRT); GCC: `-finput-charset=UTF-8` | `CMakeLists.txt`, README |
-| C++ / C | **C++20**, **C17** | `CMakeLists.txt` |
+| Build-System | CMake ≥ 3.21 (seit 3a; C23); Ausgabe `build/bin` (`game`, `db`, `qc`), `build/lib` | `CMakeLists.txt` |
+| Compiler / Toolchain-Linie (seit 3a) | FreeBSD: **clang 23** aus dem Paket `llvm23` (CI: 23.1.7 auf FreeBSD 15.2; Basissystem-clang dort 21.1.8); Windows: **MSVC 19.52 / VS 2026, Toolset v145** (wie Client; `/utf-8` für C und C++, `/Zc:preprocessor`, `/MP`, statische CRT); Linux-Testbuild: clang 18.1.3 bzw. 20.1.2. Quelltexte UTF-8: `-finput-charset=UTF-8` für GCC/clang | `CMakeLists.txt`, `.github/workflows/main.yml` |
+| C++ / C | **C++23**, **C23** (seit 3a, wie Client; clang `-std=gnu++23`/`gnu23`, MSVC `stdcpp23`/`stdclatest`). Ausnahme: MariaDB Connector/C als **C17** (`[3a-06]`); spdlog `-std=c++23` | `CMakeLists.txt`, `vendor/CMakeLists.txt` |
+| Warnstufe (seit 3a) | eigene Targets (`libgame`, `libpoly`, `libsql`, `libthecore`, `game`, `db`, `qc`): `-Wall -Wextra -Wno-unused-parameter -Winvalid-utf8` (clang) bzw. `/W4 /wd4100 /wd4996` (MSVC); Fremdcode (`liblua`, `minilzo.c`, `vendor/`) ohne Zusatzwarnungen. Bestand: `TODO.md` `[3a-08]` | `src/CMakeLists.txt` |
 | Lua | **Lua 5.0.3** im Quelltext (`src/liblua`, inkl. `lua`/`luac`-Quellen) | `src/liblua/include/lua.h` |
 | SQL-Treiber | **MariaDB Connector/C 3.4.5** (statisch, Plugins eingebaut, Server-Zertifikatsprüfung aus) | `vendor/CMakeLists.txt` |
 | Krypto | **libsodium 1.0.20** (Schlüsseltausch + XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`) | `vendor/libsodium` |
@@ -68,7 +69,7 @@
 | Sonstiges | stb_image/stb_image_write (`include/`, für Gildenlogos), XoshiroCpp (Zufall) | `include/`, `libthecore/XoshiroCpp.hpp` |
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
-| CI | GitHub Actions, FreeBSD-VM, nur bei Push auf `main` | `.github/workflows/main.yml` |
+| CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard` und Warnungen je Kategorie. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
 | Neueste Upstream-Versionen (12.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, Lua 5.5.1 | `AUDIT.md` 1.2 |
 | Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + `channel1_core1` gegen MariaDB 10.11 getestet, auch mit ASan/UBSan | `DONE.md` Schritt 2a |
@@ -255,8 +256,8 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 
 | Thema | Server | Client (`ki`) | Bewertung |
 |---|---|---|---|
-| C++-Standard | C++20, C17 | **C++23, C23** (`/std:clatest`) | Server anheben `[3a-04]` |
-| Compiler | clang (FreeBSD/Linux), MSVC (Windows) | MSVC 19.52 (VS 2026, v145), x64 | – |
+| C++-Standard | **C++23, C23** (seit 3a; MariaDB-Connector C17) | **C++23, C23** (`/std:clatest`) | **gleich** `[3a-04]` |
+| Compiler | clang 23 (FreeBSD-CI), clang 18/20 (Linux-Test), MSVC 19.52 / v145 (Windows-CI) | MSVC 19.52 (VS 2026, v145), x64 | Windows-Linie gleich |
 | libsodium | 1.0.20 | 1.0.22 | `[3b-04]` |
 | LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version |
 | Paket-IDs CG/GC | 70 / 113 | 70 / 113 | **identisch** (Name + Wert) |
