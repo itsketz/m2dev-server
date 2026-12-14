@@ -3,6 +3,7 @@
 > Liegt inhaltsgleich in **beiden** Server-Repositories unter `Documents/STRUKTUR.md` (Branch `ki`).
 > Zugehörig: `Documents/WORKFLOW.md`, `Documents/AUDIT.md`, `Documents/TODO.md` (IDs wie `[2d-02]`), `Documents/DONE.md`.
 > Stand: 12.12.2026 (Schritt 0c), Basis `m2dev-server-src@ff37302`, `m2dev-server@baece27`; erstellt 11.12.2026, geprüft und aktualisiert 12.12.2026. Code unverändert.
+> Ergänzt 14.12.2026 (Schritt 2d): Netzwerk-Schutz und neue Konfigurationsschlüssel → Kap. 4.7.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -115,7 +116,7 @@ m2dev-server-src/
 | Bereich | Dateien (Auswahl) |
 |---|---|
 | Start/Loop | `main.cpp` (`main`, `start`, `idle`, `io_loop`, `heartbeat`), `config.cpp` (CONFIG + `conf/game.txt`) |
-| Verbindungen | `desc*.cpp` (Client/P2P/DB-Deskriptoren), `desc_manager.cpp` (Accept, Login-Keys), `SecureCipher.cpp`, `p2p.cpp` |
+| Verbindungen | `desc*.cpp` (Client/P2P/DB-Deskriptoren), `desc_manager.cpp` (Accept, Login-Keys), `SecureCipher.cpp`, `p2p.cpp`, `net_guard.cpp` (seit 2d: Verbindungs-/Paket-/Login-Limits, P2P-Allowlist, Kap. 4.7) |
 | Paketverarbeitung | `input.cpp` (Framing, Dispatch), `input_login.cpp`, `input_auth.cpp`, `input_main.cpp` (3.500 Zeilen, Spielpakete), `input_db.cpp`, `input_p2p.cpp`, `packet_info.cpp` (Header → Größe/Name), `packet_structs.h`, `packet_reader/writer.h` |
 | Entities | `char*.cpp` (`char.cpp` 7.500 Zeilen; Kampf, Items, Skills, Affekte, Pferd, Drachenstein), `char_manager.cpp`, `entity*.cpp`, `mob_manager.cpp`, `motion.cpp`, `vid.h` |
 | Welt | `sectree*.cpp` (Sektoren 6400×6400, Zellen 50), `regen.cpp`, `dungeon.cpp`, `map_location.cpp`, `war_map.cpp`, `threeway_war.cpp`, `start_position.cpp` |
@@ -185,7 +186,7 @@ idle():  thecore_idle() → Anzahl fälliger Pulse
 Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Queue).
 
 ### 4.3 Paketverarbeitung
-- **Framing:** `[header:uint16][length:uint16][payload]`, `PACKET_HEADER_SIZE = 4`, `MAX_INPUT_LEN = 65536` (`game/desc.h`). Null-Header werden als 2-Byte-Padding übersprungen.
+- **Framing:** `[header:uint16][length:uint16][payload]`, `PACKET_HEADER_SIZE = 4`, `MAX_INPUT_LEN = 65536` (`game/desc.h`). Null-Header werden als 2-Byte-Padding übersprungen (seit 2d höchstens 16 in Folge). Seit 2a: Frame ≥ registrierte Strukturgröße, sonst Trennung; seit 2b: Handler mit variabler Länge prüfen gegen `m_iPacketLen`; seit 2d: Paket-/Byte-Rate je Verbindung und max. 1.024 Byte je Frame vor dem Login (Kap. 4.7).
 - **Dispatch:** Jede Phase hat einen eigenen `CInputProcessor` (`Handshake`, `Login`, `Auth`, `Main`, `Dead`, `DB`, `P2P`) mit `CPacketInfo`-Tabelle (Header → Größe, Name). `Process()` prüft Länge und ob der Header registriert ist, ruft `Analyze()`; Phasenwechsel beendet die Schleife.
 - **Verschlüsselung:** Schlüsseltausch `KEY_CHALLENGE`/`KEY_RESPONSE`/`KEY_COMPLETE` (libsodium `crypto_kx`), danach verschlüsselter Strom (`SecureCipher`).
 - **Header-Definitionen** in `common/packet_headers.h`: Namespaces `CG`, `GC` (Client), `GD`, `DG` (Game↔DB), P2P u. a. – 374 Konstanten. **Die 183 `CG`/`GC`-Header sind identisch mit dem Client** (`cl:src/UserInterface/Packet.h` + `EterLib/ControlPackets.h`).
@@ -208,6 +209,29 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - Ausführung: Ereignisse ohne Argument (login, kill, levelup …) – `with`-Bedingung steht im kompilierten Skript selbst. Ereignisse mit Argument (chat, target) – Bedingung liegt als `.when`-Datei vor und wird vor `ExecuteQuestScript` mit `IsScriptTrue` ausgewertet; seit 2c im Kontext der eigenen Quest (`IsWhenConditionTrue` in `questnpc.cpp`), damit `pc.getqf()` die richtigen Flags liest. `pc.getqf()` nimmt das **letzte** Argument als Flagnamen.
 - `qc` gibt Zahlen seit 2c mit `%.14g` aus (vorher 6 Stellen). Ziel-Pfeile: `target.vid("name", …)` + `when name.target.click` (kompiliert nach `notarget/target`); `when name.click` wäre ein NPC-Klick auf ein NPC namens `name` (`questnpc.txt`).
 
+### 4.7 Netzwerk-Schutz (seit Schritt 2d)
+Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in `desc_manager.cpp` (Accept, P2P-Accept, `DestroyClosed`), `desc.cpp` (Token-Buckets, unvollständige Frames, Login-Key), `input.cpp` (`Process`, `HandleText`), `input_auth.cpp`/`input_login.cpp`/`input_db.cpp`/`db.cpp` (Login), `questmanager.cpp` (`Select`). Gilt für Verbindungen auf dem Spiel-/Auth-Port; P2P-Peers, DB-Verbindung, ausgehende Verbindungen und Admin-Sitzungen sind von den Raten ausgenommen. Werte je Prozess; Logs einmal je Vorfall (`NETGUARD: …` in `syserr`, Zusammenfassungen in `syslog`).
+
+**Konfiguration:** Schlüssel in `share/conf/game.txt` (für alle Kerne, dort seit `srv@a3ab362` mit den Standardwerten eingetragen); dieselben Schlüssel in der `CONFIG` eines Prozesses überschreiben (wird danach gelesen). `0` schaltet das jeweilige Limit ab.
+
+| Schlüssel | Standard | Wirkung |
+|---|---|---|
+| `MAX_CONNECTIONS_PER_IP` | 32 | gleichzeitig offene Client-Verbindungen je IPv4-Adresse |
+| `CONNECT_RATE_LIMIT` / `CONNECT_RATE_WINDOW` | 30 / 10 s | neue Verbindungen je Adresse und Zeitfenster (abgewiesene zählen mit) |
+| `CONNECT_LIMIT_EXEMPT_IP` | – | Adressliste ohne Verbindungs-/Login-Limits (mehrfach erlaubt); `PROXY_IP` automatisch |
+| `HANDSHAKE_TIMEOUT` | 5 s | Schlüsselaustausch muss abgeschlossen sein (vorher fest 5 s) |
+| `INCOMPLETE_PACKET_TIMEOUT` | 20 s | angefangener Frame ohne Fortschritt → Trennung |
+| `PACKET_RATE_LIMIT` / `PACKET_RATE_BURST` | 300/s / 1.000 | Pakete je Verbindung (Token-Bucket) |
+| `INPUT_BYTE_RATE_LIMIT` / `INPUT_BYTE_RATE_BURST` | 65.536 B/s / 262.144 B | Eingangsbytes je Verbindung |
+| `LOGIN_FAIL_LIMIT` / `LOGIN_BLOCK_TIME` | 10 / 60 s | Fehlversuche je Adresse (Auth `LOGIN3`, Kern `LOGIN2`), Sperre bis 60 s nach dem letzten Fehler |
+| `P2P_ALLOW_IP` | – | zusätzliche Kern-Adressen für den P2P-Port (mehrfach erlaubt) |
+
+Feste Grenzen: 16 Null-Header in Folge, 1.024 Byte je Frame in Handshake-/Auth-Phase, eine laufende Login-Abfrage je Verbindung.
+**P2P-Port:** angenommen nur von `127.0.0.0/8`, allen IPv4-Adressen des Rechners, `PUBLIC_IP`/`INTERNAL_IP`/`BIND_IP`, `DB_ADDR`, `AUTH_MASTER_IP` und `P2P_ALLOW_IP`. Kerne auf anderen Rechnern müssen in `P2P_ALLOW_IP` stehen.
+**Admin-Textschnittstelle (`CG::TEXT`):** aktiv nur mit `ADMINPAGE_PASSWORD` **und** `ADMINPAGE_IP` (kein eingebautes Standardpasswort mehr); `IS_SERVER_UP` für alle, alles andere nur von `ADMINPAGE_IP`, Admin-Befehle (`NOTICE`, `SHUTDOWN`, `DC`, `RELOAD…`, `EVENT`, `BLOCK_CHAT`, `PRIV_EMPIRE` …) zusätzlich mit Passwort; ein Versuch je Verbindung, Passwort nie im Log.
+**Quest-Auswahl:** `SCRIPT_ANSWER` außerhalb der angebotenen `select`-Optionen wird auf die letzte Option abgebildet.
+**DB-Port:** `BIND_IP` (Standard `127.0.0.1`) gilt dank `socket_bind` jetzt auch unter Linux/Windows (vorher dort `INADDR_ANY`).
+
 ---
 
 ## 5. Hotspots
@@ -219,7 +243,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 41 Test-/Alt-Quests und 22 tote Lua-Funktionen entfernt in 1d; 12 ungenutzte Tabellen und 9 Spalten entfernt in 1e |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
-| DDoS/Sicherheit | P2P-Port öffentlich, jede Verbindung wird Peer `[2d-02]`; Admin-Textschnittstelle über den Spielport `[2d-07]`; kein Limit pro IP/kein Paket-Rate-Limit `[2d-01]`, `[2d-03]`; Klartext-Standardzugangsdaten, `bind-address = *` `[2d-05]`; Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
+| DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); offen: Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`, P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
 | Leaks | viele Roh-Allokationen, ASan-Lauf ausstehend `[4a-01]` |
 | Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; vorhandene, aber ungenutzte Profiler-Zähler `[5a-01]` |
 
