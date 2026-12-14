@@ -21,7 +21,7 @@ c_mob_name = function(vnum) return ("[MOB value;"..vnum.."]") end
 -- party.run_cinematic = function (path) party.show_cinematic("[RUN_CINEMATIC value;"..path.."]") end
 
 newline = "[ENTER]"
-function color256(r, g, b) return "[COLOR r;"..(r/255.0).."|g;"..(g/255.0).."|b;"..(b/255.0).."]" end
+function color256(r, g, b) return "[COLOR r;"..tostring50(r/255.0).."|g;"..tostring50(g/255.0).."|b;"..tostring50(b/255.0).."]" end
 function color(r,g,b) return "[COLOR r;"..r.."|g;"..g.."|b;"..b.."]" end
 function delay(v) return "[DELAY value;"..v.."]" end
 function setcolor(r,g,b) raw_script(color(r,g,b)) end
@@ -350,6 +350,7 @@ setmetatable(item,{__index=item_index})
 
 --coroutine�� �̿��� ������ ó��
 function select(...)
+    local arg = table.pack(...) -- [3c] Lua 5.0 legte die Tabelle arg (mit n) selbst an
     return q.yield('select', arg)
 end
 
@@ -1394,7 +1395,7 @@ function BuildSkillList(job, group)
     local skill_vnum_list = {}
     local skill_name_list = {}
 
-    if pc.get_skill_group() != 0 then
+    if pc.get_skill_group() ~= 0 then
         local skill_list = special.active_skill_list[job+1][group]
                 
         table.foreachi( skill_list,
@@ -1404,7 +1405,7 @@ function BuildSkillList(job, group)
                 if lev > 0 then
                     local name = locale.GM_SKILL_NAME_DICT[t]
 
-                    if name != nil then
+                    if name ~= nil then
                         table.insert(skill_vnum_list, t)
                         table.insert(skill_name_list, name)
                     end
@@ -1654,7 +1655,7 @@ function input_number (sentence)
      local n = nil
      while n == nil do
          n = tonumber (input())
-         if n != nil then
+         if n ~= nil then
              break
          end
          say ("input number")

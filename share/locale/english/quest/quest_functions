@@ -576,6 +576,7 @@ time_to_str
 timer
 tonumber
 tostring
+tostring50
 trim
 type
 under_han

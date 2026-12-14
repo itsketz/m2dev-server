@@ -44,7 +44,7 @@ quest guild_manage begin
 
 			local curTime = get_time()
 			if curTime < retryTime then
-				say(string.format(gameforge.guild_manage._70_say, time_to_str(retryTime)..gameforge.guild_manage._75_say..((retryTime-curTime)/3600)))
+				say(string.format(gameforge.guild_manage._70_say, time_to_str(retryTime)..gameforge.guild_manage._75_say..tostring50((retryTime-curTime)/3600)))
 
 				if is_test_server() then
 					local s= select(gameforge.guild_manage._80_select, gameforge.arena_manager._200_tableInsert)
