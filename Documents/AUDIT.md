@@ -75,7 +75,7 @@
 | Paket-Rahmung/Krypto | s. 2.1 | s. 2.1 | gleich |
 
 ### 2.3 Daten
-- 66 aktive Server-Karten; Client wurde auf `ki` für t1, Skipia 1/2, Feld-Dungeon angeglichen (`cl:[2b-03]`, `[2b-04]`, `[2c-05]`). **Server-Karte 101 `metin2_map_resources_zon` hat keine Client-Daten** (`cl:[2c-05]` BLOCKIERT) `[2c-01]`.
+- 66 aktive Server-Karten; Client wurde auf `ki` für t1, Skipia 1/2, Feld-Dungeon angeglichen (`cl:[2b-03]`, `cl:[2b-04]`, `cl:[2c-05]`). **Server-Karte 101 `metin2_map_resources_zon` hat keine Client-Daten** (`cl:[2c-05]` BLOCKIERT) `[2c-01]`.
 - Protos: Server `share/conf/*_proto.txt` ↔ Client binär (DumpProto) – nach Änderungen neu erzeugen.
 
 ---

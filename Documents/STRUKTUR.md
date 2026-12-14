@@ -202,9 +202,11 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern.
 
 ### 4.6 Quest-System
-- Quellen: `share/locale/english/quest/*.quest` – **246 Dateien** (Stand 1d): 239 aktiv in `locale_list` (`make.py` → `pre_qc.py` → `qc` → `quest/object/`, 9.579 Ausgabedateien) + 7 Saison-Events zum Aktivieren (`new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `event_mob_invasion`). 41 Test-/Alt-/`xxx_*`-Quests in 1d entfernt.
+- Quellen: `share/locale/english/quest/*.quest` – **246 Dateien** (Stand 1d): 239 aktiv in `locale_list` (`make.py` → `pre_qc.py` → `qc` → `quest/object/`, 9.592 Ausgabedateien, 239 Zustandsdateien; Stand 2c – vorher 238, weil `guild_manage.quest` als `quest guild_building` kompiliert wurde) + 7 Saison-Events zum Aktivieren (`new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `event_mob_invasion`). 41 Test-/Alt-/`xxx_*`-Quests in 1d entfernt.
 - Lua-Ladekette: `settings.lua` → `quest/questlib.lua` (53 Funktionen) → `quest/GFquestlib.lua` (5); dazu `translate.lua`, `quest/locale.lua`, `oxquiz.lua`; danach die kompilierten Zustände aus `quest/object/state`. Sprachvarianten `translate_<xx>.lua`, `oxquiz_germany.lua` liegen bei, werden nicht geladen.
 - Lua-Hooks: 22 `questlua_*.cpp` registrieren Funktionstabellen; Events (Klick, Kill, Login, Timer, Level-up …) laufen über `questmanager.cpp`/`questevent.cpp`/`questnpc.cpp`.
+- Ausführung: Ereignisse ohne Argument (login, kill, levelup …) – `with`-Bedingung steht im kompilierten Skript selbst. Ereignisse mit Argument (chat, target) – Bedingung liegt als `.when`-Datei vor und wird vor `ExecuteQuestScript` mit `IsScriptTrue` ausgewertet; seit 2c im Kontext der eigenen Quest (`IsWhenConditionTrue` in `questnpc.cpp`), damit `pc.getqf()` die richtigen Flags liest. `pc.getqf()` nimmt das **letzte** Argument als Flagnamen.
+- `qc` gibt Zahlen seit 2c mit `%.14g` aus (vorher 6 Stellen). Ziel-Pfeile: `target.vid("name", …)` + `when name.target.click` (kompiliert nach `notarget/target`); `when name.click` wäre ein NPC-Klick auf ein NPC namens `name` (`questnpc.txt`).
 
 ---
 
@@ -241,7 +243,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Skriptsprache | Lua 5.0.3 (Quests) | Python 3.14.11 (UI) | unabhängig |
 | Kompression Assets | – | zstd 1.6.0 | nur Client |
 | Logging | spdlog 1.15.3 | eigenes Logging | – |
-| Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `[2b-04]`, `[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
+| Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `cl:[2b-04]`, `cl:[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
 | Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
 
