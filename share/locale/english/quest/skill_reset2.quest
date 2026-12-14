@@ -69,7 +69,6 @@ quest skill_reset2 begin
             
             pc.clear_skill()
             pc.set_skill_group(0)
-            horse.set_level(horse_level)
             char_log(0, "RESET_SKILL", "RESET_SKILL_BY_71100")
             pc.remove_item(71100) ;
             set_quest_state("skill_group","run")

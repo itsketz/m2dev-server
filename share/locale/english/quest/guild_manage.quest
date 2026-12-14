@@ -1,4 +1,4 @@
-quest guild_building begin
+quest guild_manage begin
 	state start begin
 		when guild_man1.chat.gameforge.guild_manage._10_npcChat or guild_man2.chat.gameforge.guild_manage._10_npcChat or guild_man3.chat.gameforge.guild_manage._10_npcChat with pc.is_gm() begin
 
@@ -15,7 +15,7 @@ quest guild_building begin
 
 			local old_vid = pc. select(u_vid , u_vid )
 			u_withdrawTime=pc.getqf("new_withdraw_time")
-			u_withdrawTime=pc.getqf("new_withdraw_time")
+			u_disbandTime=pc.getqf("new_disband_time")
 			pc. select(old_vid , old_vid )
 
 			withdrawDelay=game.get_event_flag("guild_withdraw_delay")
@@ -33,7 +33,7 @@ quest guild_building begin
 			end
 
 			local retryTime1 = u_withdrawTime + withdrawDelay*86400
-			local retryTime2 = u_withdrawTime + disbandDelay*86400
+			local retryTime2 = u_disbandTime + disbandDelay*86400
 
 			local retryTime = 0
 			if retryTime1 > retryTime2 then 
@@ -52,7 +52,7 @@ quest guild_building begin
 						local old_vid = pc. select(u_vid , u_vid )
 						local curTime=get_time()
 						pc.setqf("new_withdraw_time", curTime-withdrawDelay*86400)
-						pc.setqf("new_withdraw_time", curTime-disbandDelay*86400)
+						pc.setqf("new_disband_time", curTime-disbandDelay*86400)
 						pc. select(old_vid , old_vid )
 					end
 				end
@@ -122,7 +122,7 @@ quest guild_building begin
 			end
 			
 			local disband_time = game.get_event_flag("guild_disband_delay") * disband_time_limit
-			if disband_time > get_global_time() - pc.getqf("new_withdraw_time") then
+			if disband_time > get_global_time() - pc.getqf("new_disband_time") then
 				say_title(gameforge.find_squareguard._10_targetVid)
 				say(gameforge.guild_manage._200_say)
 			-- say(string.format(gameforge.guild_manage._190_say, game.get_event_flag("guild_disband_delay")))

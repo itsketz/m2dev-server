@@ -13,7 +13,7 @@ quest christmas_tree begin
 	    local SOCK_VNUM = 50010
 	    say_title(locale.christmas_tree.christmas_say_title)
 		say(locale.christmas_tree.greet)
-	    local s =  select(locale.christmas_tree.sel_put_sock, locale.christmas_tree.sel_put_sock_not, locale.christmas_tree.sel_intro_event)
+	    local s =  select(locale.christmas_tree.sel_put_sock, locale.christmas_tree.sel_no_need, locale.christmas_tree.sel_intro_event)
 	    if s==1 then
 		if pc.level >= 10 then
 		    if pc.getqf("put_sock_count") >= 3 then

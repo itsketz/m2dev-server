@@ -413,6 +413,8 @@ GUILD_CREATE_ITEM_VNUM = 70101
 
 QUEST_SCROLL_TYPE_KILL_MOB = 1
 QUEST_SCROLL_TYPE_KILL_ANOTHER_EMPIRE = 2
+-- [2c] von questscroll5.quest und quest/locale.lua (Missionen mit zwei Monstern) benutzt, war undefiniert (nil)
+QUEST_SCROLL_TYPE_KILL_MOB2 = 3
 
 apply = {
     ["MAX_HP"]		= 1,

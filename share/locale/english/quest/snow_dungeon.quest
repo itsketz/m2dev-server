@@ -551,7 +551,7 @@ quest snow_dungeon begin
 					elseif get_global_time() - d.getf_from_map_index("dungeon_start_time", party.getf("dungeon_index")) < 5 * 60 then
 						if pc.count_item(PASS_TICKET) < 1 then
 							say_title(mob_name(ENTRY_MAN) .. ": ")
-							say(gameforge.snow_dungeon._040_notice)
+							say(gameforge.snow_dungeon._040_say)
 						else
 							pc.warp(setting.WARP_pos[dungeon_level][1] * 100, setting.WARP_pos[dungeon_level][2] * 100, party.getf("dungeon_index"))
 						end

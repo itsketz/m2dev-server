@@ -85,7 +85,7 @@ quest subquest_27 begin
 		end
 
 
-		when __TARGET__target.click or	9003.chat.gameforge.subquest_27._140_npcChat  begin
+		when __TARGET__.target.click or	9003.chat.gameforge.subquest_27._140_npcChat  begin
 			target.delete("__TARGET__")
 			say_title(gameforge.find_squareguard._130_sayTitle)
 			say(gameforge.subquest_27._150_say)

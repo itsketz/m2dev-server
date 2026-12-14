@@ -227,7 +227,7 @@ quest subquest_8 begin
             say(gameforge.subquest_08._360_sayReward)
 		end
 
-		when __TARGET__target.click or	20003.chat.gameforge.subquest_08._370_npcChat begin
+		when __TARGET__.target.click or	20003.chat.gameforge.subquest_08._370_npcChat begin
 			target.delete("__TARGET__")
 			say_title(gameforge.npc_talk._580_sayTitle)
 			say(gameforge.subquest_08._380_say)

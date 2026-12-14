@@ -11,7 +11,7 @@ quest new_quest_lv75 begin
 			-- for 30127
 			pc.setqf("suraskel4", 1)
 			-- for 30128
-			pc.setqf(timer, get_global_time())
+			pc.setqf("timer", get_global_time()) -- [2c] war die globale Funktion timer statt des Flagnamens ("QUEST wrong set flag")
 			set_state(gotoinformation)
 		end
 	end

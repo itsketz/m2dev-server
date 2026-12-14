@@ -60,7 +60,7 @@ quest subquest_18 begin
 			say_title(gameforge.subquest_18._20_sayTitle)
 			say(gameforge.subquest_18._120_say)
 		end
-		when  __TARGET2__target.click or	20023.chat.gameforge.subquest_18._130_npcChat  begin
+		when  __TARGET2__.target.click or	20023.chat.gameforge.subquest_18._130_npcChat  begin
 			target.delete("__TARGET2_")
 			say_title(gameforge.buy_fishrod._210_sayTitle)
 			say(gameforge.subquest_18._140_say)

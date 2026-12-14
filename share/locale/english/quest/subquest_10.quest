@@ -133,7 +133,7 @@ quest subquest_10 begin
 
 		end
 
-		when __TARGET__target.click or	9003.chat.gameforge.subquest_10._190_npcChat begin
+		when __TARGET__.target.click or	9003.chat.gameforge.subquest_10._190_npcChat begin
 			target.delete("__TARGET__")
 			if pc.count_item("30017") >= 1 then
 				say_title(gameforge.find_squareguard._130_sayTitle)

@@ -29,8 +29,8 @@ quest dragon_soul_daily_gift_mgr begin
 		when checker.chat.gameforge.dragon_soul_gift_mgr._010_npcChat with pc.is_gm() begin
 			local sel = 0
 			if dragon_soul_daily_gift_mgr.is_event_on() then
-				say(locale.event_on_going)
-				local sel = select(locale.event_modify, locale.event_info_print, locale.event_cancel, locale.close)
+				say("The event is running.") -- [2c] locale.event_* gab es nicht (nil)
+				local sel = select("Change times", "Show settings", "Stop event", "Close")
 				if 2 == sel then
 					dragon_soul_daily_gift_mgr.print_quest_info()
 					return

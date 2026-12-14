@@ -192,7 +192,6 @@ quest new_quest_premium_lv4 begin
                 say(gameforge.new_quest_premium_lv4._260_say)
                 say_reward(string.format(gameforge.new_quest_premium_lv4._270_say_reward, pc.getqf("amountYang") ))
                 pc.change_money(pc.getqf("amountYang") )
-                pc.give_item2(rewardVnum)
                 pc.remove_item(pc.getqf("drop2"), pc.getqf("neededAmountDrop2"))
                 local v=find_npc_by_vnum(9003) -- Gemischtwarenhändlerin
                 if 0==v then

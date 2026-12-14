@@ -510,7 +510,7 @@ quest hair begin
 			pc.setqf( "limit_time", 0 )
 			pc.setqf( "original_vnum", vnum )
 			say_title(mob_name(20355))
-			say(gameforge.hair._80_say)
+			say(gameforge.hair._080_say)
 			say_show_item(vnum)
 			say(" " ..  item_name(vnum) .. gameforge.hair._090_say)
 			say("")

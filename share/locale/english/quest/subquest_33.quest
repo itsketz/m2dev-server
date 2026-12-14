@@ -98,7 +98,7 @@ quest subquest_33 begin
 			say(gameforge.subquest_33._170_say)
 		end
 
-	when __TARGET__.click or 20023.chat.gameforge.subquest_33._175_npcChat begin
+	when __TARGET__.target.click or 20023.chat.gameforge.subquest_33._175_npcChat begin
 			target.delete("__TARGET__")
 			if pc.count_item(27988)>=4 then	
 				say_title(gameforge.subquest_05._30_sayTitle)
@@ -197,7 +197,7 @@ end
 		end
 
 
-		when __TARGET__.click or	20023.chat.gameforge.subquest_33._390_npcChat  begin
+		when __TARGET__.target.click or	20023.chat.gameforge.subquest_33._390_npcChat  begin
 			target.delete("__TARGET__")
 			if pc.count_item(70009)>=1 then	
 				say_title(gameforge.subquest_05._30_sayTitle)

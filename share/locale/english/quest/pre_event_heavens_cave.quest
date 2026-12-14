@@ -417,6 +417,9 @@ quest pre_event_heavens_cave begin
 				until letmeout > 0
 				-- fill in the players score data
 				local scoreplace = scorecounter1
+				-- [2c] neue Tabelle: beim Verschieben zeigen scoretable[scoreplace] und scoretable[scoreplace+1] auf dieselbe Tabelle,
+				-- das Ueberschreiben haette den verdraengten Eintrag mit geaendert
+				scoretable[scoreplace] = {}
 				scoretable[scoreplace]["score"] = pc.getqf("personalvalue")
 				-- write the new score back into the event flags and put in in the dialog
 				local scorecounter0 = 0
