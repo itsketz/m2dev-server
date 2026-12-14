@@ -57,20 +57,20 @@
 | Bereich | Stand | Nachweis |
 |---|---|---|
 | Plattformen | **FreeBSD** (Hauptziel, kqueue) und **Windows** (MSVC, `select`); Linux laut README „nicht voll unterstützt“ – **Testbuild unter Linux erfolgreich** (siehe DONE 0b) | README, `src/libthecore/fdwatch.cpp` |
-| Build-System | CMake ≥ 3.21 (seit 3a; C23); Ausgabe `build/bin` (`game`, `db`, `qc`), `build/lib` | `CMakeLists.txt` |
+| Build-System | CMake ≥ 3.21 (seit 3a; C23); Standard-Build-Typ `Release`, wenn keiner angegeben ist (seit 3b, `[3b-07]`); Ausgabe `build/bin` (`game`, `db`, `qc`), `build/lib` | `CMakeLists.txt` |
 | Compiler / Toolchain-Linie (seit 3a) | FreeBSD: **clang 23** aus dem Paket `llvm23` (CI: 23.1.7 auf FreeBSD 15.2; Basissystem-clang dort 21.1.8); Windows: **MSVC 19.52 / VS 2026, Toolset v145** (wie Client; `/utf-8` für C und C++, `/Zc:preprocessor`, `/MP`, statische CRT); Linux-Testbuild: clang 18.1.3 bzw. 20.1.2. Quelltexte UTF-8: `-finput-charset=UTF-8` für GCC/clang | `CMakeLists.txt`, `.github/workflows/main.yml` |
-| C++ / C | **C++23**, **C23** (seit 3a, wie Client; clang `-std=gnu++23`/`gnu23`, MSVC `stdcpp23`/`stdclatest`). Ausnahme: MariaDB Connector/C als **C17** (`[3a-06]`); spdlog `-std=c++23` | `CMakeLists.txt`, `vendor/CMakeLists.txt` |
+| C++ / C | **C++23**, **C23** (seit 3a, wie Client; clang `-std=gnu++23`/`gnu23`, MSVC `stdcpp23`/`stdclatest`). Seit 3b ohne Ausnahme, auch MariaDB Connector/C 3.4.12 als C23 (`[3b-05]`); spdlog `-std=c++23` | `CMakeLists.txt`, `vendor/CMakeLists.txt` |
 | Warnstufe (seit 3a) | eigene Targets (`libgame`, `libpoly`, `libsql`, `libthecore`, `game`, `db`, `qc`): `-Wall -Wextra -Wno-unused-parameter -Winvalid-utf8` (clang) bzw. `/W4 /wd4100 /wd4996` (MSVC); Fremdcode (`liblua`, `minilzo.c`, `vendor/`) ohne Zusatzwarnungen. Bestand: `TODO.md` `[3a-08]` | `src/CMakeLists.txt` |
 | Lua | **Lua 5.0.3** im Quelltext (`src/liblua`, inkl. `lua`/`luac`-Quellen) | `src/liblua/include/lua.h` |
-| SQL-Treiber | **MariaDB Connector/C 3.4.5** (statisch, Plugins eingebaut, Server-Zertifikatsprüfung aus) | `vendor/CMakeLists.txt` |
-| Krypto | **libsodium 1.0.20** (Schlüsseltausch + XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`) | `vendor/libsodium` |
-| Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`); für `server_attr` und Pakete | `src/game/minilzo.h` |
-| Logging | **spdlog 1.15.3** (+ eigene Syslog-Rotation `libthecore/syslog_rotate_sink.h`) | `vendor/spdlog-1.15.3` |
-| Sonstiges | stb_image/stb_image_write (`include/`, für Gildenlogos), XoshiroCpp (Zufall) | `include/`, `libthecore/XoshiroCpp.hpp` |
+| SQL-Treiber | **MariaDB Connector/C 3.4.12** (seit 3b; Upstream-Tag `v3.4.12`, 10.12.2026; statisch, Plugins eingebaut, eingebettete zlib 1.3.1, Server-Zertifikatsprüfung aus `[3b-02]`) | `vendor/mariadb-connector-c-3.4.12`, `vendor/CMakeLists.txt` |
+| Krypto | **libsodium 1.0.22** (seit 3b, = Client; Tag `1.0.22-RELEASE`; Schlüsseltausch + XChaCha20/XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`); eigener CMake-Wrapper mit `configure`-Prüfungen (`[3b-06]`) | `vendor/libsodium` |
+| Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`), byteweise = Upstream-LZO 2.10; für `server_attr` und Gildenzeichen-Blöcke; Ausgabe byteweise gleich mit Client-LZO 2.10 (`[3b-08]`) | `src/game/minilzo.h` |
+| Logging | **spdlog 1.17.0** (seit 3b, Tag `v1.17.0`, gebündeltes fmt 12.1.0; + eigene Syslog-Rotation `libthecore/syslog_rotate_sink.h`) | `vendor/spdlog-1.17.0` |
+| Sonstiges | stb_image 2.30 / stb_image_write 1.16 (`include/`, für Gildenlogos; = Client, Upstream 2.34/1.19 → `[3b-09]`), XoshiroCpp (Zufall; = Upstream, keine Releases) | `include/`, `libthecore/XoshiroCpp.hpp` |
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
 | CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard` und Warnungen je Kategorie. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
-| Neueste Upstream-Versionen (12.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, Lua 5.5.1 | `AUDIT.md` 1.2 |
+| Neueste Upstream-Versionen (geprüft 14.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; offen: Lua 5.5.1 (→ 3c), stb_image 2.34 (→ `[3b-09]`) | `TODO.md` `[3b-01]` |
 | Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + `channel1_core1` gegen MariaDB 10.11 getestet, auch mit ASan/UBSan | `DONE.md` Schritt 2a |
 | Skripte | Python 3 (`install.py`, `start.py`, Quest-`make.py`) | `srv:` |
@@ -85,7 +85,7 @@
 m2dev-server-src/
 ├── CMakeLists.txt, buildtool/Utils.cmake
 ├── include/            stb_image(.h|_write.h)
-├── vendor/             libsodium, mariadb-connector-c-3.4.5, spdlog-1.15.3
+├── vendor/             libsodium (1.0.22), mariadb-connector-c-3.4.12, spdlog-1.17.0
 └── src/
     ├── common/         Gemeinsame Header für game + db: packet_headers.h (CG/GC/GD/DG/…), tables.h (DB-Strukturen),
     │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable
@@ -256,10 +256,10 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 
 | Thema | Server | Client (`ki`) | Bewertung |
 |---|---|---|---|
-| C++-Standard | **C++23, C23** (seit 3a; MariaDB-Connector C17) | **C++23, C23** (`/std:clatest`) | **gleich** `[3a-04]` |
+| C++-Standard | **C++23, C23** (seit 3a; seit 3b ohne C17-Ausnahme) | **C++23, C23** (`/std:clatest`) | **gleich** `[3a-04]` |
 | Compiler | clang 23 (FreeBSD-CI), clang 18/20 (Linux-Test), MSVC 19.52 / v145 (Windows-CI) | MSVC 19.52 (VS 2026, v145), x64 | Windows-Linie gleich |
-| libsodium | 1.0.20 | 1.0.22 | `[3b-04]` |
-| LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version |
+| libsodium | 1.0.22 (seit 3b) | 1.0.22 | **gleich** `[3b-04]`; `SecureCipher`-Wire-Format unverändert |
+| LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version, `lzo1x_1`-Ausgabe byteweise gleich `[3b-08]` |
 | Paket-IDs CG/GC | 70 / 113 | 70 / 113 | **identisch** (Name + Wert) |
 | Paket-Strukturgrößen | – | – | 144 von 148 zugeordneten Paketen gleich; Abweichungen `VIEW_EQUIP` `[2b-03]`, `PLAYER_CREATE_FAILURE` `[2b-04]`, `STATE_CHECKER` `[2d-06]`, `GUILD` (Unterpakete, ok) |
 | Längen-Konstanten | `WEAR_MAX_NUM = 32` | `WEAR_MAX_NUM = 11` | Ursache von `[2b-03]`; übrige 18 gemeinsame Konstanten gleich |
@@ -267,7 +267,8 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Verbindungs-Krypto | `game/SecureCipher.*` | `EterBase/SecureCipher.*` | gleiche Logik und Nonce-Richtungen |
 | Skriptsprache | Lua 5.0.3 (Quests) | Python 3.14.11 (UI) | unabhängig |
 | Kompression Assets | – | zstd 1.6.0 | nur Client |
-| Logging | spdlog 1.15.3 | eigenes Logging | – |
+| Logging | spdlog 1.17.0 | eigenes Logging | – |
+| Bilder | stb_image 2.30 / stb_image_write 1.16 | gleich (`extern/include`) | **gleich**; Update nur gemeinsam `[3b-09]` |
 | Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `cl:[2b-04]`, `cl:[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
 | Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |

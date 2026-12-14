@@ -273,3 +273,38 @@
   - **Laufzeit (ASan/UBSan-Build):** `flow2b`, `actions.py`, `t2d.py all` 51/51 OK; **keine** ASan-/UBSan-Fehler, nur die bekannten Leak-Berichte beim Beenden (`[4a-05]`, Kern 1 ~41,7 MB / 48.911 Allokationen, `auth` ~13,7 KB, `db` ~55,9 KB – Größenordnung wie zuvor).
   - libsodium-Änderung unter Linux: Maschinencode der beiden `randombytes`-Objekte vor/nach identisch (objdump-Vergleich).
 - **Offene Punkte / Entscheidungen Projektinhaber:** `[3a-07]` Push startet keinen CI-Lauf (CI derzeit manuell per „Run workflow“); `[3a-06]`/`[3b-05]` MariaDB-Connector C17; `[3a-08]` Warnungsbestand; `[3a-11]` `OS_WINDOWS`-Makrokollision (MSVC); neue Fehlerkandidaten `[2a-14]`, `[2b-10]`, `[2b-11]`, `[2c-12]`, `[4a-06]`. Die Windows-Binaries wurden nur gebaut, nicht gestartet.
+
+## Schritt 3b — Gemeinsame Hilfs- & Systembibliotheken
+
+- **Durchgang / Zeit:** 1 · 14.12.2026, ca. 16:05–17:05, fortgesetzt ca. 19:40–20:00 (Europe/Berlin; Unterbrechung durch Nutzungslimit)
+- **Modell / Rolle:** Claude Opus 5.5 · Build, Toolchain & ABI Migration Engineer
+- **Branch-Prüfung vorher/nachher:** beide Repos auf `ki`, sauber; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos nicht verändert.
+- **Commits (`src`):** `e3cb10f` (libsodium 1.0.22 + Wrapper, 129 Dateien), `22ce2a2` (spdlog 1.17.0), `b8ef0dc` (MariaDB Connector/C 3.4.12, C23), `222b28d` (Standard-Build-Typ); Doku-Commit in beiden Repos.
+- **Versionen vorher → nachher** (Upstream geprüft per `git ls-remote` der offiziellen Repos und Release-Notizen; Quellen ausschließlich offizielle Tags):
+
+  | Bibliothek | vorher | nachher | Quelle | Client |
+  |---|---|---|---|---|
+  | libsodium | 1.0.20 | **1.0.22** | Tag `1.0.22-RELEASE` (`jedisct1/libsodium`, `77e1ce5`) | 1.0.22 – Quellbaum identisch |
+  | spdlog | 1.15.3 | **1.17.0** (fmt 12.1.0) | Tag `v1.17.0` (`gabime/spdlog`) | – |
+  | MariaDB Connector/C | 3.4.5 (zlib 1.2.13) | **3.4.12** (zlib 1.3.1) | Tag `v3.4.12` (`mariadb-corporation/mariadb-connector-c`), Release 10.12.2026 | – |
+  | LZO | minilzo 2.10 | unverändert | = `lzo-2.10.tar.gz` (byteweise) | LZO 2.10 – gleich |
+  | stb_image / _write | 2.30 / 1.16 | unverändert | – | gleich (Upstream 2.34/1.19 → `[3b-09]`) |
+  | XoshiroCpp | – | unverändert | = Upstream (keine Releases) | – |
+
+- **Änderungen (Details: `TODO.md` Schritt 3b, `STRUKTUR.md` Kap. 2 und 6):**
+  - `[3b-04]` drei Vendor-Bäume durch die unveränderten Upstream-Tags ersetzt; eigener Code brauchte **keine** Anpassung (API-kompatibel).
+  - `[3b-06]` libsodium-Wrapper bildet für clang/GCC die `configure.ac`-Prüfungen nach (`CONFIGURED=1`, `TLS`, `HAVE_PTHREAD`, Header/Funktionen, `TI_MODE`, `CPUID`, x86-Intrinsics); MSVC zusätzlich `NATIVE_LITTLE_ENDIAN` wie Upstream. Folgen: kein `#warning` mehr, SIMD-Varianten mit Laufzeitauswahl, `sodium_init()` threadsicher.
+  - `[3b-05]`/`[3a-06]` C17-Ausnahme für den Connector entfernt – das ganze Projekt ist C23.
+  - `[3b-07]` (neu) Standard-Build-Typ `Release` im Haupt-`CMakeLists.txt`, weil spdlog 1.17.0 ihn als Unterprojekt nicht mehr erzwingt (sonst wären `cmake ..`-Builds wie in README/FreeBSD-CI unoptimiert mit aktiven `assert()`).
+- **Bewusst behalten:** `DEFAULT_SSL_VERIFY_SERVER_CERT OFF` (`[3b-02]`, Probe: mit ON scheitert die Verbindung zu MariaDB ohne TLS); minilzo statt voller LZO (`[3b-08]`); stb 2.30/1.16 wie Client (`[3b-09]`); `[3b-03]` nur als Vorschlag (Argon2id, Upgrade beim Login) – Designänderung mit Migration, Entscheidung Projektinhaber. Andere Schritte (`[2a-12]`, `[2a-13]`, `[2a-14]`, `[2b-10]`, `[2b-11]`, `[2c-12]`, `[4a-06]`, `[3a-08]`) nicht angefasst.
+- **Client-Abgleich-Status:** libsodium und LZO jetzt versionsgleich mit dem Client, keine Paket-/Struktur-/Formatänderung → kein Client-Eingriff nötig. Optionale Gegenstücke im Client: `[3b-10]` (`NATIVE_LITTLE_ENDIAN` im MSVC-Wrapper, nur Leistung), `[3b-09]` (stb gemeinsam aktualisieren).
+- **Verifikation:**
+  - **Build:** lokal fehlerfrei (480 Schritte): clang 18 RelWithDebInfo, clang 18 ASan/UBSan, frisch konfiguriert clang 18 (ohne Build-Typ → `Release`, `-O3 -DNDEBUG` wie vor 3b), clang 20 + libc++ (FreeBSD-Näherung). Vendor-Warnungen lokal 0. **CI-Lauf `49327993033` (`222b28d`): FreeBSD/clang 23.1.7 grün und Windows/MSVC grün**; Vendor-Warnungen FreeBSD 370 → 0, MSVC nur 2× C4005 (`[3a-11]`); Warnungen eigener Code unverändert (clang 23: 167 eindeutige wie in 3a; MSVC 489, vorher 490 inkl. libsodium-C4319). Vorlauf `49325665514` (`b8ef0dc`) ebenfalls grün, zeigte aber den Build-Typ-Effekt → `[3b-07]`.
+  - **Verschlüsselung:** Known-Answer-Test mit dem echten `SecureCipher.cpp` (feste Seeds/Nonces: `crypto_kx`-Schlüssel beider Seiten, Challenge-HMAC, AEAD-Token, 71.415 Byte Stromverschlüsselung in Paketgrößen 1–65.535 über Blockgrenzen, Zähler > 2³² Blöcke, Grundfunktionen) gegen libsodium 1.0.20 (alt) und 1.0.22 (neu): **Ausgaben byteweise identisch** (einzige Differenz: Versionszeile). Alle 101 Upstream-Tests `test/default` gegen die neue Bibliothek fehlerfrei. Live: Handshake/Sitzungen des Testclients (nutzt unabhängig die System-libsodium 1.0.18) in allen Suiten.
+  - **Kompression:** 1.675 Dateien – Server-minilzo und Client-LZO 2.10 erzeugen byteweise gleiche `lzo1x_1`-Ausgabe; Kreuz-Entpacken (auch Client-`lzo1x_999`) fehlerfrei.
+  - **Laufzeit Release** (`db`, `auth`, Kanal 1 Kern 1–3 gegen MariaDB 10.11): `flow2b` (Warp 1→2→1 exakt), `actions.py` (65 GM-Befehle, keine Framing-Fehler, 28 Pakettypen), `t2d.py all` **51/51 OK**; Speichern/Laden: Level 33 + Position nach Herunterfahren in der DB, beim nächsten Login von dort geladen. Zusätzlich Kurzlauf mit dem `Release`-Build ohne Build-Typ-Angabe.
+  - **Laufzeit ASan/UBSan:** `flow2b`, `actions.py`, `t2d.py all` 51/51, Fuzzing Handshake/Login/Spiel (~20.700 Pakete), Level 34 gespeichert; **keine** ASan-/UBSan-Fehler, nur die bekannten Leak-Berichte beim Beenden (Kern 1 ~41,7 MB / 48.902 Allokationen wie in 3a; Connector-Ergebnis-Sets → `[4b-02]`).
+  - **Logging/syserr:** Zeilenformat von `syslog`/`syserr` in allen Dateien unverändert (Regex-Prüfung, Vergleich mit Läufen der Binaries vor 3b); keine neuen SQL-/Connector-/TLS-Meldungen. syserr nach `actions.py` mit alten und neuen Binaries identisch; die DB-Meldungen „Recv failed“ beim Herunterfahren treten auch mit den alten Binaries auf. Herunterfahren sauber.
+  - **Quest-Compiler:** `make.py` mit altem (`608d425`) und neuem `qc`: `object/` byteweise identisch (9.592 Dateien, 2.343.509 Byte).
+- **Offene Punkte / Entscheidungen Projektinhaber:** `[3b-03]` Passwort-Hashing (Vorschlag in TODO); `[3b-02]` TLS zur Datenbank nur bei entfernter DB relevant; `[3b-09]` stb gemeinsam mit dem Client; `[3b-10]` optionales Client-Gegenstück; `[3a-07]` CI weiter nur manuell. Windows-Binaries nur gebaut, nicht gestartet.
+- **Hinweis:** Testprogramme (`/tmp/kat3b`: KAT, LZO-Abgleich, TLS-Probe, `/tmp/tc/save3b.py`) liegen nur in der Arbeitsumgebung. Für die TLS-Probe wurde ein temporärer DB-Benutzer angelegt und wieder gelöscht. Die Testfigur `KiTest` steht wieder auf Level 30.
