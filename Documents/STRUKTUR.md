@@ -4,6 +4,7 @@
 > Zugehörig: `Documents/WORKFLOW.md`, `Documents/AUDIT.md`, `Documents/TODO.md` (IDs wie `[2d-02]`), `Documents/DONE.md`.
 > Stand: 12.12.2026 (Schritt 0c), Basis `m2dev-server-src@ff37302`, `m2dev-server@baece27`; erstellt 11.12.2026, geprüft und aktualisiert 12.12.2026. Code unverändert.
 > Ergänzt 14.12.2026 (Schritt 2d): Netzwerk-Schutz und neue Konfigurationsschlüssel → Kap. 4.7.
+> Ergänzt 14.12.2026 (Schritt 3c): Lua 5.5.1, Kompatibilitätsschicht, Quest-Compiler mit eigenem Lexer, Hinweise für Quest-Autoren → Kap. 2, 4.6, 4.8.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -23,7 +24,7 @@
 
 | Repo | Inhalt | Größe |
 |---|---|---|
-| `m2dev-server-src` | C++-Quellcode: `game` (Auth + Spielkanäle), `db` (DB-Cache-Server), `qc` (Quest-Compiler), Bibliotheken, eingebettete Lua 5.0.3, Vendor-Libs | ~180k LOC eigener Code (davon `game` 133k), 458 Build-Schritte |
+| `m2dev-server-src` | C++-Quellcode: `game` (Auth + Spielkanäle), `db` (DB-Cache-Server), `qc` (Quest-Compiler), Bibliotheken, eingebettete Lua 5.5.1 (seit 3c; vorher Lua 5.0.3), Vendor-Libs | ~180k LOC eigener Code (davon `game` 133k), 458 Build-Schritte |
 | `m2dev-server` | Laufzeitverzeichnis: Python-Verwaltungsskripte, `share/` (Konfiguration, Spieldaten, Karten, Quests, Locale), SQL-Dumps | ~7.300 Dateien, ~77 MB |
 
 ### Prozesse zur Laufzeit
@@ -61,7 +62,7 @@
 | Compiler / Toolchain-Linie (seit 3a) | FreeBSD: **clang 23** aus dem Paket `llvm23` (CI: 23.1.7 auf FreeBSD 15.2; Basissystem-clang dort 21.1.8); Windows: **MSVC 19.52 / VS 2026, Toolset v145** (wie Client; `/utf-8` für C und C++, `/Zc:preprocessor`, `/MP`, statische CRT); Linux-Testbuild: clang 18.1.3 bzw. 20.1.2. Quelltexte UTF-8: `-finput-charset=UTF-8` für GCC/clang | `CMakeLists.txt`, `.github/workflows/main.yml` |
 | C++ / C | **C++23**, **C23** (seit 3a, wie Client; clang `-std=gnu++23`/`gnu23`, MSVC `stdcpp23`/`stdclatest`). Seit 3b ohne Ausnahme, auch MariaDB Connector/C 3.4.12 als C23 (`[3b-05]`); spdlog `-std=c++23` | `CMakeLists.txt`, `vendor/CMakeLists.txt` |
 | Warnstufe (seit 3a) | eigene Targets (`libgame`, `libpoly`, `libsql`, `libthecore`, `game`, `db`, `qc`): `-Wall -Wextra -Wno-unused-parameter -Winvalid-utf8` (clang) bzw. `/W4 /wd4100 /wd4996` (MSVC); Fremdcode (`liblua`, `minilzo.c`, `vendor/`) ohne Zusatzwarnungen. Bestand: `TODO.md` `[3a-08]` | `src/CMakeLists.txt` |
-| Lua | **Lua 5.0.3** im Quelltext (`src/liblua`, inkl. `lua`/`luac`-Quellen) | `src/liblua/include/lua.h` |
+| Lua | **Lua 5.5.1** (seit 3c; unveränderte Upstream-Dateien aus dem offiziellen Git-Mirror `lua/lua`, Tag `v5.5.1`, Commit `7579fc9`; ohne `lua.c`/`ltests.*`/`onelua.c`; Unix mit `LUA_USE_POSIX`). Bis 3b: von Ymir veränderte Lua 5.0.3 (2006). 5.0-Verhalten für Quests: `game/lua_incl.h` + `game/questlua_compat.cpp`; `qc` liest die Quest-Sprache mit eigenem Lexer (`qc/qc_lexer.*`) – Kap. 4.8 | `src/liblua/CMakeLists.txt`, `src/liblua/src/lua.h` |
 | SQL-Treiber | **MariaDB Connector/C 3.4.12** (seit 3b; Upstream-Tag `v3.4.12`, 10.12.2026; statisch, Plugins eingebaut, eingebettete zlib 1.3.1, Server-Zertifikatsprüfung aus `[3b-02]`) | `vendor/mariadb-connector-c-3.4.12`, `vendor/CMakeLists.txt` |
 | Krypto | **libsodium 1.0.22** (seit 3b, = Client; Tag `1.0.22-RELEASE`; Schlüsseltausch + XChaCha20/XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`); eigener CMake-Wrapper mit `configure`-Prüfungen (`[3b-06]`) | `vendor/libsodium` |
 | Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`), byteweise = Upstream-LZO 2.10; für `server_attr` und Gildenzeichen-Blöcke; Ausgabe byteweise gleich mit Client-LZO 2.10 (`[3b-08]`) | `src/game/minilzo.h` |
@@ -70,7 +71,7 @@
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
 | CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard` und Warnungen je Kategorie. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
-| Neueste Upstream-Versionen (geprüft 14.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; offen: Lua 5.5.1 (→ 3c), stb_image 2.34 (→ `[3b-09]`) | `TODO.md` `[3b-01]` |
+| Neueste Upstream-Versionen (geprüft 14.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); offen: stb_image 2.34 (→ `[3b-09]`) | `TODO.md` `[3b-01]` |
 | Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + `channel1_core1` gegen MariaDB 10.11 getestet, auch mit ASan/UBSan | `DONE.md` Schritt 2a |
 | Skripte | Python 3 (`install.py`, `start.py`, Quest-`make.py`) | `srv:` |
@@ -94,10 +95,10 @@ m2dev-server-src/
     ├── libsql/         CAsyncSQL (eigener Thread je Verbindung, Query-Queue), Statement, Semaphore
     ├── libgame/        Attribut-Raster (Begehbarkeit), Grid (Inventar), Targa-Lader
     ├── libpoly/        Formel-Parser (Skill-Formeln)
-    ├── liblua/         Lua 5.0.3
+    ├── liblua/         Lua 5.5.1 (unverändert, seit 3c)
     ├── game/           Spielserver (266 Dateien) – Details 3.2
     ├── db/             DB-Server (50 Dateien) – Details 3.3
-    └── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (nutzt liblua)
+    └── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (eigener Lexer qc_lexer.*, liblua nur zur Syntaxprüfung)
 ```
 
 | Modul | Typ | LOC | Abhängigkeiten |
@@ -107,10 +108,10 @@ m2dev-server-src/
 | libsql | lib | 1,3k | MariaDB Connector/C |
 | libgame | lib | 0,6k | – |
 | libpoly | lib | 1,2k | – |
-| liblua | lib | 15,4k | – |
+| liblua | lib | 30,7k (Lua 5.5.1) | – |
 | **game** | exe | 133k | common, libgame, libpoly, libsql, libthecore, liblua, mariadbclient, sodium (+ pthread/md bzw. ws2_32) |
 | **db** | exe | 15k | common, libgame, libpoly, libsql, libthecore, mariadbclient |
-| **qc** | exe | 1,1k | liblua |
+| **qc** | exe | 1,7k | liblua |
 
 ### 3.2 `src/game` nach Bereichen
 
@@ -123,7 +124,7 @@ m2dev-server-src/
 | Welt | `sectree*.cpp` (Sektoren 6400×6400, Zellen 50), `regen.cpp`, `dungeon.cpp`, `map_location.cpp`, `war_map.cpp`, `threeway_war.cpp`, `start_position.cpp` |
 | Items/Handel | `item*.cpp`, `exchange.cpp`, `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp` |
 | Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos) |
-| Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
+| Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), `questlua_compat.cpp` + `lua_incl.h` (Lua-5.0-Verhalten, seit 3c), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
 | Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks) |
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
 | DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log), `log.cpp` |
@@ -168,7 +169,7 @@ m2dev-server/
 ### 4.1 Start `game`
 1. `main()` → `log_init`, `WriteVersion`, ~40 Manager-Singletons als lokale Objekte auf dem Stack von `main`.
 2. `start()` → Kommandozeile (`-p`, `-I`, `-n`, `-v`, `-r`), `config_init` (liest `CONFIG` + `conf/game.txt`), `thecore_init` (Heartbeat, Pulse/s), `forkedmapindex.txt`, `fdwatch_new(4096)`, Bind von Spiel- und P2P-Socket, Verbindung zum DB-Server (`PHASE_DBCLIENT`), bei Auth ggf. Master/Slave, sonst `LoadSpamDB()`.
-3. `quest::CQuestManager::Initialize` → `lua_open` + Base/Table/String/Math/IO/Debug-Libs → `settings.lua` (lädt `BlueDragon.lua`, `GFquestlib.lua`) → `questlib.lua` → `translate.lua` → `quest/locale[_xx].lua` → alle Zustandsdateien aus `quest/object/state/` (`RegisterQuest` + `lua_dofile`).
+3. `quest::CQuestManager::Initialize` → `luaL_newstate` + `m2lua_open_libs` (base, coroutine, table, io, os, string, math, debug + Kompatibilitätsschicht, seit 3c) → `settings.lua` (lädt `BlueDragon.lua`, `GFquestlib.lua`) → `questlib.lua` → `translate.lua` → `quest/locale[_xx].lua` → alle Zustandsdateien aus `quest/object/state/` (`RegisterQuest` + `m2lua_dofile`).
 4. Messenger, Gilden, Angeln, OX-Event, Cube, Blend-Items, Animationen (`ani_init`).
 5. `while (idle());` – Hauptschleife.
 6. Shutdown: Auth wartet auf leere DB-Queue; danach geordnetes `Destroy` der Manager, Sockets schließen, `thecore_destroy`.
@@ -208,7 +209,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - Lua-Ladekette: `settings.lua` → `quest/questlib.lua` (53 Funktionen) → `quest/GFquestlib.lua` (5); dazu `translate.lua`, `quest/locale.lua`, `oxquiz.lua`; danach die kompilierten Zustände aus `quest/object/state`. Sprachvarianten `translate_<xx>.lua`, `oxquiz_germany.lua` liegen bei, werden nicht geladen.
 - Lua-Hooks: 22 `questlua_*.cpp` registrieren Funktionstabellen; Events (Klick, Kill, Login, Timer, Level-up …) laufen über `questmanager.cpp`/`questevent.cpp`/`questnpc.cpp`.
 - Ausführung: Ereignisse ohne Argument (login, kill, levelup …) – `with`-Bedingung steht im kompilierten Skript selbst. Ereignisse mit Argument (chat, target) – Bedingung liegt als `.when`-Datei vor und wird vor `ExecuteQuestScript` mit `IsScriptTrue` ausgewertet; seit 2c im Kontext der eigenen Quest (`IsWhenConditionTrue` in `questnpc.cpp`), damit `pc.getqf()` die richtigen Flags liest. `pc.getqf()` nimmt das **letzte** Argument als Flagnamen.
-- `qc` gibt Zahlen seit 2c mit `%.14g` aus (vorher 6 Stellen). Ziel-Pfeile: `target.vid("name", …)` + `when name.target.click` (kompiliert nach `notarget/target`); `when name.click` wäre ein NPC-Klick auf ein NPC namens `name` (`questnpc.txt`).
+- `qc` gibt Zahlen seit 2c mit `%.14g` aus (vorher 6 Stellen). Seit 3c liest `qc` die Quest-Sprache mit eigenem Lexer und gibt **Standard-Lua** aus; Laufzeit Lua 5.5.1 – Kap. 4.8. Ziel-Pfeile: `target.vid("name", …)` + `when name.target.click` (kompiliert nach `notarget/target`); `when name.click` wäre ein NPC-Klick auf ein NPC namens `name` (`questnpc.txt`).
 
 ### 4.7 Netzwerk-Schutz (seit Schritt 2d)
 Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in `desc_manager.cpp` (Accept, P2P-Accept, `DestroyClosed`), `desc.cpp` (Token-Buckets, unvollständige Frames, Login-Key), `input.cpp` (`Process`, `HandleText`), `input_auth.cpp`/`input_login.cpp`/`input_db.cpp`/`db.cpp` (Login), `questmanager.cpp` (`Select`). Gilt für Verbindungen auf dem Spiel-/Auth-Port; P2P-Peers, DB-Verbindung, ausgehende Verbindungen und Admin-Sitzungen sind von den Raten ausgenommen. Werte je Prozess; Logs einmal je Vorfall (`NETGUARD: …` in `syserr`, Zusammenfassungen in `syslog`).
@@ -232,6 +233,39 @@ Feste Grenzen: 16 Null-Header in Folge, 1.024 Byte je Frame in Handshake-/Auth-P
 **Admin-Textschnittstelle (`CG::TEXT`):** aktiv nur mit `ADMINPAGE_PASSWORD` **und** `ADMINPAGE_IP` (kein eingebautes Standardpasswort mehr); `IS_SERVER_UP` für alle, alles andere nur von `ADMINPAGE_IP`, Admin-Befehle (`NOTICE`, `SHUTDOWN`, `DC`, `RELOAD…`, `EVENT`, `BLOCK_CHAT`, `PRIV_EMPIRE` …) zusätzlich mit Passwort; ein Versuch je Verbindung, Passwort nie im Log.
 **Quest-Auswahl:** `SCRIPT_ANSWER` außerhalb der angebotenen `select`-Optionen wird auf die letzte Option abgebildet.
 **DB-Port:** `BIND_IP` (Standard `127.0.0.1`) gilt dank `socket_bind` jetzt auch unter Linux/Windows (vorher dort `INADDR_ANY`).
+
+### 4.8 Lua-Laufzeit (seit Schritt 3c)
+
+**Version:** Lua 5.5.1, unveränderte Upstream-Dateien in `src/liblua/src` (Herkunft in `src/liblua/CMakeLists.txt`). Bis 3b lief eine von Ymir veränderte Lua 5.0.3; deren Lexer kannte die Quest-Wörter `quest`/`state`/`when`/`with`, `begin` (= `do`), `!=` (= `~=`), `!` (= `not`), Bezeichner mit Bytes ≥ 0xA0 und eine Zwei-Byte-Regel in Strings (Byte ≥ 0x80 + Folgebyte ungeprüft). Der alte `qc` gab `do` als `begin` aus – die Laufzeit musste diesen Dialekt lesen.
+
+**Aufteilung seit 3c:**
+- `qc` (`src/qc/qc_lexer.*`): Port des alten Lexers (gleiche Tokens, gleiche Zeilenzählung) → Ausgabe ist Standard-Lua: `do` statt `begin`, Strings als Lua-5.5-Literale mit demselben Laufzeitwert wie vorher (der alte Ablauf dekodierte Escapes zweimal: in `qc` und in der Laufzeit; `qc` rechnet das jetzt vorab aus). `check_syntax` prüft jedes erzeugte Skript mit dem Lua-5.5-Parser. Für gewöhnliche Quests ist die Ausgabe byteweise gleich; Unterschied nur `begin` → `do` (32 Dateien).
+- Laufzeit (`game`): unverändertes Lua 5.5; was die Skripte vom 5.0-Verhalten brauchen, liefert die Kompatibilitätsschicht:
+
+| Stelle | Lua 5.0 | Lua 5.5 ohne Ausgleich | Ausgleich (3c) |
+|---|---|---|---|
+| Zahlen aus C (`pc.get_level()` …) | double, Text „30“ | double, Text „30.0“ | `m2lua_pushnumber` (`lua_incl.h`): ganzzahlige Werte als Lua-Integer (alle 336 Stellen) |
+| Zahl als Text in C (`say(x)`, Flagnamen …) | `%.14g` | „5.0“ bzw. bis 17 Stellen | `m2lua_tostring` (`%.14g`, alle 190 Stellen) |
+| `string.format("%d", 7/2)` | 3 (abgeschnitten) | Fehler „no integer representation“ | `string.format` der Kompatibilitätsschicht schneidet ab (`%d %i %c %o %u %x %X`); `%s` mit Zahl wie 5.0 (`%.14g`) |
+| `table.getn`, `table.foreach`, `table.foreachi`, `math.mod` | vorhanden | entfernt | in `questlua_compat.cpp` nachgebildet (`getn`: Feld `n`, sonst Elemente bis zum ersten nil) |
+| `math.random(5.7)` | abgeschnitten | Fehler | abgeschnitten |
+| implizite Tabelle `arg` in `function f(...)` | vorhanden | entfernt | `questlib.lua` `select`: `local arg = table.pack(...)` |
+| `lua_dofile`/`lua_dobuffer`, `lua_open`, `lua_ref`/`lua_unref`, `lua_setgcthreshold`, `luaL_getn`, `luaL_reg` | 5.0-API | entfernt | `m2lua_dofile`/`m2lua_dobuffer` (Fehlertext jetzt in syserr statt stderr), `luaL_newstate`, `luaL_ref`/`luaL_unref`, `lua_gc(LUA_GCCOLLECT)`, `m2lua_getn`, `luaL_Reg` |
+| `lua_resume` (Quest-Pause bei `select`/`wait`/`input`/`confirm`/`select_item`) | 0 bei yield und Ende | `LUA_YIELD` bzw. `LUA_OK` | `RunState` unterscheidet beides; vor dem Fortsetzen werden die beim yield übergebenen Werte entfernt (Handbuch 5.5) |
+| Aliase der 5.0-Basis | `unpack`, `loadstring`, `string.gfind` | entfernt | als Aliase vorhanden |
+
+Geöffnete Bibliotheken wie unter 5.0: base (+ coroutine), table, io, os, string, math, debug. **Nicht** geöffnet: `package` (`require`, C-Module) und `utf8` (`require` der 5.0-Basis wurde nirgends benutzt).
+
+**Hinweise für Quest-Autoren (Lua 5.5):**
+- `.quest`-Dateien dürfen weiter `begin`, `!=` und `!` benutzen – `qc` übersetzt sie. **Direkt geladene `.lua`-Dateien** (`questlib.lua`, `GFquestlib.lua`, `settings.lua`, `translate*.lua`, `locale.lua`, `oxquiz.lua`, `BlueDragon.lua`) und GM-Ad-hoc-Code müssen **Standard-Lua** sein: `~=`, `not`, `do`.
+- Reserviert und weder als Variablen- noch als Feldname (`x.goto`) erlaubt: `goto` (seit 5.2). `global` ist dank `LUA_COMPAT_GLOBAL` (Standard in 5.5.1) noch ein normaler Name – nicht neu verwenden.
+- Die Laufvariable einer `for`-Schleife darf nicht zugewiesen werden (`for i=1,n do i = i + 1 end` → Kompilierfehler in `qc`).
+- Zahlen: `7/2` = 3.5, aber `6/2` = **3.0** (Gleitkomma). In `string.format` (alle Platzhalter) und als Argument von Server-Funktionen ist das egal. Bei **Verkettung** mit `..` erscheint „3.0“: dafür `tostring50(x)` (Darstellung wie Lua 5.0) oder ganzzahlig rechnen (`math.floor(a/b)`, `a // b`). `math.floor`/`math.ceil` liefern Ganzzahlen.
+- `table.getn(t)` funktioniert weiter (wie 5.0); in neuem Code `#t` nur für Tabellen ohne Lücken.
+- `string.gsub` zählt leere Treffer direkt nach einem Treffer nicht mehr (zweiter Rückgabewert kann kleiner sein; der Ergebnistext der vorhandenen Muster ist gleich).
+- Escapes in Strings: nur `\\`, `\"`, `\'`, `\a \b \f \n \r \t \v`, `\ddd` (5.5 zusätzlich `\xXX`, `\z`, `\u{XXX}`); andere wie `\.` sind in `.lua`-Dateien ein Ladefehler (in `.quest`-Dateien übersetzt `qc` sie wie früher).
+- `os.time{…}` verlangt ganze Zahlen in den Feldern; `table.insert(t, pos, v)` verlangt `pos` im Bereich 1 … #t+1; `pairs` liefert Hash-Einträge in anderer Reihenfolge als 5.0 (Arrays weiter 1 … n).
+- Vor dem Einspielen alle Quests mit dem **neuen** `qc` übersetzen. Ein `qc` von vor 3c (z. B. die vorkompilierten `qc`/`qc.exe` im Repo) erzeugt `begin` → 32 Objektdateien laden dann nicht (`[3c-05]`).
 
 ---
 
@@ -265,7 +299,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Längen-Konstanten | `WEAR_MAX_NUM = 32` | `WEAR_MAX_NUM = 11` | Ursache von `[2b-03]`; übrige 18 gemeinsame Konstanten gleich |
 | Rahmung | `[header:2][length:2]`, `pack(1)` | gleich | gleich |
 | Verbindungs-Krypto | `game/SecureCipher.*` | `EterBase/SecureCipher.*` | gleiche Logik und Nonce-Richtungen |
-| Skriptsprache | Lua 5.0.3 (Quests) | Python 3.14.11 (UI) | unabhängig |
+| Skriptsprache | Lua 5.5.1 (Quests, seit 3c) | Python 3.14.11 (UI), kein Lua | unabhängig – der Client enthält kein Lua, kein Abgleich nötig |
 | Kompression Assets | – | zstd 1.6.0 | nur Client |
 | Logging | spdlog 1.17.0 | eigenes Logging | – |
 | Bilder | stb_image 2.30 / stb_image_write 1.16 | gleich (`extern/include`) | **gleich**; Update nur gemeinsam `[3b-09]` |
