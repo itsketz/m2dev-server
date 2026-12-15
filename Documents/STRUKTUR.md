@@ -194,7 +194,7 @@ m2dev-server/
 3. `quest::CQuestManager::Initialize` → `luaL_newstate` + `m2lua_open_libs` (base, coroutine, table, io, os, string, math, debug + Kompatibilitätsschicht, seit 3c) → `settings.lua` (lädt `BlueDragon.lua`, `GFquestlib.lua`) → `questlib.lua` → `translate.lua` → `quest/locale[_xx].lua` → alle Zustandsdateien aus `quest/object/state/` (`RegisterQuest` + `m2lua_dofile`).
 4. Messenger, Gilden, Angeln, OX-Event, Cube, Blend-Items, Animationen (`ani_init`).
 5. `while (idle());` – Hauptschleife.
-6. Shutdown: Auth wartet auf leere DB-Queue; danach geordnetes `Destroy` der Manager, Sockets schließen, `thecore_destroy`.
+6. Shutdown: Auth wartet auf leere DB-Queue; danach geordnetes `Destroy` der Manager, Sockets schließen, `thecore_destroy`; seit 4a zuletzt `SECTREE_MANAGER::Destroy` (Karten), die übrigen Tabellen (Mob-Protos, Drop-Gruppen, Shops) geben die Manager-Destruktoren frei.
 
 ### 4.2 Hauptschleife (ein Thread)
 ```
@@ -301,7 +301,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); offen: Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`, P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
-| Leaks | viele Roh-Allokationen, ASan-Lauf ausstehend `[4a-01]` |
+| Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; offen: `/reload p` `[4a-17]` |
 | Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; vorhandene, aber ungenutzte Profiler-Zähler `[5a-01]` |
 
 ---
