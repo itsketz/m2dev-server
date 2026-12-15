@@ -8,6 +8,41 @@
 
 ---
 
+## ⚑ Zu tun durch den Projektinhaber (Stand 15.12.2026)
+
+*Sammelliste aller Aufgaben und Entscheidungen, die nicht im Code erledigt werden können. Details jeweils im genannten Eintrag. Abhaken, wenn erledigt.*
+
+### Pflicht vor dem nächsten Quest-Build / Live-Betrieb
+- [ ] ⚠️ **Quest-Compiler ersetzen** (`[3c-05]`, auch `[2c-03]`): `srv:share/locale/english/quest/qc` (FreeBSD) und `qc.exe` (Windows) aus den Artefakten des letzten CI-Laufs (`output_bsd` / `output_win`) ersetzen, danach `make.py` neu ausführen. Mit den alten Compilern laden 32 Quests nicht und Zahlen werden gerundet.
+- [ ] ⚠️ **Eigene SQL-Zugangsdaten** in `share/conf/game.txt`, `db.txt` und in MariaDB setzen; DB-Benutzer mit eingeschränkten Rechten anlegen (`[2d-05]`, `Documents/db.md` Abschnitt 2).
+- [ ] ⚠️ **`ADMINPAGE_PASSWORD`** durch ein Passwort mit mindestens 16 Zeichen ersetzen, `ADMINPAGE_IP` setzen, wenn Admin-Werkzeuge genutzt werden (`[2d-05]`, `[2d-07]`).
+- [ ] **Lua-Bibliotheken einschränken** (`[3c-06]`, Risiko mittel) – freigeben, ob `io`/`debug`/`os.execute` gesperrt werden sollen (Empfehlung: ja).
+- [ ] **Backup-Konzept** einrichten und Wiederherstellung testen (`Documents/db.md` Abschnitt 6).
+- [ ] **Server nicht als `root` betreiben**; Firewall: nur Auth-/Spielports öffnen, MariaDB 3306 und DB-Port 9000 nur lokal (`Documents/db.md` Abschnitt 3).
+
+### Einstellungen je nach Aufbau
+- [ ] **Mehrere Rechner:** Adressen anderer Kerne/Slave-Auth in `P2P_ALLOW_IP` eintragen (`[2d-02]`).
+- [ ] **Proxy davor:** IP-Grenzen dann im Proxy umsetzen (`[2d-15]`).
+- [ ] **Datenbank auf anderem Rechner:** TLS einrichten (`[3b-02]`, `Documents/db.md` Abschnitt 3).
+- [ ] Grenzwerte (`MAX_CONNECTIONS_PER_IP`, `PACKET_RATE_LIMIT` …) nach den ersten Live-Tagen anhand der Logs prüfen (STRUKTUR Kap. 4.7).
+
+### Entscheidungen
+- [ ] **Admin-Schnittstelle:** eigener lokaler Port oder Passwortpflicht für alle Befehle (`[2d-12]`).
+- [ ] **Quest-Inhalte** (`[2c-09]`): Belohnungs-Item für `new_quest_premium_lv4`, unerreichbarer Aufgeben-Dialog `subquest_26`, fehlende Items 71173/71174 (`event_flame_dungeon_open`), tote Pfade.
+- [ ] **`gametime*`-Tabellen** bei der Homepage-Planung behalten oder löschen (`[1e-01a]`).
+- [ ] **GM-Rechte-Vorlage** `srv:preset/gm.md` anpassen (für `[F-02]`).
+
+### Prüfen / Texte liefern
+- [ ] Neu geschriebene englische Texte prüfen: `translate.lua` („Top donors:“, „%d. %d Yang“) und GM-Menü in `dragon_soul_daily_gift_mgr` (`[2c-06]`).
+- [ ] Fehlende Texte liefern: `new_quest_lv28._030_say`, `new_quest_lv29._066_1_say`, `pre_event_heavens_cave._180_say`, `locale.forked_man_say_you_cant2`; `guild_manage._50_say` ist deutsch statt englisch (`[2c-08]`).
+- [ ] **CI-Einstellung:** Warum ein Push keinen Lauf startet, unter GitHub → Repo → Settings → Actions prüfen (`[3a-07]`); bis dahin „Run workflow“ von Hand.
+- [ ] **Testlauf auf eigener Hardware:** FreeBSD-Server einmal echt starten (CI baut nur) und die Windows-Binaries starten (bisher nur gebaut).
+- [ ] Optional: Lua-Release-Tarball per SHA-256 gegen `src/liblua/src` prüfen (`[3c-10]`).
+- [ ] Client: Kartendaten-Abgleich (`[2b-01]`) und die offenen Punkte im Client-TODO (u. a. eigene Tests mit dem neuen Client).
+
+### Später geplant (Features)
+- `[F-01]` HWID-Bann · `[F-02]` GM-Gruppen · `[F-03]` Duplicate-Bug-Fix · `[F-04]` Item-/Mob-Namen übersetzen · `[F-05]` Passwort-Hashing + Registrierung im Client · `[F-06]` Quests gemeinsam erstellen · `[F-07]` EXP-Raten und Level-Dauer
+
 ## Schritt 0 — Initiales Audit, `Documents/`-Basis & `STRUKTUR.md`
 
 ### Schritt 0a
@@ -184,7 +219,7 @@
 - [x] `[3c-03]` **Neu: Die eingebettete Lua 5.0.3 war von Ymir verändert** (`llex.c`/`llex.h`, `lfunc.c`): reservierte Wörter `quest`, `state`, `when`, `with`, `begin` (= `do`), `!=`/`!`, Bezeichner mit Bytes ≥ 0xA0, Zwei-Byte-Regel in Strings; der alte `qc` benutzte diesen Lexer direkt (`llex.h`/`lzio.h`/`lstring.h`) und gab `do` als `begin` aus (32 Objektdateien). Lösung: `qc` hat einen eigenen Lexer (`src:src/qc/qc_lexer.*`, Port des alten Lexers) und gibt Standard-Lua aus; Strings werden so ausgegeben, dass Lua 5.5 denselben Wert liest wie früher die 5.0-Laufzeit. `questlib.lua` benutzte `!=` (3×) → `~=`. Prüfung: Objektausgabe gegen den alten `qc` byteweise gleich bis auf `begin` → `do` (32 Dateien) und `guild_manage` (`[3c-04]`); alle Werte der direkt geladenen Bibliotheken unter Lua 5.0 und 5.5 identisch.
 - [x] `[3c-04]` **Neu: Zahlen-/Bibliotheksverhalten 5.0 → 5.5** – Inventur (239 aktive Quests + Bibliotheken): `table.getn` 81×, `table.foreachi` 12×, `table.foreach` 3×, `math.mod` 13×, implizites `arg` 1× (`questlib.lua` `select`), 74 Divisionen `/` (54 Dateien) und 26 Gleitkomma-Literale, `string.format` 1.130× (fast nur `%d`/`%s`), `os.time`/`os.date` (2 Quests); nicht benutzt: `table.setn`, `string.gfind`, `unpack`, `setfenv`/`getfenv`, `loadstring`, `%`-Upvalues, `require`, `goto`. Ausgleich in `src:src/game/lua_incl.h` (`m2lua_pushnumber`, `m2lua_tostring`, `m2lua_getn`, `m2lua_dofile`/`_dobuffer`) und `src:src/game/questlua_compat.cpp` (eingebetteter Lua-Block vor `settings.lua`: `table.getn/foreach/foreachi`, `math.mod`, `math.random`, `string.format`, `tostring50`, Aliase `unpack`/`loadstring`/`string.gfind`). Zwei Verkettungen mit `/`-Ergebnis zeigen ohne Ausgleich „1.0“ bzw. 17 Stellen → `tostring50`: `questlib.lua` `color256` (jede `say_title`/`say_reward`-Zeile) und `guild_manage.quest` Z. 47 (`quest_functions` um `tostring50` ergänzt). Übersicht: `STRUKTUR.md` Kap. 4.8.
 - [x] `[3c-05]` ⚠️ **WICHTIG für den Projektinhaber:** Die vorkompilierten `srv:share/locale/english/quest/qc` (FreeBSD) und `qc.exe` (Windows) stammen von vor 2c/3c und erzeugen `begin` statt `do` → mit dem neuen Server laden dann **32 Objektdateien nicht** (`'do' expected near 'begin'`, u. a. `deviltower_zone`, `snow_dungeon`, `cube_opener_list`), zusätzlich fehlen `[2c-03]` (Zahlengenauigkeit) und `[3c-03]`. In der Arbeitsumgebung nicht baubar (kein FreeBSD-/Windows-Linker) → aus dem neuen Quellstand bauen (CI-Artefakte `output_bsd`/`output_win` enthalten `qc` bzw. `qc.exe`) und ersetzen, danach `make.py` neu ausführen.
-- [-] `[3c-06]` **Bewusst behalten (Entscheidung Projektinhaber):** Der Quest-Zustand öffnet wie unter 5.0 `io`, `os` und `debug` (Kommentar `//TEMP` im alten Code) – Quests und GM-Ad-hoc-Code (`ADMIN_QUEST` in `cmd_gm.cpp`) könnten Dateien schreiben oder `os.execute` aufrufen. Benutzt werden nur `os.time`/`os.date`. Vorschlag für später (Härtung, nicht 3c): nur `os.time`/`os.date`/`os.clock` freigeben, `io`/`debug` schließen. `package` (`require`, C-Module) und `utf8` sind **nicht** geöffnet (`require` der 5.0-Basis wurde nirgends benutzt).
+- [ ] `[3c-06]` **Risikobewertung 15.12.2026: MITTEL – nicht kritisch, aber vor dem Live-Betrieb einschränken.** Der Quest-Zustand öffnet wie unter 5.0 `io`, `os` und `debug` (`//TEMP` im alten Code). *Heute kein Weg für Spieler:* Spieler-Eingaben (`CG::QUEST_INPUT_STRING`, Chat) werden nie als Lua-Code ausgeführt; `luaL_loadbuffer` läuft nur auf Quest-Objekten vom Server, `when`-Bedingungen (`IsScriptTrue`), `ScriptToString` mit festen Ausdrücken (Mob-Chat, NPC-Menü) und `ADMIN_QUEST` (`cmd_gm.cpp`, fester leerer Puffer); keine Quest nutzt `loadstring`/`dostring`. Wer Quest-Dateien ändern kann, hat ohnehin Zugriff auf den Server. *Warum trotzdem einschränken:* `os.execute`/`io.popen`/`io.open` würden aus einer einzigen fehlerhaften oder fremden Quest (z. B. bei `[F-06]` mit weiteren Autoren) oder bei einer künftigen Lücke, die Spielertext in Lua bringt, sofort Shell- und Dateizugriff als Server-Benutzer geben. *Bedarf:* im gesamten Quest-Bestand nur `os.time` (4×) und `os.date` (4×). *Empfehlung (kleiner Eingriff):* `io` und `debug` nicht mehr öffnen, von `os` nur `time`, `date`, `clock`, `difftime` behalten (`questlua_compat.cpp`); Server zusätzlich nie als `root` betreiben.
 - [-] `[3c-07]` **Nicht nachgebildete 5.5-Unterschiede (geprüft, ohne Wirkung auf den Bestand):** `string.gsub` zählt leere Treffer nach einem Treffer nicht mehr (`training_grandmaster_skill`: Ergebnistext gleich, nur der zweite Rückgabewert 3 → 2, ungenutzt); `pairs`-Reihenfolge von Hash-Einträgen (die 3 `table.foreach`-Stellen laufen über Arrays); `os.time{…}` verlangt ganze Felder (nur GM-Eingabe in `dragon_soul_daily_gift_mgr`); `table.insert(t, pos, v)` mit `pos` > #t+1 ist ein Fehler (alle 20 Aufrufe 2-stellig); `math.random` nutzt xoshiro256** mit eigenem Seed statt C-`rand()`; `string.format("%s", nil)` liefert „nil“ statt Fehler; Fehlertexte haben `'…'` statt `` `…' `` und die Lua-Fehlercodes andere Zahlen (`LUA_ERRSYNTAX` = 3, `LUA_ERRFILE` = 6; das Log „returns %d“ zeigt bei Erfolg weiter 0); `-0.0` aus C wird als 0 übergeben. Hinweise für neue Quests: `STRUKTUR.md` Kap. 4.8.
 - [x] `[3c-08]` `translate_fr.lua` Z. 6450: `\.` ist in Lua 5.5 ein ungültiges Escape (Ladefehler, Datei ist eine austauschbare Sprachvariante `[1c-05]`) → `.` (Lua 5.0 las denselben Wert). Alle 14 `translate_<xx>.lua` und `oxquiz_germany.lua` laden jetzt unter 5.5 mit identischen Werten.
 - [x] `[3c-09]` `RunState` (`src:src/game/questlua.cpp`): Unbekannter yield-Wert oder Skriptende mit Rückgabewerten führten unter 5.0 zu `strcmp(NULL, …)` (Absturz, wenn der erste Wert kein String war); jetzt Ende bei `LUA_OK`, unbekannter yield als `LUA_ERROR` protokolliert. `SELECT wrong data` gab immer „no value“ aus (`lua_typename(L, -1)` statt Typ des Werts) → `luaL_typename`. **`BuildStateIndexToName`** trug die Rückwärts-Einträge (Zustandsindex → Name) während `lua_next` in dieselbe Tabelle ein (laut Lua-Handbuch undefiniert): schon unter 5.0 fehlten dadurch 209 von 1.403 Einträgen, unter 5.5 je nach zufälligem Hash-Seed 207–262 (nachgestellt mit allen 239 Zustandsdateien) → `GetQuestStateName` lieferte `NULL` (nur Diagnose: syserr-Zeile `LUA_ERROR: quest …`, GM-`/getqf` zeigte „(null)“, im ASan-Lauf beobachtet). Jetzt erst sammeln, dann eintragen.
