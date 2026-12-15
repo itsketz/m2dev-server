@@ -209,6 +209,8 @@ idle():  thecore_idle() → Anzahl fälliger Pulse
 ```
 Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Queue).
 
+**Verbindungen und Deskriptoren je Prozess (gemessen in 4b, Testaufbau `db` + Auth + Kanal 1 Kern 1–3, Linux):** Spielkern 15 fd (10 Sockets: 5 MySQL – `DBManager` Thread + direkt, `AccountDB` Thread + direkt, `LogManager` Thread; Spiel- und P2P-Port; Verbindung zur `db`; P2P zu den anderen Kernen), Auth 12 (4 MySQL), `db` 22 (12 MySQL = 4 Slots × Direkt/Haupt/Async). Dazu je 5 Dateien (`syslog.log`, `syserr.log`, `stdout`, `/dev/null`); keine Pipes. Jede Client-Verbindung belegt genau einen Socket (`DESC`), der in `DESC_MANAGER::DestroyDesc` → `DESC::Destroy` einmal geschlossen wird. **Regel seit 4b:** Die `MYSQL`-Verbindung eines `CAsyncSQL` mit eigenem Thread wird nur von diesem Thread benutzt (Zeichensatz-Änderungen aus dem Hauptthread werden vorgemerkt, `[4b-08]`); Socket-Optionshelfer (`socket_*` in `libthecore/socket.cpp`) schließen nie selbst (`[4b-04]`).
+
 ### 4.3 Paketverarbeitung
 - **Framing:** `[header:uint16][length:uint16][payload]`, `PACKET_HEADER_SIZE = 4`, `MAX_INPUT_LEN = 65536` (`game/desc.h`). Null-Header werden als 2-Byte-Padding übersprungen (seit 2d höchstens 16 in Folge). Seit 2a: Frame ≥ registrierte Strukturgröße, sonst Trennung; seit 2b: Handler mit variabler Länge prüfen gegen `m_iPacketLen`; seit 2d: Paket-/Byte-Rate je Verbindung und max. 1.024 Byte je Frame vor dem Login (Kap. 4.7).
 - **Dispatch:** Jede Phase hat einen eigenen `CInputProcessor` (`Handshake`, `Login`, `Auth`, `Main`, `Dead`, `DB`, `P2P`) mit `CPacketInfo`-Tabelle (Header → Größe, Name). `Process()` prüft Länge und ob der Header registriert ist, ruft `Analyze()`; Phasenwechsel beendet die Schleife.
