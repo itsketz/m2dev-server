@@ -6,7 +6,7 @@ Why (tested in step 3d with MariaDB 12.3.4): the default sql_mode of MariaDB con
 Then the db process cannot mirror item_proto/mob_proto into the database (about 1,340 rows rejected:
 'Data truncated for column size', 'Data too long for column name/locale_name') and every login log
 (log.loginlog2, 'Incorrect integer value' for is_gm) is lost. The game itself keeps running.
-Supported MariaDB versions (December 2026): 11.8 LTS or 12.3 LTS (tested: 12.3.4 and 10.11).
+Target MariaDB version (project decision 15.12.2026): 12.3 LTS (tested: 12.3.4; also works with 11.8 LTS and 10.11).
 MariaDB 10.6 is end-of-life since July 2026. Upgrading an existing database: stop db/game, backup,
 install the new MariaDB, start it and run mariadb-upgrade once (tested 10.11 -> 12.3.4: all tables OK).
 The example my.cnf binds MariaDB to 127.0.0.1 (step 2d, [2d-05]): the server files connect locally.

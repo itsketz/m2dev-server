@@ -1,10 +1,14 @@
 -- ---------------------------------------------------------------------------
--- VORSCHLAG / ENTWURF 3d: Speicher-Engines vereinheitlichen (InnoDB)
+-- 3d: Speicher-Engines vereinheitlichen (InnoDB)
 -- Stand: 15.12.2026 (Branch ki), siehe Documents/TODO.md [3d-09]
 --
--- NICHT AUTOMATISCH AUSFUEHREN. Entscheidung des Projektinhabers.
--- Die Schema-Dateien account.sql, common.sql, log.sql, player.sql sind
--- UNVERAENDERT; dieses Skript ist nur fuer eine spaetere, bewusste Umstellung.
+-- ENTSCHEIDUNG PROJEKTINHABER 15.12.2026: InnoDB nutzen.
+--   Teil A (common + player) ist FREIGEGEBEN und in common.sql/player.sql fuer
+--   neue Installationen bereits umgesetzt. Bestehende Datenbanken: Teil A
+--   dieses Skripts einmal ausfuehren (Backup vorher!).
+--   Teil B (log) bleibt auskommentiert, bis "INSERT DELAYED" aus dem Code
+--   entfernt ist (vorgemerkt: Documents/TODO.md [5c-03]).
+-- Dateiname enthaelt historisch noch "VORSCHLAG".
 --
 -- Warum: Heute mischen die Dumps drei Engines - InnoDB (18 Tabellen),
 -- Aria (32) und MyISAM (7). InnoDB ist bei MariaDB Standard, sichert jede

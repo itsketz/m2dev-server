@@ -54,7 +54,7 @@ DROP TABLE IF EXISTS `banword`;
 CREATE TABLE `banword` (
   `word` varbinary(24) NOT NULL DEFAULT '',
   PRIMARY KEY (`word`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -143,7 +143,7 @@ CREATE TABLE `guild_comment` (
   PRIMARY KEY (`id`),
   KEY `aaa` (`notice`,`id`,`guild_id`) USING BTREE,
   KEY `guild_id` (`guild_id`) USING BTREE
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -168,7 +168,7 @@ CREATE TABLE `guild_grade` (
   `name` varchar(8) NOT NULL DEFAULT '',
   `auth` set('ADD_MEMBER','REMOVE_MEMEBER','NOTICE','USE_SKILL') DEFAULT NULL,
   PRIMARY KEY (`guild_id`,`grade`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -196,7 +196,7 @@ CREATE TABLE `guild_member` (
   `offer` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`guild_id`,`pid`),
   UNIQUE KEY `pid` (`pid`) USING BTREE
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -283,7 +283,7 @@ CREATE TABLE `horse_name` (
   `id` int(11) NOT NULL DEFAULT 0,
   `name` varchar(24) NOT NULL DEFAULT 'NONAME',
   PRIMARY KEY (`id`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -365,7 +365,7 @@ CREATE TABLE `item_attr` (
   `head` varchar(100) NOT NULL DEFAULT '',
   `shield` varchar(100) NOT NULL DEFAULT '',
   `ear` varchar(100) NOT NULL DEFAULT ''
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -401,7 +401,7 @@ CREATE TABLE `item_attr_rare` (
   `head` varchar(100) NOT NULL DEFAULT '',
   `shield` varchar(100) NOT NULL DEFAULT '',
   `ear` varchar(100) NOT NULL DEFAULT ''
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -439,7 +439,7 @@ CREATE TABLE `item_award` (
   KEY `pid_idx` (`pid`) USING BTREE,
   KEY `given_time_idx` (`given_time`) USING BTREE,
   KEY `taken_time_idx` (`taken_time`) USING BTREE
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -498,7 +498,7 @@ CREATE TABLE `item_proto` (
   `socket_pct` tinyint(4) NOT NULL DEFAULT 0,
   `addon_type` smallint(6) NOT NULL DEFAULT 0,
   PRIMARY KEY (`vnum`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -530,7 +530,7 @@ CREATE TABLE `land` (
   `price` int(10) unsigned NOT NULL DEFAULT 0,
   `enable` enum('YES','NO') NOT NULL DEFAULT 'NO',
   PRIMARY KEY (`id`)
-) ENGINE=Aria AUTO_INCREMENT=347 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=347 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -582,7 +582,7 @@ CREATE TABLE `marriage` (
   `love_point` int(11) unsigned DEFAULT NULL,
   `time` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`pid1`,`pid2`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -605,7 +605,7 @@ CREATE TABLE `messenger_list` (
   `account` varchar(16) NOT NULL DEFAULT '',
   `companion` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`account`,`companion`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -698,7 +698,7 @@ CREATE TABLE `mob_proto` (
   `sp_deathblow` tinyint(4) NOT NULL DEFAULT 0,
   `sp_revive` tinyint(4) NOT NULL DEFAULT 0,
   PRIMARY KEY (`vnum`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -724,7 +724,7 @@ CREATE TABLE `myshop_pricelist` (
   `item_vnum` int(11) unsigned NOT NULL DEFAULT 0,
   `price` int(10) unsigned NOT NULL DEFAULT 0,
   UNIQUE KEY `list_id` (`owner_id`,`item_vnum`) USING BTREE
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -755,7 +755,7 @@ CREATE TABLE `object` (
   `z_rot` float NOT NULL DEFAULT 0,
   `life` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
-) ENGINE=Aria AUTO_INCREMENT=5 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -791,7 +791,7 @@ CREATE TABLE `object_proto` (
   `group_vnum` int(10) unsigned NOT NULL DEFAULT 0,
   `dependent_group` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`vnum`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -864,7 +864,7 @@ CREATE TABLE `player` (
   PRIMARY KEY (`id`),
   KEY `account_id_idx` (`account_id`) USING BTREE,
   KEY `name_idx` (`name`) USING BTREE
-) ENGINE=Aria AUTO_INCREMENT=3 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -897,7 +897,7 @@ CREATE TABLE `player_index` (
   KEY `pid2_key` (`pid2`) USING BTREE,
   KEY `pid3_key` (`pid3`) USING BTREE,
   KEY `pid4_key` (`pid4`) USING BTREE
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -963,7 +963,7 @@ CREATE TABLE `refine_proto` (
   `result_vnum` int(10) unsigned NOT NULL DEFAULT 0,
   `prob` smallint(6) NOT NULL DEFAULT 100,
   PRIMARY KEY (`id`)
-) ENGINE=Aria AUTO_INCREMENT=760 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=760 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -989,7 +989,7 @@ CREATE TABLE `safebox` (
   `password` varchar(6) NOT NULL DEFAULT '',
   `gold` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`account_id`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1014,7 +1014,7 @@ CREATE TABLE `shop` (
   `name` varchar(32) NOT NULL DEFAULT 'Noname',
   `npc_vnum` smallint(6) NOT NULL DEFAULT 0,
   PRIMARY KEY (`vnum`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1039,7 +1039,7 @@ CREATE TABLE `shop_item` (
   `item_vnum` int(11) NOT NULL DEFAULT 0,
   `count` tinyint(4) unsigned NOT NULL DEFAULT 1,
   UNIQUE KEY `vnum_unique` (`shop_vnum`,`item_vnum`,`count`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1091,7 +1091,7 @@ CREATE TABLE `skill_proto` (
   `dwTargetRange` int(11) NOT NULL DEFAULT 1000,
   `dwSplashRange` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`dwVnum`)
-) ENGINE=Aria DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

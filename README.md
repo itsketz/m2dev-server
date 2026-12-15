@@ -30,7 +30,7 @@ This guide is made using a **Windows** environment as the main environment and s
 
 This guide also uses the latest versions for all software demonstrated as of its creation date at February 4, 2026.
 
-**Versions (checked December 2026, refactoring step 3d):** MariaDB **11.8 LTS** or **12.3 LTS** (tested with 12.3.4 and 10.11; 10.6 is end-of-life since July 2026, rolling releases like 12.1 are only supported for a few months), `sql_mode=NO_ENGINE_SUBSTITUTION` (see `sql/Readme.txt`), Python **3.11 or newer** for `install.py`, `start.py`, `stop.py`, `clear.py` and the quest `make.py` (tested with 3.11 - 3.14 and 3.15 beta; Python 3.8 is the technical minimum by static analysis, 3.10 is end-of-life since October 2026). The paths below that contain `MariaDB 12.1` are examples - use the folder of your installed version.
+**Versions (checked December 2026, refactoring step 3d):** MariaDB **12.3 LTS** (project decision 15.12.2026; tested with 12.3.4, 11.8 LTS and 10.11 also work; 10.6 is end-of-life since July 2026, rolling releases like 12.1 are only supported for a few months), `sql_mode=NO_ENGINE_SUBSTITUTION` (see `sql/Readme.txt`), Python **3.11 or newer** for `install.py`, `start.py`, `stop.py`, `clear.py` and the quest `make.py` (tested with 3.11 - 3.14 and 3.15 beta; Python 3.8 is the technical minimum by static analysis, 3.10 is end-of-life since October 2026). The paths below that contain `MariaDB 12.1` are examples - use the folder of your installed version.
 
 © All copyrights reserved to the owners/developers of any third party software demonstrated in this guide other than this project/group of projects.
 
@@ -748,7 +748,7 @@ Below is a little list of what the scripts inside the root folder of the project
  - `install.py` installs the channels and links the folders inside `share` to each channel core
  - `clear.py` clears all logs from every channel core (`pid.json`, `syserr.log`, `syslog.log`, any `.core` files as well as the `log` folder)
  - `channels.py` dependency of `install.py`, running it doesn't do anything
- - `perms.py` (Linux only) assigns full permissions to the binaries (`game`, `db` and `qc`)
+ - `perms.py` (FreeBSD/Linux) sets safe permissions: binaries `game`, `db` and `qc` 0750, `share/conf/game.txt`/`db.txt` 0600, channel `CONFIG` 0640, removes world-write elsewhere. Never touches MariaDB's data directory (`--check-db PATH` only reports). Use `--dry-run` first; run as the server user, not root.
 
 <br>
 <br>
