@@ -13,7 +13,7 @@
 | `player` | Charaktere, Items, Gilden, Protos | `srv:sql/player.sql` |
 | `hotbackup` | leer angelegt, vom Code nicht genutzt | `srv:sql/hotbackup_(empty).sql` |
 
-- **Version (geprüft 15.12.2026, `[3d-05]`):** MariaDB **11.8 LTS** (Pflege bis 06/2028) oder **12.3 LTS** (neueste LTS, bis 06/2029). Getestet: 12.3.4 (frischer Import aller Schema-Dateien, Upgrade einer 10.11-Datenbank, alle Server-Tests inkl. ASan) und 10.11. 11.8 liegt dazwischen, nicht eigens getestet. **10.6 erhält seit Juli 2026 keine Updates mehr**; Rolling-Versionen (z. B. 12.1, 13.x) nur wenige Monate. FreeBSD-Pakete: `mariadb118-server`, `mariadb123-server`.
+- **Version: MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (neueste LTS, Pflege bis 06/2029; geprüft 15.12.2026, `[3d-05]`; 11.8 LTS bis 06/2028 ginge ebenfalls). Getestet: 12.3.4 (frischer Import aller Schema-Dateien, Upgrade einer 10.11-Datenbank, alle Server-Tests inkl. ASan) und 10.11. 11.8 liegt dazwischen, nicht eigens getestet. **10.6 erhält seit Juli 2026 keine Updates mehr**; Rolling-Versionen (z. B. 12.1, 13.x) nur wenige Monate. FreeBSD-Pakete: `mariadb118-server`, `mariadb123-server`.
 - **`sql_mode=NO_ENGINE_SUBSTITUTION` ist Pflicht** (`[3d-08]`): Mit dem MariaDB-Standard (`STRICT_TRANS_TABLES …`) fehlen alle Einträge in `log.loginlog2` und `db` kann `item_proto`/`mob_proto` nicht in die Tabellen spiegeln (Ursachen `[2b-12]`).
 - **Upgrade einer bestehenden Datenbank:** Server (`db`, `game`) sauber beenden → Backup (Abschnitt 6) → neue MariaDB-Version installieren und starten → einmal `mariadb-upgrade` → Server starten. In 3d mit 10.11 → 12.3.4 geprobt: alle 57 Spieltabellen „OK“.
 - Zugriff: nur die Prozesse `db` (Lesen/Schreiben der Spielerdaten) und `game` (Login, Logs, einige direkte Abfragen) verbinden sich zur Datenbank. Spieler haben keinen direkten DB-Zugang.
@@ -74,7 +74,7 @@
 - `command_log` (GM-Befehle) nicht löschen, solange Teammitglieder aktiv sind; später mit GM-Gruppe (`[F-02]`).
 - Beim Beenden noch offene SQL-Ergebnisse werden nicht freigegeben (`[4b-02]`, kein Datenverlust, nur Speicher).
 - Server sauber herunterfahren (SIGTERM), damit `db` den Cache in die Datenbank schreibt – nie per `kill -9` (getestet in 2a: Speicherung beim Shutdown funktioniert).
-- **MariaDB selbst nie hart beenden:** 39 Tabellen sind Aria (32) oder MyISAM (7) (nicht transaktional). Nach harten Abbrüchen des Test-MariaDB in 3d waren mehrere `log`-Tabellen als „crashed“ markiert. Prüfen/reparieren: `mariadb-check --auto-repair --databases account common log player`. Dauerhafte Lösung: Vorschlag InnoDB `[3d-09]` (`srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql`, nicht angewendet).
+- **MariaDB selbst nie hart beenden:** Seit 15.12.2026 sind `account`, `common` und `player` vollständig InnoDB (transaktional, absturzsicher; Entscheidung Projektinhaber, `[3d-09]`). Die `log`-Datenbank ist noch Aria/MyISAM (nicht transaktional) – nach harten Abbrüchen waren in 3d mehrere `log`-Tabellen als „crashed“ markiert. Prüfen/reparieren: `mariadb-check --auto-repair --databases log`. Umstellung von `log` vorgemerkt: `[5c-03]`. Bestehende Datenbanken: Teil A von `srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql` einmal ausführen (Backup vorher).
 - MariaDB-Updates einspielen (Sicherheitsfixes), Connector im Server ist auf 3.4.12 (`[3b-04]`).
 
 ## 8. Offene Punkte (Kurzliste)
