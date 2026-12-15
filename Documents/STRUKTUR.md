@@ -5,6 +5,7 @@
 > Stand: 12.12.2026 (Schritt 0c), Basis `m2dev-server-src@ff37302`, `m2dev-server@baece27`; erstellt 11.12.2026, geprüft und aktualisiert 12.12.2026. Code unverändert.
 > Ergänzt 14.12.2026 (Schritt 2d): Netzwerk-Schutz und neue Konfigurationsschlüssel → Kap. 4.7.
 > Ergänzt 14.12.2026 (Schritt 3c): Lua 5.5.1, Kompatibilitätsschicht, Quest-Compiler mit eigenem Lexer, Hinweise für Quest-Autoren → Kap. 2, 4.6, 4.8.
+> Ergänzt 15.12.2026 (Schritt 3d): System-/Laufzeitabhängigkeiten, unterstützte MariaDB-/Python-/FreeBSD-/Windows-Versionen → Kap. 2 und 2.1.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -63,18 +64,39 @@
 | C++ / C | **C++23**, **C23** (seit 3a, wie Client; clang `-std=gnu++23`/`gnu23`, MSVC `stdcpp23`/`stdclatest`). Seit 3b ohne Ausnahme, auch MariaDB Connector/C 3.4.12 als C23 (`[3b-05]`); spdlog `-std=c++23` | `CMakeLists.txt`, `vendor/CMakeLists.txt` |
 | Warnstufe (seit 3a) | eigene Targets (`libgame`, `libpoly`, `libsql`, `libthecore`, `game`, `db`, `qc`): `-Wall -Wextra -Wno-unused-parameter -Winvalid-utf8` (clang) bzw. `/W4 /wd4100 /wd4996` (MSVC); Fremdcode (`liblua`, `minilzo.c`, `vendor/`) ohne Zusatzwarnungen. Bestand: `TODO.md` `[3a-08]` | `src/CMakeLists.txt` |
 | Lua | **Lua 5.5.1** (seit 3c; unveränderte Upstream-Dateien aus dem offiziellen Git-Mirror `lua/lua`, Tag `v5.5.1`, Commit `7579fc9`; ohne `lua.c`/`ltests.*`/`onelua.c`; Unix mit `LUA_USE_POSIX`). Bis 3b: von Ymir veränderte Lua 5.0.3 (2006). 5.0-Verhalten für Quests: `game/lua_incl.h` + `game/questlua_compat.cpp`; `qc` liest die Quest-Sprache mit eigenem Lexer (`qc/qc_lexer.*`) – Kap. 4.8 | `src/liblua/CMakeLists.txt`, `src/liblua/src/lua.h` |
-| SQL-Treiber | **MariaDB Connector/C 3.4.12** (seit 3b; Upstream-Tag `v3.4.12`, 10.12.2026; statisch, Plugins eingebaut, eingebettete zlib 1.3.1, Server-Zertifikatsprüfung aus `[3b-02]`) | `vendor/mariadb-connector-c-3.4.12`, `vendor/CMakeLists.txt` |
+| SQL-Treiber | **MariaDB Connector/C 3.4.12** (seit 3b; Upstream-Tag `v3.4.12`, 10.12.2026; statisch, eingebettete zlib 1.3.1, Server-Zertifikatsprüfung aus `[3b-02]`). Fest eingebaute Anmelde-Plugins: `mysql_native_password`, `dialog`, `client_ed25519`, `caching_sha2_password`, `sha256_password`, **`parsec`** (seit 3d, `[3d-04]`). TLS: OpenSSL (Unix, **Pflicht**, beim Konfigurieren geprüft `[3d-03]`) bzw. Schannel (Windows) | `vendor/mariadb-connector-c-3.4.12`, `vendor/CMakeLists.txt` |
 | Krypto | **libsodium 1.0.22** (seit 3b, = Client; Tag `1.0.22-RELEASE`; Schlüsseltausch + XChaCha20/XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`); eigener CMake-Wrapper mit `configure`-Prüfungen (`[3b-06]`) | `vendor/libsodium` |
 | Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`), byteweise = Upstream-LZO 2.10; für `server_attr` und Gildenzeichen-Blöcke; Ausgabe byteweise gleich mit Client-LZO 2.10 (`[3b-08]`) | `src/game/minilzo.h` |
 | Logging | **spdlog 1.17.0** (seit 3b, Tag `v1.17.0`, gebündeltes fmt 12.1.0; + eigene Syslog-Rotation `libthecore/syslog_rotate_sink.h`) | `vendor/spdlog-1.17.0` |
 | Sonstiges | stb_image 2.30 / stb_image_write 1.16 (`include/`, für Gildenlogos; = Client, Upstream 2.34/1.19 → `[3b-09]`), XoshiroCpp (Zufall; = Upstream, keine Releases) | `include/`, `libthecore/XoshiroCpp.hpp` |
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
-| CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard` und Warnungen je Kategorie. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
-| Neueste Upstream-Versionen (geprüft 14.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); offen: stb_image 2.34 (→ `[3b-09]`) | `TODO.md` `[3b-01]` |
-| Datenbank | MariaDB 11.8 empfohlen (alternativ MySQL 8.0); `sql_mode=NO_ENGINE_SUBSTITUTION` | README, `srv:sql/Readme.txt` |
-| Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + `channel1_core1` gegen MariaDB 10.11 getestet, auch mit ASan/UBSan | `DONE.md` Schritt 2a |
-| Skripte | Python 3 (`install.py`, `start.py`, Quest-`make.py`) | `srv:` |
+| CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard`, Warnungen je Kategorie und (seit 3d) die Laufzeit-Bibliotheken (`NEEDED`) der FreeBSD-Binaries. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
+| Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); offen: stb_image 2.34 (→ `[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
+| Datenbank | **MariaDB 11.8 LTS oder 12.3 LTS** (seit 3d; getestet 12.3.4 und 10.11, `[3d-05]`); `sql_mode=NO_ENGINE_SUBSTITUTION` ist Pflicht (`[3d-08]`). MySQL 8.x nicht getestet (`PASSWORD()` gibt es dort nicht, `[3b-03]`). Engines: InnoDB 18, Aria 32, MyISAM 7 Tabellen – Vorschlag `[3d-09]` | README, `srv:sql/Readme.txt`, `Documents/db.md` |
+| Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + Kanal 1 Kern 1–3 gegen MariaDB 10.11, seit 3d auch gegen 12.3.4, auch mit ASan/UBSan; Linux braucht `libssl-dev` (OpenSSL) | `DONE.md` Schritt 2a, 3d |
+| Skripte | **Python ≥ 3.11 empfohlen** (technisches Minimum 3.8; getestet 3.11–3.14 und 3.15-Beta, `[3d-10]`), nur Standardbibliothek: `install.py`, `start.py`, `stop.py`, `clear.py`, `channels.py`, Quest-`make.py`/`pre_qc.py`, `map/find_map.py` (seit 3d Python 3). `perms.py` nicht benutzen (`[3d-11]`) | `srv:` |
+
+### 2.1 System- und Laufzeitabhängigkeiten (Stand 15.12.2026, Schritt 3d)
+
+| Abhängigkeit | Wofür | FreeBSD 15.2 (Hauptziel) | Windows | Linux (Testbetrieb) | Hinweis |
+|---|---|---|---|---|---|
+| CMake ≥ 3.21 | Build | Paket `cmake` (CI 3.31.12) | CMake 4.5.0 (CI) | 3.28.3 | C23 braucht 3.21 (`[3a-04]`) |
+| C/C++-Compiler | Build | clang 23.1.7 aus `llvm23` (CI) | MSVC 19.52 / VS 2026 v145 (CI) | clang 18/20 | `[3a-04]` |
+| Threads | `db`, `game` (`AsyncSQL`, `Lock`) | `libthr` (Basis) | Windows-API | glibc | seit 3d `Threads::Threads` (`[3d-02]`) |
+| OpenSSL | Connector: TLS + Anmelde-Plugins | Basissystem (3.5.9, `libssl.so.35`) | – (Schannel) | `libssl-dev` (3.0.13 getestet) | **Pflicht** unter Unix, früh geprüft (`[3d-03]`) |
+| libm, C++-Laufzeit | alle | Basis (`libm.so.5`, `libc++`, `libcxxrt`) | statische CRT `/MT` | glibc, `libstdc++` | – |
+| `ws2_32`, `secur32`, `crypt32`, `bcrypt` | Sockets, Schannel | – | System | – | `qc` braucht keine (`[3d-02]`) |
+| `libmd` | – | **nicht mehr gelinkt** (seit 3d) | – | – | ungenutzt (`[3d-02]`) |
+| MariaDB-Server | Datenbank | `mariadb118-server` (11.8.10) oder `mariadb123-server` (12.3.4) | MariaDB-MSI 11.8/12.3 (nicht getestet) | 10.11 (Ubuntu 24.04), 12.3.4 (aus Quellen) | `sql_mode=NO_ENGINE_SUBSTITUTION`; 10.6 ohne Updates (`[3d-05]`, `[3d-08]`) |
+| Python ≥ 3.11 | Installations-, Start-, Quest-Skripte | Paket `python` | python.org | 3.11–3.14, 3.15-Beta getestet | Minimum 3.8 (`[3d-10]`) |
+| gmake | nur CI (`gmake -k`) | Paket `gmake` | – | – | für den Server selbst nicht nötig |
+
+**Laufzeit-Abhängigkeiten der Binaries** (`readelf -d`, `NEEDED`):
+- FreeBSD 15.2 (CI-Lauf `49481290486`): `db`/`game` → `libthr.so.3`, `libm.so.5`, `libssl.so.35`, `libcrypto.so.35`, `libc++.so.1`, `libcxxrt.so.1`, `libgcc_s.so.1`, `libc.so.7`; `qc` → ohne `libthr`/OpenSSL. Alles Basissystem, kein Paket nötig; nach einem FreeBSD-Major-Update neu bauen.
+- Linux (lokal): `libssl.so.3`, `libcrypto.so.3`, `libm.so.6`, `libstdc++.so.6`, `libgcc_s.so.1`, `libc.so.6`.
+
+**Datenbank-Eigenheiten, die eine Server-Version erfüllen muss:** `PASSWORD()` (Login, `[3b-03]` – in MariaDB 12.3 vorhanden, in MySQL 8 nicht), `INSERT DELAYED` auf 7 MyISAM-Log-Tabellen (nur MyISAM erlaubt, `[3d-09]`), `REPLACE`, `inet_aton`, Benutzervariablen (`SET @i`), `SHOW CREATE TABLE` (Hotbackup), Mehrfach-Anweisungen (`CLIENT_MULTI_STATEMENTS`). Zeichensätze stehen je Tabelle fest (`ascii`, `latin1`, `big5`, Altlasten `euckr`/`gb2312`); der neue `utf8mb4`-Standard ab MariaDB 11.8 wirkt nur auf neue Datenbanken/Tabellen ohne Angabe.
 
 ---
 
@@ -148,7 +170,7 @@ m2dev-server/
 ├── install.py            erzeugt channels/ mit CONFIGs und Links
 ├── start.py / stop.py / clear.py / perms.py
 ├── sql/                  account.sql (5 Tabellen), common.sql (4), log.sql (17), player.sql (31) – Stand 1e; hotbackup, database_create, my.cnf, Readme.txt,
-│                         migration/1e_unused_tables_columns.sql (für bestehende DBs)
+│                         migration/1e_unused_tables_columns.sql (für bestehende DBs), migration/3d_engine_innodb_VORSCHLAG.sql (Entwurf, nicht angewendet)
 └── share/
     ├── bin/              (leer im Repo) Ziel für game, db, qc
     ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)

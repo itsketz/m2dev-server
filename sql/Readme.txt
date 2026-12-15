@@ -1,7 +1,14 @@
 1.: my.cnf sql_mode & bind-address:
 
 It is highly recommended to modify sql_mode to sql_mode=NO_ENGINE_SUBSTITUTION in your
-/usr/local/etc/mysql/my.cnf (MariaDB 10.6) or /usr/local/my.cnf (MySQL5.6) or you will have DATA TRUNCATED errors.
+/usr/local/etc/mysql/my.cnf (MariaDB, FreeBSD) or /usr/local/my.cnf (MySQL5.6) or you will have DATA TRUNCATED errors.
+Why (tested in step 3d with MariaDB 12.3.4): the default sql_mode of MariaDB contains STRICT_TRANS_TABLES.
+Then the db process cannot mirror item_proto/mob_proto into the database (about 1,340 rows rejected:
+'Data truncated for column size', 'Data too long for column name/locale_name') and every login log
+(log.loginlog2, 'Incorrect integer value' for is_gm) is lost. The game itself keeps running.
+Supported MariaDB versions (December 2026): 11.8 LTS or 12.3 LTS (tested: 12.3.4 and 10.11).
+MariaDB 10.6 is end-of-life since July 2026. Upgrading an existing database: stop db/game, backup,
+install the new MariaDB, start it and run mariadb-upgrade once (tested 10.11 -> 12.3.4: all tables OK).
 The example my.cnf binds MariaDB to 127.0.0.1 (step 2d, [2d-05]): the server files connect locally.
 Only if you need connections from outside, use "bind-address = *" and restrict port 3306 with a firewall.
 If you don't have the my.cnf file, just create it, here's the content what you should put:
@@ -33,8 +40,16 @@ FLUSH PRIVILEGES;
 SECURITY NOTES (step 2d, [2d-05] - please read before going live):
 - The user/password examples above are examples only. Use your own long random passwords and put
   them into share/conf/game.txt and share/conf/db.txt (*_SQL lines).
-- "ALL PRIVILEGES ON *.* ... WITH GRANT OPTION" is more than the server files need. Prefer
-  ALL PRIVILEGES on the databases account, common, player, log and hotbackup only, without GRANT OPTION.
+- "ALL PRIVILEGES ON *.* ... WITH GRANT OPTION" is more than the server files need. Tested minimum
+  (step 3d, login/warp/GM commands/hardening tests OK) - replace <password> with your own:
+    CREATE USER 'metin2'@'localhost' IDENTIFIED BY '<password>';
+    GRANT SELECT, INSERT, UPDATE, DELETE ON account.* TO 'metin2'@'localhost';
+    GRANT SELECT, INSERT, UPDATE, DELETE ON common.* TO 'metin2'@'localhost';
+    GRANT SELECT, INSERT, UPDATE, DELETE ON log.* TO 'metin2'@'localhost';
+    GRANT SELECT, INSERT, UPDATE, DELETE ON player.* TO 'metin2'@'localhost';
+    GRANT SELECT ON hotbackup.* TO 'metin2'@'localhost';
+  The db process connects to hotbackup at start and waits forever if it has no right there.
+  Migration scripts (sql/migration) need a separate admin user.
 - Do not create root@'%' or other remote users unless you really need them.
 - Admin text interface of the game cores (share/conf/game.txt): it is only active if both
   ADMINPAGE_PASSWORD and ADMINPAGE_IP are set. Use a long random password and only trusted

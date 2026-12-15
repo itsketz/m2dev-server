@@ -13,14 +13,16 @@
 | `player` | Charaktere, Items, Gilden, Protos | `srv:sql/player.sql` |
 | `hotbackup` | leer angelegt, vom Code nicht genutzt | `srv:sql/hotbackup_(empty).sql` |
 
-- Empfohlen: MariaDB 11.8 (getestet lokal mit 10.11), `sql_mode=NO_ENGINE_SUBSTITUTION`.
+- **Version (geprüft 15.12.2026, `[3d-05]`):** MariaDB **11.8 LTS** (Pflege bis 06/2028) oder **12.3 LTS** (neueste LTS, bis 06/2029). Getestet: 12.3.4 (frischer Import aller Schema-Dateien, Upgrade einer 10.11-Datenbank, alle Server-Tests inkl. ASan) und 10.11. 11.8 liegt dazwischen, nicht eigens getestet. **10.6 erhält seit Juli 2026 keine Updates mehr**; Rolling-Versionen (z. B. 12.1, 13.x) nur wenige Monate. FreeBSD-Pakete: `mariadb118-server`, `mariadb123-server`.
+- **`sql_mode=NO_ENGINE_SUBSTITUTION` ist Pflicht** (`[3d-08]`): Mit dem MariaDB-Standard (`STRICT_TRANS_TABLES …`) fehlen alle Einträge in `log.loginlog2` und `db` kann `item_proto`/`mob_proto` nicht in die Tabellen spiegeln (Ursachen `[2b-12]`).
+- **Upgrade einer bestehenden Datenbank:** Server (`db`, `game`) sauber beenden → Backup (Abschnitt 6) → neue MariaDB-Version installieren und starten → einmal `mariadb-upgrade` → Server starten. In 3d mit 10.11 → 12.3.4 geprobt: alle 57 Spieltabellen „OK“.
 - Zugriff: nur die Prozesse `db` (Lesen/Schreiben der Spielerdaten) und `game` (Login, Logs, einige direkte Abfragen) verbinden sich zur Datenbank. Spieler haben keinen direkten DB-Zugang.
 
 ## 2. Zugangsdaten und Rechte
 
 - **Standard-Zugangsdaten ersetzen** (`[2d-05]`): Die mitgelieferten SQL-Zugangsdaten in `srv:share/conf/game.txt` und `db.txt` sind öffentlich bekannt (stehen im Repo). Vor dem Live-Betrieb eigene, lange Passwörter setzen – in MariaDB **und** in beiden Dateien.
 - **Eigene DB-Benutzer statt „alle Rechte“:** `sql/Readme.txt` empfahl früher einen Benutzer mit allen Server-Rechten. Besser:
-  - ein Benutzer für `db`/`game` mit `SELECT, INSERT, UPDATE, DELETE` auf `account`, `common`, `log`, `player` (kein `GRANT`, kein `FILE`, kein `SUPER`, kein `DROP`);
+  - ein Benutzer für `db`/`game` mit `SELECT, INSERT, UPDATE, DELETE` auf `account`, `common`, `log`, `player` **und `SELECT` auf `hotbackup`** (kein `GRANT`, kein `FILE`, kein `SUPER`, kein `DROP`). **In 3d getestet** (MariaDB 12.3.4): Login, Charakter, Warp, 65 GM-Befehle, 51 Härtungsprüfungen fehlerfrei. Ohne Recht auf `hotbackup` wartet `db` beim Start endlos („Access denied … to database 'hotbackup'“) – die Datenbank wird nur für die Verbindung gebraucht, Hotbackup ist im Code abgeschaltet. Beispiel-Befehle (ohne Passwort): `srv:sql/Readme.txt`;
   - ein getrennter Admin-Benutzer nur für Wartung/Migrationen, nur von `localhost`;
   - ein Nur-Lese-Benutzer für die spätere Homepage-Statistik bzw. ein Benutzer mit genau den Rechten, die Registrierung/Login der Homepage brauchen.
 - **Zugangsdaten nicht in Git:** Die echten `game.txt`/`db.txt` der Live-Server gehören nicht ins öffentliche Repo (z. B. eigene, nicht eingecheckte Kopie oder Umgebungs-spezifische Datei). Passwörter regelmäßig und bei jedem Personalwechsel im Team erneuern.
@@ -34,6 +36,8 @@
   - MariaDB mit TLS-Zertifikat betreiben (`require_secure_transport=ON`), DB-Benutzer mit `REQUIRE SSL`.
   - Server mit `DEFAULT_SSL_VERIFY_SERVER_CERT ON` bauen (oder später einen eigenen Konfigurationsschlüssel einführen); heute bewusst `OFF`, weil eine MariaDB ohne TLS sonst nicht erreichbar ist (getestet in 3b).
   - Zusätzlich Firewall: Port 3306 nur für die IPs der Spielserver.
+
+- **Anmeldeverfahren des DB-Benutzers (`[3d-04]`):** Standard ist `mysql_native_password` (SHA1-basiert). Ab MariaDB 11.6 (also 11.8/12.3) kann der Server-Benutzer stattdessen mit `IDENTIFIED VIA parsec USING PASSWORD('…')` oder `IDENTIFIED VIA ed25519 USING PASSWORD('…')` angelegt werden (Passwort wird nicht mehr als SHA1-Hash gespeichert; serverseitig ggf. `INSTALL SONAME 'auth_parsec'`). Der eingebaute Treiber beherrscht beide seit 3d (mit einem Testprogramm gegen 12.3.4 geprüft, mit `db`/`game` selbst noch nicht).
 
 ## 4. Passwörter der Spieler (Konten)
 
@@ -70,6 +74,7 @@
 - `command_log` (GM-Befehle) nicht löschen, solange Teammitglieder aktiv sind; später mit GM-Gruppe (`[F-02]`).
 - Beim Beenden noch offene SQL-Ergebnisse werden nicht freigegeben (`[4b-02]`, kein Datenverlust, nur Speicher).
 - Server sauber herunterfahren (SIGTERM), damit `db` den Cache in die Datenbank schreibt – nie per `kill -9` (getestet in 2a: Speicherung beim Shutdown funktioniert).
+- **MariaDB selbst nie hart beenden:** 39 Tabellen sind Aria (32) oder MyISAM (7) (nicht transaktional). Nach harten Abbrüchen des Test-MariaDB in 3d waren mehrere `log`-Tabellen als „crashed“ markiert. Prüfen/reparieren: `mariadb-check --auto-repair --databases account common log player`. Dauerhafte Lösung: Vorschlag InnoDB `[3d-09]` (`srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql`, nicht angewendet).
 - MariaDB-Updates einspielen (Sicherheitsfixes), Connector im Server ist auf 3.4.12 (`[3b-04]`).
 
 ## 8. Offene Punkte (Kurzliste)
@@ -81,4 +86,7 @@
 | `[3b-03]` / `[F-05]` | Passwort-Hashing Argon2id (Website, Client, DB) | geplant |
 | `[1e-01a]` | `gametime*`-Tabellen | Entscheidung bei Homepage |
 | `[4b-02]` | SQL-Ergebnisse beim Beenden | Schritt 4b |
+| `[3d-05]` / `[3d-08]` | MariaDB 11.8/12.3 LTS, `sql_mode`, getestete Rechteliste | erledigt (Doku), Umsetzung Projektinhaber |
+| `[3d-09]` | Engines vereinheitlichen (InnoDB), Teil B nur mit Code-Änderung | Vorschlag – Projektinhaber |
+| `[2b-12]` | `loginlog2.is_gm` immer 0, Proto-Spiegel abgeschnitten | offen |
 | – | Backup-Konzept, Log-Aufbewahrung | vor dem Live-Betrieb einrichten |
