@@ -460,8 +460,8 @@ DROP TABLE IF EXISTS `item_proto`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `item_proto` (
   `vnum` int(11) unsigned NOT NULL DEFAULT 0,
-  `name` varbinary(24) NOT NULL DEFAULT 'Noname',
-  `locale_name` varbinary(24) NOT NULL DEFAULT 'Noname',
+  `name` varbinary(64) NOT NULL DEFAULT 'Noname',
+  `locale_name` varbinary(64) NOT NULL DEFAULT 'Noname',
   `type` tinyint(2) NOT NULL DEFAULT 0,
   `subtype` tinyint(2) NOT NULL DEFAULT 0,
   `weight` tinyint(3) DEFAULT 0,
@@ -627,8 +627,8 @@ DROP TABLE IF EXISTS `mob_proto`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `mob_proto` (
   `vnum` int(11) NOT NULL DEFAULT 0,
-  `name` varchar(24) NOT NULL DEFAULT 'Noname',
-  `locale_name` varbinary(24) NOT NULL DEFAULT 'Noname                  ',
+  `name` varchar(64) NOT NULL DEFAULT 'Noname',
+  `locale_name` varbinary(64) NOT NULL DEFAULT 'Noname                  ',
   `rank` tinyint(2) NOT NULL DEFAULT 0,
   `type` tinyint(2) NOT NULL DEFAULT 0,
   `battle_type` tinyint(1) NOT NULL DEFAULT 0,
