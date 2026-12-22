@@ -785,3 +785,65 @@ Bewertung: `db`-Start gleich (Streuung), Spieler-Speichern mit InnoDB eher schne
 - Optional: Freigabe `[5c-13]` (SQL-Ergebnisse zwischen den Pulsen), Beobachtung `[5c-14]` (Log-Schreiblast).
 - Neu für andere Schritte: `[1b-05]` (`CProfiler`/`PROFILE` ohne Inhalt). Nicht angefasst: `[4a-17]`, `[2a-14]`, `[2a-15]`, `[2b-*]`, `[4c-11]`, `[F-*]`.
 - **Hinweis:** Messwerkzeuge (`/tmp/5c/tools`: `bench.sh`, `load.py` mit Chat-Echo und `TCP_NODELAY`, `idlecpu.py`, `logbench.py`, `savebench.py`, `engbench.sh`, `po.sh`, `questcmp.sh`, `tsanrun.sh`; Prüfprogramme `pq/pqtest.cpp`, `qsave/qsave.cpp`, `logtest/lt.cpp`) und Rohdaten liegen nur in der Arbeitsumgebung. Die Testkonten `perfload01–30` wurden wieder gelöscht; die Laufzeit-Konfiguration ist wiederhergestellt.
+
+## `[F-12a]` — Kern-Fehler (Code-Korrektheit)
+
+- **Durchgang / Zeit:** 1 · 22.12.2026, ca. 18:05–20:15 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 · Kern-/Korrektheits-Fehler (wie im Plan `[F-12]` vorgesehen)
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos: nur `Documents/TODO.md` (Gegenstück `cl:[2b-09]`) über `docsync.sh`, kein Code. Kein `git stash`/`reset`.
+- **Commits (`src`):** `6fb043b` `[2a-13]`, `74c920b` `[2a-14]`, `df9b008` `[2a-15]`, `af5af38` `[2b-10]`, `2a3dd4f` `[2b-09]`, `39cae74` `[2b-11]`, `fdac54f` `[2b-13]`, `f6488dd` `[2c-12]`, `dcc5d55` `[2c-13]`, `e53ad9a` `[2a-11]`, `d890aeb` `[1b-04]`, `2338111` `[1b-05]`, `59172e7` `[3d-12]`, `f180e4c` `[2a-12]`, `df83240` + `aaef484` `[4a-17]`, `4dc271d` `[2b-12]` Teil 1, `feea5ed` (drei neue CI-Warnungen aus diesem Durchgang); **`srv`:** `0c228ff` `[1e-04]`; Doku-Commit in beiden Server-Repos.
+- **Client-Abgleich-Status:** kein Paket-, Struktur- oder Protokollwechsel, Drahtformat und DB-Schema unverändert. Ein Client-Gegenstück: `cl:[2b-09]` (Zielmenü-Knopf für den bewusst abgeschalteten `/vote_block_chat`) – nur im Client-TODO eingetragen, Client nicht geändert.
+
+### Änderungen
+| Eintrag | Nachweis vorher | Änderung | Stelle (Stand `src@feea5ed`) |
+|---|---|---|---|
+| `[2a-13]` | ASan-Prüfprogramm: Zeile ohne `:` liefert Reste der Vorzeile (`x` → `LEVEL: 120`), `PORT:13000` → `3000` | `parse_token` überspringt nur einen vorhandenen `:` und danach ein Leer-/Tabzeichen | `libthecore/utils.cpp:189` |
+| `[2a-14]` | MSVC C4703; Schlüssel vor `section` dereferenziert uninitialisierten Zeiger, zweites `end` legt denselben Zeiger doppelt ab | `unique_ptr` je Abschnitt; Schlüssel außerhalb/`section` ohne `end` → `syserr` + Ladefehler, letzte offene `section` gemeldet | `game/blend_item.cpp:65` ff. |
+| `[2a-15]` | `if (NULL == ch) … ch->GetName()` | Auslöser immer per `sys_log` (ohne Charakter `<system>`) | `game/cmd_general.cpp:248` |
+| `[2a-11]` | `ShutdownOnFatalError` ohne Aufrufer; `g_bShutdown` erst nach der Hauptschleife gesetzt → `heartbeat`-Zweig unerreichbar | Funktion, drei Puls-Variablen, `heartbeat`-Zweig, zwei Funktoren, `extern` entfernt | `game/main.cpp:122`, `game/event.cpp` |
+| `[2a-12]` | Annotation probeweise: 386 Meldungen | `_format(const char *, …)` mit `format(printf, 1, 2)`; 386 Stellen in 64 Dateien korrigiert (10× zu wenige Argumente, 7× `%s` mit Zahl, 11× überzählige, 4× Nicht-Literal, 5× Zeiger, ~350 Breiten; `time_t`/`lzo_uint` per Cast plattformfest); `_format` nutzt den ganzen Puffer | `libthecore/log.h:12`–`19`, `log.cpp:119`; Liste in TODO `[2a-12]` |
+| `[2b-09]` | Rumpf nach `return;` tot; Befehl für `GM_PLAYER` freigegeben | Rumpf entfernt, Befehl bleibt registriert und wirkungslos (Client sendet ihn noch) | `game/cmd_gm.cpp:2633` |
+| `[2b-10]` | clang `sometimes-uninitialized`, MSVC C4701 | ohne Koordinaten: Position des GM | `game/cmd_gm.cpp:826` |
+| `[2b-11]` | clang `int-in-bool-context` | `bArg < 22`; Aufrufer übergeben nur 13/14/15–21 → Verhalten gleich | `game/input_main.cpp:1328` |
+| `[2b-12]` (Teil 1) | `is_gm` `int(11)` bekam `'Y'`/`'N'` → immer 0, Strict-Modus verwarf die Zeile | `1`/`0` | `game/log.cpp:276`–`278` |
+| `[2b-13]` | `items[byItemCount]` ohne Grenze (40) | weitere Zeilen → `syserr`, übersprungen | `db/ClientManagerBoot.cpp:484` |
+| `[2c-12]` | clang `sometimes-uninitialized`, MSVC C4701 | `returnBool = false` | `game/questlua.cpp:77` |
+| `[2c-13]` | UBSan „-4.41606e+10 is outside the range … 'int'“ | `QuestTimerPulses`: < 0/NaN → 0, > `INT_MAX` → `INT_MAX` (Spieler- und Server-Timer) | `game/questevent.cpp:13` |
+| `[4a-17]` | Release `bb17db2`: Absturz Kern 1 bei entfernter Item-Vnum mit lebendem Item; +5,2 MB je `/reload p`; 1.014 `syserr`-Zeilen „duplicate vnum“ je Neuladen; NPCs behielten das alte (geleakte) `CMob` | `CMob` dauerhaft im Besitz von `CMobManager` (`m_map_pkMobStorage`), Aktualisierung an Ort und Stelle; entfernte Vnums bleiben für lebende NPCs; Gruppen frisch geladen; `CMotionManager::Build` ohne Leck (alte Sätze frei bzw. für entfernte Vnums behalten); Items mit entfernter Vnum behalten ihre Daten (`m_map_retiredProto`); `CTextFileLoader` gibt Knoten an den Pool zurück; `RebindMobProto` (ohne Wirkung) entfernt | `game/mob_manager.cpp:70`–`182`, `mob_manager.h`; `game/motion.cpp:278`, `:366`; `game/item_manager.cpp:66` ff., `item_manager.h:413`; `game/text_file_loader.cpp:21`–`44` |
+| `[1b-04]` | nur die Dateien selbst nennen `CLock`/`CSemaphore` | `db/Lock.*`, `libsql/Semaphore.*` entfernt | – |
+| `[1b-05]` | `CProfiler` sammelt seit 5c nichts | `game/profiler.h`, Instanz, Include, Admin-Befehl `PROFILE` entfernt | `game/input.cpp`, `game/main.cpp` |
+| `[3d-12]` | `GroupSourcesByFolder` nie aufgerufen | `buildtool/` und `CMAKE_MODULE_PATH` entfernt | `CMakeLists.txt` |
+| `[1e-04]` | kein C++-Rest (grep); `CMD`-Zeilen ohne Befehl, `oh.*` ohne Lua-Tabelle | `srv:share/conf/CMD` −4 Zeilen, `quest_functions` −7 `oh.*` (Quest-Objekte vorher/nachher identisch, 9.592 Dateien) | `srv@0c228ff` |
+| CI-Nachtrag | Lauf 51137947853: 3 neue Warnungen (FreeBSD `fdwatch.cpp` `%d` mit `uintptr_t` – nur kqueue-Zweig, unter Linux nicht übersetzt; MSVC C4456 in meinem `motion.cpp`-Code; MSVC C4702 `OXEvent.cpp` – toter `return false;`, durch geänderte Inline-Entscheidungen jetzt gemeldet) | behoben | `libthecore/fdwatch.cpp:79`, `game/motion.cpp:366`, `game/OXEvent.cpp:112` |
+
+### `/reload p` vorher/nachher (Laufzeitkopie: +100 Items, +20 Mobs, Mob 101 Stufe 1→2, Item 27001/Mob 102 entfernt, Originaldaten zurück; GM online mit Items 27001/27002/99050, lebende NPCs)
+| Messpunkt | vorher (`bb17db2`) | nachher |
+|---|---|---|
+| Speicher Kern 1 (RSS) nach 1 / 6 Neuladen (Release) | +5,3 / +31,5 MB | +3,6 MB (einmalig) / +3,6 MB – danach **gleich** über 10 Neuladen |
+| Item mit entfernter Vnum im Inventar | **Absturz** Kern 1 | läuft; Item behält alte Daten, `syserr` je Vnum; nach Rückkehr der Vnum normal gebunden |
+| neue Vnums (Item 99050, Mob 69010) | nutzbar | nutzbar |
+| `syserr` „duplicate vnum“ je Neuladen | 1.014 | 3 (echte Doppel aus `[4a-15]`) |
+| NPC einer entfernten Mob-Vnum (Wolf 102) | altes `CMob` (Leck) | altes `CMob` gültig, Bewegungsdaten behalten (kein „cannot find motion“) |
+| ASan/UBSan (6 + 3 Neuladen) | – | keine Meldung; LeakSanitizer beim Beenden wie vor F-12a |
+
+### Verifikation
+- **Builds:** Release, ASan/UBSan lokal (clang 18, Linux) ohne Fehler. **CI** (`build`, FreeBSD clang 23 + Windows MSVC): Lauf 51137947853 (`4dc271d`) grün, aber 3 neue Warnungen (s. Tabelle) → behoben in `feea5ed`; Lauf **51140572284** (`feea5ed`, Endstand des Codes) **FreeBSD und Windows grün**. Warnungen gegenüber dem 5c-Lauf 51108896493 (ohne Zeilennummern verglichen): **keine neue**; weg sind FreeBSD 4 (`sometimes-uninitialized` ×3, `int-in-bool-context`), Windows 6 (C4701 ×4, C4703, C4456 aus `profiler.h`); Warnzeilen FreeBSD 417 → 413, Windows 838 → 830 (gleicher Filter für beide Läufe). Die 386 Formatmeldungen aus `[2a-12]` sind behoben, bevor die Annotation wirkt (lokal 0 `-Wformat*`).
+- **Testreihen Release** (`/tmp/f12a/reg.sh`, Originalkonfiguration, `db` + Auth + Kern 1–3): Stand `f180e4c` (rel1), `4dc271d` (rel2) und Endstand `feea5ed` (rel3): beide Kartenwechsel von `flow2b` am Ziel, `actions.py` 65 Befehle ohne Framing-Fehler, `q2c` ohne neue `syserr`-Zeilen, `q3c` mit der einen erwarteten Zeile (`wrong QUEST_WAIT request! : 4`; in rel2 zusätzlich 25 Zeilen „cannot create item by vnum 99050“ – Testitems aus den `/reload p`-Proben, danach aus der Test-DB gelöscht, rel3 wieder 1), **`t2d` 51/51**, **`t2d16` 15/15**, Fuzzing Handshake/Login/Spiel ohne Prozessende, Deskriptoren Start = Ende, sauberer Stopp (1,3–2,5 s). `syserr`-Meldungsarten gleich wie im 5c-Endlauf (Unterschiede nur zufällige Fuzzing-Bytes).
+- **Testreihen ASan/UBSan** (Stand `4dc271d`): gleiche Reihe, gleiche Ergebnisse; **keine ASan-/UBSan-Meldung**; LeakSanitizer beim Beenden wie 5c: Kerne/Auth je 12.814 B/435 (Cube/Blend-Rohzeiger, `[4a-18]`), `db` mit den bekannten Wurzeln `QUERY_AUTH_LOGIN`/`InsertLogoutPlayer`.
+- **Einzelproben:** `parse_token` und Quest-Timer-Umwandlung als Prüfprogramme (ASan bzw. UBSan, vorher/nachher); `blend.txt` mit Schlüssel vor der ersten `section` (ASan-Kern läuft, Meldung); `/mob_ld 101` ohne/mit Koordinaten; `/shutdown` als GM (Zeile „Accept shutdown command from KiTest.“, geordnetes Ende, ASan sauber); Shop mit 44 Zeilen (ASan-`db`, 4 Meldungen, danach zurückgesetzt); `loginlog2.is_gm` = 1 für die GM-Figur, mit global gesetztem `STRICT_TRANS_TABLES` wird die Zeile geschrieben (danach `NO_ENGINE_SUBSTITUTION` wiederhergestellt); `/reload p` vorher/nachher (Tabelle oben, Release + ASan); Quest-Objekte mit altem/neuem `quest_functions` identisch.
+- **Nicht geprüft:** Laufzeit unter FreeBSD/Windows (nur CI-Build); `/reload p` mit mehreren Kernen gleichzeitig unter Last (nur Kern 1 mit GM online); ThreadSanitizer (keine Thread-Änderung); Vollvergleich der lokalen Linux-Warnungen (Vergleich über CI).
+
+### Bewusst behalten
+- `/vote_block_chat` bleibt als leerer Befehl registriert (Client sendet ihn, `cl:[2b-09]`).
+- `/reload p`: Stufe/HP lebender NPCs ändern sich erst beim Neuerscheinen (ein vollständiges `SetProto` würde HP/Zustand aller NPCs zurücksetzen und Ereignisse doppelt starten). Daten entfernter Vnums bleiben bis zum Beenden im Speicher (nur bei lebenden Items/NPCs, klein).
+- `[2b-12]` Teil 2 (Proto-Spiegel `mob_proto`/`item_proto` in der DB): Datenbedeutung → nur Vorschlag (⚑).
+- Cube-/Blend-Einträge werden beim Beenden weiter nicht freigegeben (`[4a-18]`, unverändert).
+- CMD-Einträge `polymorph_item`, `ma`, `mm`, `mc`: Herkunft unbekannt → nicht entfernt (`[1e-06]`).
+
+### Offene Punkte / Projektinhaber
+- ⚑ `[2b-12]` Teil 2: Größe 0 / Namensmaskierung / Spaltenlängen im Proto-Spiegel entscheiden.
+- ⚑ `[1e-06]`: tote `CMD`-Einträge entfernen? ⚑ eigenes Admin-Werkzeug mit `PROFILE`? (`[1b-05]`).
+- ⚑-Liste: Warnung zu `/reload p` ersetzt (jetzt sicher).
+- Neu: `[2a-16]` (weitere printf-artige Funktionen ohne Prüfung, Vorschlag für `[F-12b]`), `[4a-19]` (`m_map_vid` tot), `[4a-20]` (16 Byte Login-Key beim Beenden der Auth, Beobachtung für `[F-12d]`).
+- Nicht angefasst (andere Unterschritte): `[3a-08]`/`[3a-11]` (`[F-12b]`), `[2d-14]`, `[4c-11]`, `[2d-12]`/`[2d-13]`, `[5c-13]` (`[F-12c]`), lange Lastläufe (`[F-12d]`), `[4a-15]` (Datendateien, ⚑).
+- **Hinweis:** Prüfprogramme und Rohdaten (`/tmp/f12a`: `reg.sh`, `reloadrun.sh`, `reloadp.py`, `protomod.py`, `mobld.py`, `h/pt.cpp`, `h/qt.cpp`, Läufe `reg_*`, `rl_*`) liegen nur in der Arbeitsumgebung. Testdaten zurückgesetzt (Shop 3, `sql_mode`, Laufzeit-Protos, `blend.txt`, Testitems mit Vnum 99050 aus der Test-DB gelöscht).

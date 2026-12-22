@@ -9,6 +9,7 @@
 > Ergänzt 22.12.2026 (Schritt 5b): Log-Stufen und Ladeverhalten beim Start → Kap. 4.9.
 > Ergänzt 22.12.2026 (Schritt 5a): Messpunkte (`PERF_LOG`) und Zeitverhalten der Hauptschleife → Kap. 4.2, 4.9, 5.
 > Ergänzt 22.12.2026 (Schritt 5c): ereignisgesteuerte Hauptschleife (`MAINLOOP_EVENT_WAIT`), `fdwatch`-Regeln, Quest-Speichern, `log`-Datenbank auf InnoDB → Kap. 4.2, 4.4, 4.9, 5; Datenbank-Details in `db.md`.
+> Ergänzt 22.12.2026 (`[F-12a]`): tote Dateien entfernt (`buildtool/`, `db/Lock.*`, `libsql/Semaphore.*`, `game/profiler.h`), Admin-Befehl `PROFILE` entfernt, Proto-Neuladen (`/reload p`) → Kap. 3.1, 4.2, 4.5, 4.7, 5.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -109,7 +110,7 @@
 
 ```
 m2dev-server-src/
-├── CMakeLists.txt, buildtool/Utils.cmake
+├── CMakeLists.txt
 ├── include/            stb_image(.h|_write.h)
 ├── vendor/             libsodium (1.0.22), mariadb-connector-c-3.4.12, spdlog-1.17.0
 └── src/
@@ -117,12 +118,12 @@ m2dev-server-src/
     │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable
     ├── libthecore/     Laufzeitkern: Heartbeat (Pulse/Sek.), fdwatch (kqueue/select), Sockets, Ring-Puffer,
     │                   Logging, Signale, getopt/dirent-Ersatz für Windows, Hangul-Hilfen
-    ├── libsql/         CAsyncSQL (eigener Thread je Verbindung, Query-Queue), Statement, Semaphore
+    ├── libsql/         CAsyncSQL (eigener Thread je Verbindung, Query-Queue), Statement
     ├── libgame/        Attribut-Raster (Begehbarkeit), Grid (Inventar), Targa-Lader
     ├── libpoly/        Formel-Parser (Skill-Formeln)
     ├── liblua/         Lua 5.5.1 (unverändert, seit 3c)
-    ├── game/           Spielserver (266 Dateien) – Details 3.2
-    ├── db/             DB-Server (50 Dateien) – Details 3.3
+    ├── game/           Spielserver (262 Dateien) – Details 3.2
+    ├── db/             DB-Server (49 Dateien) – Details 3.3
     └── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (eigener Lexer qc_lexer.*, liblua nur zur Syntaxprüfung)
 ```
 
@@ -197,7 +198,7 @@ m2dev-server/
 3. `quest::CQuestManager::Initialize` → `luaL_newstate` + `m2lua_open_libs` (base, coroutine, table, io, os, string, math, debug + Kompatibilitätsschicht, seit 3c) → `settings.lua` (lädt `BlueDragon.lua`, `GFquestlib.lua`) → `questlib.lua` → `translate.lua` → `quest/locale[_xx].lua` → alle Zustandsdateien aus `quest/object/state/` (`RegisterQuest` + `m2lua_dofile`).
 4. Messenger, Gilden, Angeln, OX-Event, Cube, Blend-Items, Animationen (`ani_init`).
 5. `while (idle());` – Hauptschleife.
-6. Shutdown (Stand 4c): Auslöser SIGTERM/SIGINT/SIGHUP (`hupsig` setzt nur `shutdowned`, die Hauptschleife endet beim nächsten Puls) oder `/shutdown` bzw. Admin-`SHUTDOWN` (10 s Countdown, P2P `GG::SHUTDOWN` an die anderen Kerne, Spieler bei 0 s zum Beenden aufgefordert, bei −10 s getrennt, **seit 4c** danach `thecore_shutdown()` – vorher liefen die Kerne leer weiter). Ablauf danach: Auth wartet auf leere DB-Queue → `CArenaManager`/`COXEventManager::Destroy` → `CHARACTER_MANAGER::GracefulShutdown` (jeder Spieler `Disconnect` → Speichern über die `db`) → `ITEM_MANAGER::GracefulShutdown` (verzögerte Item-Speicherungen) → `db_clientdesc->FlushOutput()` und P2P-`FlushOutput` (blockierend, je höchstens 10–20 s) → `Destroy` der Manager → **seit 4c** SQL-Threads beenden (`LogManager`, `AccountDB`, `DBManager`: erst `RequestQuit` für alle, dann `Quit`/join; offene Abfragen werden geschrieben) → `destroy()` (Sockets, `fdwatch`, Ereignisse, `thecore_destroy` schließt das Log) → zuletzt `SECTREE_MANAGER::Destroy` (seit 4a); die übrigen Tabellen geben die Manager-Destruktoren frei. Gemessen (4c, Linux, Spieler online): Kerne/Auth 1,7–3 s, `db` ~2 s.
+6. Shutdown (Stand 4c): Auslöser SIGTERM/SIGINT/SIGHUP (`hupsig` setzt nur `shutdowned`, die Hauptschleife endet beim nächsten Puls) oder `/shutdown` bzw. Admin-`SHUTDOWN` (10 s Countdown, P2P `GG::SHUTDOWN` an die anderen Kerne, Spieler bei 0 s zum Beenden aufgefordert, bei −10 s getrennt, **seit 4c** danach `thecore_shutdown()` – vorher liefen die Kerne leer weiter; der nie aufgerufene zweite Weg `ShutdownOnFatalError` samt `g_bShutdown`-Zweig in `heartbeat()` ist seit `[F-12a]` entfernt, `[2a-11]`). Ablauf danach: Auth wartet auf leere DB-Queue → `CArenaManager`/`COXEventManager::Destroy` → `CHARACTER_MANAGER::GracefulShutdown` (jeder Spieler `Disconnect` → Speichern über die `db`) → `ITEM_MANAGER::GracefulShutdown` (verzögerte Item-Speicherungen) → `db_clientdesc->FlushOutput()` und P2P-`FlushOutput` (blockierend, je höchstens 10–20 s) → `Destroy` der Manager → **seit 4c** SQL-Threads beenden (`LogManager`, `AccountDB`, `DBManager`: erst `RequestQuit` für alle, dann `Quit`/join; offene Abfragen werden geschrieben) → `destroy()` (Sockets, `fdwatch`, Ereignisse, `thecore_destroy` schließt das Log) → zuletzt `SECTREE_MANAGER::Destroy` (seit 4a); die übrigen Tabellen geben die Manager-Destruktoren frei. Gemessen (4c, Linux, Spieler online): Kerne/Auth 1,7–3 s, `db` ~2 s.
 7. Shutdown `db`: `MainLoop` endet bei `shutdowned` → Caches leeren (`CPlayerTableCache`/`CItemCache`/`CItemPriceListTableCache::Flush` → `ReturnQuery`) → `CDBManager::Quit` (seit 4c: alle Threads zuerst benachrichtigen, dann join; jeder Thread schreibt alle offenen Abfragen) → späte Ergebnisse freigeben (`[4c-06]`) → `log_destroy`. Reihenfolge im Betrieb: erst alle Kerne, dann Auth, dann `db` – `stop.py` wartet seit 4c jeweils auf das Prozessende.
 
 ### 4.2 Hauptschleife (ein Thread)
@@ -224,7 +225,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 
 **Zeitverhalten vor 5c (gemessen in 5a):** `thecore_idle` schlief bis zum nächsten Puls (`PASSES_PER_SEC`, im Testaufbau 60; `db`: `CLIENT_HEART_FPS`), erst danach las `fdwatch(…, 0)` die Sockets; Ausgaben wurden erst im nächsten Durchlauf geschrieben – jeder Netzwerk-Schritt wartete bis zu einem Puls.
 
-**Threads je Prozess (gezählt in 4c, Linux):** Spielkern 6 = Hauptthread + 3 SQL-Threads (`DBManager`, `AccountDB`, `LogManager`) + 2 spdlog (Async-Pool mit 1 Thread, `flush_every`); Auth 5 (2 SQL-Threads); `db` 11 = Hauptthread + 8 SQL-Threads (4 Slots × Haupt-/Async-Verbindung; die Direkt-Verbindungen haben keinen Thread) + 2 spdlog. Sonst keine Threads (keine weiteren `std::thread`/`pthread_create`/`CreateThread`); geteilte Zustände nur in `CAsyncSQL` (Mutex `m_mtxQuery`/`m_mtxResult`/`m_mtxLocale` + Condition Variable, Atomics), `shutdowned`/`tics` (Atomics, Signal-Handler) und im Logger (spdlog-Mutex). `src/db/Lock.*` (`CLock`) und `src/libsql/Semaphore.*` werden nirgends benutzt (`[1b-04]`).
+**Threads je Prozess (gezählt in 4c, Linux):** Spielkern 6 = Hauptthread + 3 SQL-Threads (`DBManager`, `AccountDB`, `LogManager`) + 2 spdlog (Async-Pool mit 1 Thread, `flush_every`); Auth 5 (2 SQL-Threads); `db` 11 = Hauptthread + 8 SQL-Threads (4 Slots × Haupt-/Async-Verbindung; die Direkt-Verbindungen haben keinen Thread) + 2 spdlog. Sonst keine Threads (keine weiteren `std::thread`/`pthread_create`/`CreateThread`); geteilte Zustände nur in `CAsyncSQL` (Mutex `m_mtxQuery`/`m_mtxResult`/`m_mtxLocale` + Condition Variable, Atomics), `shutdowned`/`tics` (Atomics, Signal-Handler) und im Logger (spdlog-Mutex). Die früher ungenutzten `src/db/Lock.*` (`CLock`) und `src/libsql/Semaphore.*` sind seit `[F-12a]` entfernt (`[1b-04]`).
 
 **`CAsyncSQL`-Thread (seit 4c):** baut die Verbindung selbst auf und wiederholt den Versuch bis zum Erfolg (`[4c-04]`); Verbindungsfehler (`IsConnectionError`) → die Abfrage bleibt vorn, Wiederholung nach 100 ms … 1 s ohne auf neue Abfragen zu warten, Log beim ersten und jedem 30. Versuch (`[4c-03]`); Zeichensatz nach Reconnect einmal je Versuch, kein Kreisen (`[4c-02]`). `Quit()`: alle offenen Abfragen werden noch geschrieben; ist der Server weg, höchstens `CAsyncSQL::SHUTDOWN_GRACE_SECONDS` (30 s) ab dem Ende-Signal, Reste mit vollem Text in `syserr`/stderr („query NOT written“) und gezählt in `Destroy`. `CR_SERVER_LOST` (Verbindung **während** der Abfrage weg) wird wie bisher nicht wiederholt (Ausführung unbekannt, sonst evtl. doppelt). `EscapeString` aus dem Hauptthread liest die Thread-Verbindung nicht mehr (`[4c-05]`).
 
@@ -246,6 +247,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 ### 4.5 Welt, Entities, Inventar
 - Karten werden aus `locale/<land>/map/index` + `MAP_ALLOW` geladen (`SECTREE_MANAGER`); Begehbarkeit aus `server_attr` (LZO, je Sektor 128×128 Zellen à 4 Byte, Bits: Block 1, Wasser 2, Kein-PvP 4, Objekt 128).
 - Monster/NPCs: `regen.txt`/`npc.txt` je Karte, Gruppen aus `group*.txt`, Werte aus `mob_proto` (über DB-Boot).
+- **Proto-Neuladen `/reload p`** (seit `[F-12a]`, `[4a-17]`): `db` liest Skill-/Item-/Mob-Protos neu und schickt sie an alle Kerne (`DG::RELOAD_PROTO`). Ein `CMob` wird nie freigegeben oder ersetzt, solange der Kern läuft (`CMobManager::m_map_pkMobStorage`): vorhandene Vnums werden an Ort und Stelle aktualisiert (lebende NPCs sehen die neuen Werte sofort, Stufe/HP erst beim Neuerscheinen), neue Vnums kommen dazu, entfernte bleiben nur für lebende NPCs erhalten (kein neues Erscheinen). Items werden wie bisher neu gebunden; Items, deren Vnum entfernt wurde, behalten ihre alten Daten (`ITEM_MANAGER::m_map_retiredProto`, `syserr` je Vnum). Bewegungsdaten (`CMotionManager::Build`) und Gruppen (`group*.txt`) werden ohne Leck neu geladen. Speicher gemessen (Kern 1, Release): vorher +5,2 MB je Neuladen, nachher ab dem ersten Neuladen gleichbleibend.
 - Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern.
 
 ### 4.6 Quest-System
@@ -274,7 +276,7 @@ Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in
 
 Feste Grenzen: 16 Null-Header in Folge, 1.024 Byte je Frame in Handshake-/Auth-Phase, eine laufende Login-Abfrage je Verbindung.
 **P2P-Port:** angenommen nur von `127.0.0.0/8`, allen IPv4-Adressen des Rechners, `PUBLIC_IP`/`INTERNAL_IP`/`BIND_IP`, `DB_ADDR`, `AUTH_MASTER_IP` und `P2P_ALLOW_IP`. Kerne auf anderen Rechnern müssen in `P2P_ALLOW_IP` stehen.
-**Admin-Textschnittstelle (`CG::TEXT`):** aktiv nur mit `ADMINPAGE_PASSWORD` **und** `ADMINPAGE_IP` (kein eingebautes Standardpasswort mehr); `IS_SERVER_UP` für alle, alles andere nur von `ADMINPAGE_IP`, Admin-Befehle (`NOTICE`, `SHUTDOWN`, `DC`, `RELOAD…`, `EVENT`, `BLOCK_CHAT`, `PRIV_EMPIRE` …) zusätzlich mit Passwort; ein Versuch je Verbindung, Passwort nie im Log.
+**Admin-Textschnittstelle (`CG::TEXT`):** aktiv nur mit `ADMINPAGE_PASSWORD` **und** `ADMINPAGE_IP` (kein eingebautes Standardpasswort mehr); `IS_SERVER_UP` für alle, alles andere nur von `ADMINPAGE_IP`, Admin-Befehle (`NOTICE`, `SHUTDOWN`, `DC`, `RELOAD…`, `EVENT`, `BLOCK_CHAT`, `PRIV_EMPIRE` …) zusätzlich mit Passwort (`PROFILE` seit `[F-12a]` entfernt, `[1b-05]`); ein Versuch je Verbindung, Passwort nie im Log.
 **Quest-Auswahl:** `SCRIPT_ANSWER` außerhalb der angebotenen `select`-Optionen wird auf die letzte Option abgebildet.
 **DB-Port:** `BIND_IP` (Standard `127.0.0.1`) gilt dank `socket_bind` jetzt auch unter Linux/Windows (vorher dort `INADDR_ANY`).
 
@@ -356,7 +358,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); offen: Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`, P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
-| Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; offen: `/reload p` `[4a-17]` |
+| Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; `/reload p` `[4a-17]` behoben in `[F-12a]` |
 | Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; gemessen in 5a: Puls-gebundene Netzwerkschleife `[5c-05]` (**behoben in 5c**), Log-Menge beim Start `[5b-03]`, Karten-/Drop-/Quest-Laden `[5b-04]`–`[5b-07]` (5b); offen: SQL-Ergebnisse am Puls `[5c-13]`, Log-Schreiblast InnoDB `[5c-14]` |
 
 ---
