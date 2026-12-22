@@ -77,7 +77,7 @@
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
 | CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard`, Warnungen je Kategorie und (seit 3d) die Laufzeit-Bibliotheken (`NEEDED`) der FreeBSD-Binaries. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
 | Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); offen: stb_image 2.34 (→ `[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
-| Datenbank | **MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (11.8 LTS ginge ebenfalls; seit 3d; getestet 12.3.4 und 10.11, `[3d-05]`); `sql_mode=NO_ENGINE_SUBSTITUTION` ist Pflicht (`[3d-08]`). MySQL 8.x nicht getestet (`PASSWORD()` gibt es dort nicht, `[3b-03]`). Engines: InnoDB 18, Aria 32, MyISAM 7 Tabellen – Vorschlag `[3d-09]` | README, `srv:sql/Readme.txt`, `Documents/db.md` |
+| Datenbank | **MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (11.8 LTS ginge ebenfalls; seit 3d; getestet 12.3.4 und 10.11, `[3d-05]`); `sql_mode=NO_ENGINE_SUBSTITUTION` empfohlen (`[3d-08]`; Strict-Modus seit Nachtrag `[F-12a]` in den Tests fehlerfrei, Entscheidung offen). MySQL 8.x nicht getestet (`PASSWORD()` gibt es dort nicht, `[3b-03]`). Engines: InnoDB 18, Aria 32, MyISAM 7 Tabellen – Vorschlag `[3d-09]` | README, `srv:sql/Readme.txt`, `Documents/db.md` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + Kanal 1 Kern 1–3 gegen MariaDB 10.11, seit 3d auch gegen 12.3.4, auch mit ASan/UBSan; Linux braucht `libssl-dev` (OpenSSL) | `DONE.md` Schritt 2a, 3d |
 | Skripte | **Python ≥ 3.11 empfohlen** (technisches Minimum 3.8; getestet 3.11–3.14 und 3.15-Beta, `[3d-10]`), nur Standardbibliothek: `install.py`, `start.py`, `stop.py`, `clear.py`, `channels.py`, Quest-`make.py`/`pre_qc.py`, `map/find_map.py` (seit 3d Python 3). `perms.py` (seit 15.12.2026 sichere Version: Binaries 0750, Zugangsdaten 0600, nie MariaDB-Datenordner; `[3d-11]`) | `srv:` |
 
@@ -174,10 +174,10 @@ m2dev-server/
 ├── install.py            erzeugt channels/ mit CONFIGs und Links
 ├── start.py / stop.py / clear.py / perms.py
 ├── sql/                  account.sql (5 Tabellen), common.sql (4), log.sql (17), player.sql (31) – Stand 1e; hotbackup, database_create, my.cnf, Readme.txt,
-│                         migration/1e_unused_tables_columns.sql (für bestehende DBs), migration/3d_engine_innodb_VORSCHLAG.sql (Entwurf, nicht angewendet)
+│                         migration/1e_unused_tables_columns.sql (für bestehende DBs), migration/3d_engine_innodb_VORSCHLAG.sql (Entwurf, nicht angewendet), migration/f12a_proto_namen_64.sql (Proto-Namen 64 Zeichen)
 └── share/
     ├── bin/              (leer im Repo) Ziel für game, db, qc
-    ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)
+    ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang; wird nur als `CMD` im Kernordner gelesen, dort derzeit nicht verknüpft → `[2d-17]`), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)
     ├── data/             Server-seitige Bewegungs-/Animationsdaten (pc, pc2, monster, dungeon, mob_spawn, DTA, easterevent) – 27 MB
     ├── mark/             default_mark.jpg (Gildenlogo)
     └── locale/english/

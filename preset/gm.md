@@ -1,6 +1,6 @@
 # Vorlage: GM-Gruppen und Rechte
 
-> Vorlage für Feature `[F-02]` (siehe `Documents/TODO.md`). **Noch nicht aktiv** – der Server nutzt weiterhin `common.gmlist.mAuthority` + `share/conf/CMD`.
+> Vorlage für Feature `[F-02]` (siehe `Documents/TODO.md`). **Noch nicht aktiv** – der Server nutzt weiterhin `common.gmlist.mAuthority` + `share/conf/CMD` (Hinweis 22.12.2026: `CMD` wird im Standardaufbau derzeit nicht geladen, es gelten die Code-Stufen – `[2d-17]`).
 > Stand: 12.12.2026, erzeugt aus `src/game/cmd.cpp` (Befehlstabelle) und `share/conf/CMD` (überschriebene Stufen).
 > Bitte anpassen: `✓` = darf, `–` = darf nicht. Spalte „Heute“ zeigt die aktuell wirksame Stufe.
 
@@ -238,7 +238,7 @@ Vollständige Liste: `/angry`, `/attractive`, `/banter`, `/block_chat`, `/block_
 
 ## Hinweise für die Umsetzung (`[F-02]`)
 
-- In `share/conf/CMD` stehen Einträge ohne Befehl im Code (`polymorph_item`, `ma`, `mm`, `mc`, `pcbang_check`, `pcbang_update`, `setmonarch`, `rmmonarch`) – werden bei der Umstellung nicht übernommen (`[1e-04]`).
+- In `share/conf/CMD` standen Einträge ohne Befehl im Code (`polymorph_item`, `ma`, `mm`, `mc`, `pcbang_check`, `pcbang_update`, `setmonarch`, `rmmonarch`) – entfernt in `[1e-04]` bzw. im Nachtrag zu `[F-12a]` (`[1e-06]`). `ma`/`mc`/`mm` waren die alten Namen von `mob_aggresive`/`mon_coward`/`mob_map` (dort `GOD` gewollt, Code `HIGH_WIZARD`), `polymorph_item` passte nie (`polyitem`); Stufen bei `[2d-17]` entscheiden.
 - Abgekürzte Befehle (`/shutdow`, `/qui`, `/logou`, …) sind Absicherungen gegen versehentliches Ausführen; sie bekommen dieselben Rechte wie der volle Befehl.
 - Befehle können per Präfix aufgerufen werden (`/not` → `notice`). Die Rechteprüfung erfolgt auf dem aufgelösten Befehl.
 - Die Admin-Textschnittstelle (`CG::TEXT`, `[2d-07]`) führt Befehle ohne Charakter aus und ist von den Gruppen unabhängig.

@@ -2,10 +2,14 @@
 
 It is highly recommended to modify sql_mode to sql_mode=NO_ENGINE_SUBSTITUTION in your
 /usr/local/etc/mysql/my.cnf (MariaDB, FreeBSD) or /usr/local/my.cnf (MySQL5.6) or you will have DATA TRUNCATED errors.
-Why (tested in step 3d with MariaDB 12.3.4): the default sql_mode of MariaDB contains STRICT_TRANS_TABLES.
-Then the db process cannot mirror item_proto/mob_proto into the database (about 1,340 rows rejected:
-'Data truncated for column size', 'Data too long for column name/locale_name') and every login log
-(log.loginlog2, 'Incorrect integer value' for is_gm) is lost. The game itself keeps running.
+Background: the default sql_mode of MariaDB contains STRICT_TRANS_TABLES. Up to refactoring step F-12a
+(tested in step 3d with MariaDB 12.3.4) the db process then lost the item_proto/mob_proto mirror (about
+1,340 rows rejected) and every login log (log.loginlog2). Both causes are fixed (22.12.2026): with
+STRICT_TRANS_TABLES all server tests now run without SQL errors. NO_ENGINE_SUBSTITUTION is still
+recommended for live servers, because not every code path is tested and in strict mode a query with an
+unexpected value is lost completely instead of being truncated (decision of the project owner pending).
+Existing databases: run sql/migration/f12a_proto_namen_64.sql once (longer name columns in mob_proto/
+item_proto, see the script header). New installations already have them in player.sql.
 Target MariaDB version (project decision 15.12.2026): 12.3 LTS (tested: 12.3.4; also works with 11.8 LTS and 10.11).
 MariaDB 10.6 is end-of-life since July 2026. Upgrading an existing database: stop db/game, backup,
 install the new MariaDB, start it and run mariadb-upgrade once (tested 10.11 -> 12.3.4: all tables OK).

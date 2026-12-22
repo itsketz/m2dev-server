@@ -14,7 +14,8 @@
 | `hotbackup` | leer angelegt, vom Code nicht genutzt | `srv:sql/hotbackup_(empty).sql` |
 
 - **Version: MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (neueste LTS, Pflege bis 06/2029; geprüft 15.12.2026, `[3d-05]`; 11.8 LTS bis 06/2028 ginge ebenfalls). Getestet: 12.3.4 (frischer Import aller Schema-Dateien, Upgrade einer 10.11-Datenbank, alle Server-Tests inkl. ASan) und 10.11. 11.8 liegt dazwischen, nicht eigens getestet. **10.6 erhält seit Juli 2026 keine Updates mehr**; Rolling-Versionen (z. B. 12.1, 13.x) nur wenige Monate. FreeBSD-Pakete: `mariadb118-server`, `mariadb123-server`.
-- **`sql_mode=NO_ENGINE_SUBSTITUTION` ist Pflicht** (`[3d-08]`): Mit dem MariaDB-Standard (`STRICT_TRANS_TABLES …`) fehlen alle Einträge in `log.loginlog2` und `db` kann `item_proto`/`mob_proto` nicht in die Tabellen spiegeln (Ursachen `[2b-12]`).
+- **`sql_mode=NO_ENGINE_SUBSTITUTION` wird empfohlen** (`[3d-08]`): Bis `[F-12a]` fehlten mit dem MariaDB-Standard (`STRICT_TRANS_TABLES …`) alle Einträge in `log.loginlog2` und `db` konnte `item_proto`/`mob_proto` nicht spiegeln. Beide Ursachen sind behoben (`[2b-12]`, 22.12.2026); im Strict-Modus laufen alle Server-Testreihen ohne SQL-Fehler. Für den Live-Betrieb bleibt `NO_ENGINE_SUBSTITUTION` die Empfehlung, bis der Projektinhaber entscheidet (nicht jeder Code-Pfad ist getestet; im Strict-Modus geht eine Abfrage mit unerwartetem Wert ganz verloren statt gekürzt zu werden).
+- **Proto-Spiegel:** `db` schreibt beim Start `item_proto.txt`/`mob_proto.txt` per `REPLACE` in `player.item_proto`/`player.mob_proto` – nur für externe Werkzeuge, das Spiel liest diese Tabellen nicht. Namensspalten seit Nachtrag `[F-12a]` 64 Zeichen; bestehende Datenbanken: `srv:sql/migration/f12a_proto_namen_64.sql` einmal ausführen. `mob_proto.size` ist `NULL`, wenn das Feld in `mob_proto.txt` leer ist (derzeit bei allen Mobs).
 - **Upgrade einer bestehenden Datenbank:** Server (`db`, `game`) sauber beenden → Backup (Abschnitt 6) → neue MariaDB-Version installieren und starten → einmal `mariadb-upgrade` → Server starten. In 3d mit 10.11 → 12.3.4 geprobt: alle 57 Spieltabellen „OK“.
 - Zugriff: nur die Prozesse `db` (Lesen/Schreiben der Spielerdaten) und `game` (Login, Logs, einige direkte Abfragen) verbinden sich zur Datenbank. Spieler haben keinen direkten DB-Zugang.
 
@@ -90,5 +91,6 @@
 | `[3d-05]` / `[3d-08]` | MariaDB 11.8/12.3 LTS, `sql_mode`, getestete Rechteliste | erledigt (Doku), Umsetzung Projektinhaber |
 | `[3d-09]` / `[5c-03]` | Engines vereinheitlichen (InnoDB): Teil A (`common`/`player`) 3d, Teil B (`log`) 5c | umgesetzt; bestehende DBs: Migrationsskripte ausführen – Projektinhaber |
 | `[5c-14]` | Log-Schreiblast auf InnoDB bei sehr vielen Logzeilen | beobachten, bei Bedarf Einstellung/Code |
-| `[2b-12]` | `loginlog2.is_gm` immer 0, Proto-Spiegel abgeschnitten | offen |
+| `[2b-12]` | `loginlog2.is_gm` immer 0, Proto-Spiegel abgeschnitten | erledigt (F-12a + Nachtrag); bestehende DBs: Migration `f12a_proto_namen_64.sql` – Projektinhaber |
+| `[2d-17]` | GM-Rechtedatei `CMD` wird nicht geladen | offen, Freigabe Projektinhaber |
 | – | Backup-Konzept, Log-Aufbewahrung | vor dem Live-Betrieb einrichten |
