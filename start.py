@@ -20,6 +20,11 @@ def print_magenta_prompt():
 def start_process(exe):
 	if os.name == "nt":
 		exe += ".exe"
+		# [4c-11] own process group per server process: stop.py sends CTRL_BREAK_EVENT to exactly
+		# this group, the process shuts down in order (console handler, libthecore/signal.cpp).
+		# In such a group Windows ignores Ctrl+C; Ctrl+Break in the console stops all servers in order.
+		return subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+			creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
 	return subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def try_start(name, cd, exe, pids, key=None):
