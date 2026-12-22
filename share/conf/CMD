@@ -18,7 +18,6 @@ pull_monster HIGH_WIZARD
 item GOD
 mob GOD
 set GOD
-polymorph_item GOD
 weaken GOD
 full_set GOD
 item_full_set GOD
@@ -30,9 +29,6 @@ priv_guild GOD
 horse_level GOD
 setskillother GOD
 advance GOD
-ma GOD
-mm GOD
-mc GOD
 shutdown IMPLEMENTOR
 private IMPLEMENTOR
 use_item IMPLEMENTOR
