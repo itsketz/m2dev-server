@@ -512,3 +512,87 @@
   - **CI:** Lauf `49658252341` (`6d077b7`) und Lauf `49675854904` (`4ee74b2`, Endstand Code): **FreeBSD/clang 23 grün, Windows/MSVC grün**. Warnungen gegenüber dem 4b-Lauf `49617332427` gleich (Vergleich ohne Zeilennummern: keine neue Warnung). Zwei Zwischenläufe scheiterten an der CI-Infrastruktur (FreeBSD-Paketspiegel hing bzw. Ubuntu-Spiegel 404 beim Installieren von qemu), nicht am Code.
 - **Offene Punkte / Projektinhaber:** `[4c-11]` Windows ohne geordnetes Beenden (⚑-Liste, Übergangsregel dort); `[4c-08]` Verhaltensänderung `/shutdown` bestätigen (⚑ Entscheidungen). FreeBSD-Laufzeittest steht weiterhin aus (⚑ Testlauf), der kqueue-Pfad von `FlushOutput` ist unverändert.
 - **Hinweis:** Messwerkzeuge (`/tmp/4c/persist.py`, `stopt.sh`, `outage.py`, `gmshutdown.py`, Testprogramm `ut/sqltest.cpp` mit socat-Proxy, `reg.sh`), TSan-Build und Rohdaten liegen nur in der Arbeitsumgebung, nicht im Repo. Der dafür angelegte Testbenutzer der Test-MariaDB wurde danach wieder entfernt.
+
+## Schritt 5a — Messpunkte & Engpass-Analyse
+
+- **Durchgang / Zeit:** 1 · 16.12.2026 (Beginn, ca. 05:00–06:00) und 22.12.2026, ca. 10:10–11:30 (Europe/Berlin; dazwischen unterbrochen durch das Nutzungslimit und einen Neustart der Arbeitsumgebung)
+- **Modell / Rolle:** Claude Sonnet 5.5, Fortsetzung am 22.12. mit Claude Sonnet 5.6 · Performance & I/O Engineer
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos nicht verändert. Kein `git stash`/`reset`.
+- **Commits:** `src@6af841e` (Messpunkte), `src@0aefbe0` (`<boot>`-Zeile der `db`), `src@0186df6` (Zähler Ereignis-Warteschlange/leere Schreibereignisse); Doku-Commit in beiden Server-Repos.
+- **Änderungen:** neu `src/common/perf.h` (Zeitmessung, Start-Phasen, Ausgabe über `sys_log`); Messpunkte in `game` (`main.cpp`, `config.cpp`, `input*.cpp`, `db.cpp`, `event.cpp`, `quest*.cpp`, `sectree_manager.cpp`, `char.cpp`, `desc.h`), `db` (`Main.cpp`, `ClientManager.cpp`, `ClientManagerBoot.cpp`, `CsvReader.cpp`) und `libsql` (`AsyncSQL.*`). Schalter `PERF_LOG`, Standard aus (STRUKTUR 4.9). **Nichts optimiert.** Zusätzlich je Prozessstart eine `<boot>`-Zeile.
+- **Client-Abgleich-Status:** keine Paket-, Struktur- oder Protokolländerung → kein Client-Gegenstück.
+
+### Messaufbau
+Release (RelWithDebInfo), Linux, 2 CPU-Kerne, 8 GB, MariaDB 10.11 auf demselben Rechner, `PASSES_PER_SEC: 60`, `db` `CLIENT_HEART_FPS = 60`, `db` + Auth + Kanal 1 Kern 1–2 (Testreihen: Kern 1–3). Testclient auf 127.0.0.1 (keine echte Netzlaufzeit). `perf` ist in der Umgebung nicht vorhanden, ein CPU-Profil fehlt. FreeBSD/kqueue und Windows wurden nicht gemessen. Die Testdatenbank ist fast leer – Datenbankzeiten sind Untergrenzen.
+
+### Baseline: Start (Sekunden ab Prozessbeginn, je 3 Läufe)
+| Prozess | kalt (Seiten-Cache geleert) | warm, `PERF_LOG` an | warm, aus |
+|---|---|---|---|
+| `db` bis bereit | 0,24–0,31 | 0,21–0,35 | 0,23–0,33 |
+| Auth bis Hauptschleife | 0,039–0,046 | 0,012–0,015 | 0,012–0,017 |
+| Kern 1 bis BOOT verarbeitet | 2,43–2,82 | 1,49–1,86 | 1,48–1,62 |
+| Kern 2 | 1,60–1,83 | 1,51–1,86 | 1,51–1,72 |
+| Kern 3 | 1,49–1,86 | 1,42–1,48 | 1,37–1,50 |
+
+„Kalt“ betrifft nur Dateien; MariaDB blieb gestartet. An/aus unterscheidet sich nicht außerhalb der Streuung.
+
+| Phase Spielkern (ein Lauf, warm) | Kern 1 | Kern 2 |
+|---|---|---|
+| Konfiguration, Sockets, SQL-Verbindungen | 0,012 | 0,011 |
+| Quest-Manager (Lua, questlib, 239 Zustände, NPC-Skripte) | 0,52 | 0,18 |
+| Warten auf BOOT-Paket der `db` | 0,068 | 0,068 |
+| `CInputDB::Boot` gesamt | 1,82 | 1,61 |
+| – Mob-Tabelle / Item-Tabelle | 0,37 / 0,08 | 0,16 / 0,04 |
+| – CommonDrop / SpecialItemGroup / MonsterDrop | 0,07 / 0,35 / 0,24 | 0,10 / 0,38 / 0,17 |
+| – `SECTREE_MANAGER::Build` (15 bzw. 14 Karten) | 0,55 | 0,67 |
+| **gesamt** | **2,44** | **1,88** |
+
+`db`: `InitializeTables` 0,23 s (davon Item 0,16, Mob 0,04), Gilden/Heirat/ID-Bereiche 0,05–0,10 s.
+
+### Baseline: Anmeldung und Kartenwechsel (Testclient, Mittel / p95 in ms)
+| Schritt | 30 Anmeldungen nacheinander | 30 gleichzeitige Clients |
+|---|---|---|
+| Auth `LOGIN3` → Erfolg | 66,6 / 66,9 | 66,7 / 67,2 |
+| Verbindung + Handshake | 47,4 / 48,2 | 47,9 / 49,6 |
+| `LOGIN2` → Charakterliste | 100,6 / 101 | 142 / 152 |
+| Auswahl → `MAIN_CHARACTER` | 67,9 / 83,6 | 76 / 86 |
+| `ENTERGAME` → im Spiel | 33,4 / 34,2 | 33,7 / 37,2 |
+| Anmeldung gesamt | 352 / 366 | – |
+
+Kartenwechsel Kern 1 ↔ Kern 2 (20×): gesamt **274** / 276 ms (bis `GC::WARP` 32, Zielkern 242). Gegenprobe Kerne/Auth mit 30 Pulsen/s: Anmeldung 601 ms.
+
+### Baseline: Server-Innenzeiten
+| Messpunkt | Wert |
+|---|---|
+| Tick-Arbeit Leerlauf / 30 Clients (`tick.work`, Mittel) | 0,03–0,05 ms / 0,7 ms (p99 2,6 ms) von 16,7 ms |
+| `pkt.main.Move` / `Chat` | 36–39 µs / 64–72 µs |
+| `LOGIN_BY_KEY` / `PLAYER_LOAD` Kern ↔ `db` | 83 ms / 50 ms |
+| Auth-Anmeldung serverseitig | 50 ms (Konto-Abfrage 17, `db` 32) |
+| SQL-Ausführung `player` / `account` / `log` | 0,25–0,7 / 0,4–0,6 / 0,3–0,4 ms |
+| `db`-Warteschlange beim Quest-Speichern | bis 104, Wartezeit 4 ms (p99 10 ms) |
+| Cache-Flush `db` (1×/s, kleiner Bestand) | < 0,01 ms |
+| Quest-Fortsetzung (`lua_resume`, 2.599 in der Testreihe) | Mittel 11 µs, Maximum 1,5 ms |
+| `warp.WarpSet` (Quellkern) | 0,04–0,15 ms |
+| Ereignis-Warteschlange Kern 1 | ~7.500–7.650 |
+
+### Engpass-Rangliste
+| Rang | Engpass | Messwert | Eintrag |
+|---|---|---|---|
+| 1 | Netzwerkschleife an den Puls gebunden | Kartenwechsel 274 ms, Anmeldung 352 ms, Serverarbeit darin wenige ms | `[5c-05]` (+ `[5a-04]`) |
+| 2 | 35.000 Logzeilen beim Kernstart | ≈ 0,3 s von 1,5 s (≈ 20 %) | `[5b-03]` |
+| 3 | Kartenaufbau (`regen.txt`, `server_attr`) | 0,55–0,67 s | `[5b-04]` |
+| 4 | Drop-Tabellen | 0,55–0,75 s | `[5b-05]` |
+| 5 | Quest-/NPC-Skripte laden | 0,18–0,52 s (kalt bis 0,9 s) | `[5b-06]` |
+| 6 | Mob-Tabelle mit Gruppen | 0,16–0,43 s | `[5b-07]` |
+| 7 | Quest-Flags einzeln speichern | ~100 Abfragen je Abmeldung | `[5c-06]` |
+| 8 | synchrones `UPDATE` in der Auth | 1 ms je Anmeldung, blockierend | `[5c-07]` |
+
+Kein Engpass: Text-Protos der `db` (`[5b-01]`, CSV-Laden < 50 ms), Ereignis-Warteschlange (`[5c-04]`), CPU im Tick bei 30 Clients (`[5b-02]`), Quest-Laufzeit. Die Ränge 3–6 überschneiden sich mit Rang 2 (die Logzeit steckt in diesen Phasen).
+
+- **Verifikation:**
+  - Release- und ASan-Build lokal erfolgreich, keine Warnung aus `perf.h`.
+  - Testsuiten viermal mit dem Endstand: Release und ASan, je mit `PERF_LOG: 10` und ohne. Alle vier gleich: beide Kartenwechsel (`flow2b`) kommen an, `actions.py` ohne Framing-Fehler, `t2d` 51/51, `t2d16` 15/15, `q2c` (7 Szenarien) ohne neue `syserr`-Zeilen, `q3c` mit der einen erwarteten Zeile (`wrong QUEST_WAIT request! : 4`), Fuzzing Handshake/Login/Spiel ohne Prozessende, offene Deskriptoren am Ende wie am Anfang, sauberer Stopp. Ohne `PERF_LOG` keine `PERF`-Zeilen.
+  - ASan: keine Speicher- oder UB-Meldung; nur die aus 4a–4c bekannten LeakSanitizer-Berichte beim Prozessende (höchstens 12.814 Byte/435 Allokationen je Spielkern, 2.000/31 `db`).
+  - CI (`build`, FreeBSD clang + Windows MSVC): Läufe 51021530226 (`6af841e`) und 51024196565 (`0186df6`, Endstand des Codes) erfolgreich; Zahl der Warnzeilen wie im letzten 4c-Lauf (49675854904).
+- **Offene Punkte / Projektinhaber:** `[5c-05]` freigeben (⚑ Entscheidungen). Kein FreeBSD-/Windows-Laufzeittest. Für echte Werte: auf eigener Hardware mit vollem Datenbestand `PERF_LOG: 60` einschalten.
+- **Hinweis:** Messwerkzeuge (`/tmp/5a/tools`: `bootrun.py`, `load.py`, `scen.sh`, `mobs.py`) und Rohdaten liegen nur in der Arbeitsumgebung, nicht im Repo. Die Testkonten `perfload01–30` wurden aus der Test-Datenbank wieder gelöscht.

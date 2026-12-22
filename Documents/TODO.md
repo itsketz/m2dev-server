@@ -8,7 +8,7 @@
 
 ---
 
-## ⚑ Zu tun durch den Projektinhaber (Stand 15.12.2026)
+## ⚑ Zu tun durch den Projektinhaber (Stand 22.12.2026)
 
 *Sammelliste aller Aufgaben und Entscheidungen, die nicht im Code erledigt werden können. Details jeweils im genannten Eintrag. Abhaken, wenn erledigt.*
 
@@ -31,6 +31,7 @@
 - [ ] Grenzwerte (`MAX_CONNECTIONS_PER_IP`, `PACKET_RATE_LIMIT` …) nach den ersten Live-Tagen anhand der Logs prüfen (STRUKTUR Kap. 4.7).
 
 ### Entscheidungen
+- [ ] **Reaktionszeit der Server (`[5c-05]`, 5a):** Anmeldung (352 ms) und Kartenwechsel (274 ms) bestehen überwiegend aus Warten auf den nächsten Puls. Vorschlag: Hauptschleife von `game`/`auth`/`db` wartet auf Netzwerkereignisse statt fest zu schlafen. Das ändert das Zeitverhalten des Kerns (kein neues Protokoll) – für Schritt 5c freigeben (Empfehlung: ja, mit Claude Opus 5.5).
 - [ ] **Admin-Schnittstelle:** eigener lokaler Port oder Passwortpflicht für alle Befehle (`[2d-12]`).
 - [ ] **Quest-Inhalte** (`[2c-09]`): Belohnungs-Item für `new_quest_premium_lv4`, unerreichbarer Aufgeben-Dialog `subquest_26`, fehlende Items 71173/71174 (`event_flame_dungeon_open`), tote Pfade.
 - [ ] **`/shutdown` beendet die Kerne jetzt selbst** (`[4c-08]`, seit 4c): Countdown, Spieler trennen, danach geordnetes Ende. Falls die alte zweistufige Bedienung (erst trennen, Prozess läuft weiter) gewollt war, bitte melden.
@@ -318,20 +319,33 @@
 
 ### Schritt 5a
 *Messpunkte & Engpass-Analyse (Start, Quest-/Daten-Laden, DB, Map-Wechsel, Tick)*
-- [ ] `[5a-01]` Profiler-Felder vorhanden (`s_dwProfiler`, `thecore_profiler`), werden jede Sekunde zurückgesetzt, aber nirgends ausgegeben – `src:src/game/main.cpp` (`idle`). Basis für Messpunkte.
-- [ ] `[5a-04]` `select`-Backend (Linux/Windows) ignoriert `oneshot` bei `FDW_WRITE`: Schreib-Interesse bleibt dauerhaft gesetzt, jeder Durchlauf meldet beschreibbare Sockets → unnötige `ProcessOutput`-Aufrufe. FreeBSD (kqueue) nicht betroffen – `src:src/libthecore/fdwatch.cpp`.
+- [x] `[5a-01]` Messpunkte eingebaut: `src/common/perf.h`, Schalter `PERF_LOG` (STRUKTUR 4.9) – `src@6af841e`. Die alten Zähler (`s_dwProfiler`, `thecore_profiler`, `profiler.h`) blieben unverändert (weiter ohne Ausgabe) → `[5c-10]`.
+- [x] `[5a-02]` Baseline gemessen (Start kalt/warm, Phasen, Tick, Pakete, SQL, Anmeldung, Kartenwechsel, 30 Clients) – Tabellen in `DONE.md` Schritt 5a.
+- [x] `[5a-03]` Engpässe gereiht und als `[5b-*]`/`[5c-*]` eingetragen.
+- [x] `[5a-04]` **Vermessen (Behebung in 5c, siehe `[5c-05]`):** `select`-Backend (Linux/Windows) ignoriert `oneshot` bei `FDW_WRITE`; jeder Durchlauf meldet alle beschreibbaren Sockets (Leerlauf Kern 1: 2–3 Ereignisse je Durchlauf, fast alle ohne wartende Daten; 30 Clients: bis 26, davon im Mittel 3–8 leer). Kosten heute vernachlässigbar (`io.write_client` < 1 µs je leerem Aufruf). **Wichtig:** Wartet die Schleife künftig auf Ereignisse (`[5c-05]`), würde dieser Zustand sie dauerhaft wecken → vorher beheben. FreeBSD (kqueue) nicht betroffen und nicht gemessen – `src:src/libthecore/fdwatch.cpp`.
 
 ### Schritt 5b
-*Start-, Quest-/Daten-Ladeketten & I/O*
-- [ ] `[5b-01]` DB-Start liest `mob_proto.txt`/`item_proto.txt` (+ `*_names.txt`) bei jedem Start als Text – `src:src/db/ClientManagerBoot.cpp`. Startzeit messen.
-- [ ] `[5b-02]` Server-Hauptschleife ist single-threaded (`idle` → `heartbeat` → `CHARACTER_MANAGER::Update` → `io_loop`); `fdwatch` auf FreeBSD per `kqueue`, unter Windows `select` (max. 64 Sockets) – `src:src/libthecore/fdwatch.cpp`.
+*Start-, Quest-/Daten-Ladeketten & I/O* – Messwerte Release, Linux, warm, je Spielkern (Start gesamt 1,4–1,9 s)
+- [ ] `[5b-01]` DB-Start liest `mob_proto.txt`/`item_proto.txt` jeweils **zweimal** – `src:src/db/ClientManagerBoot.cpp`. **Gemessen:** CSV-Laden item 2×17 ms, mob 2×6 ms; `InitializeItemTable` 0,16 s; `db`-Start gesamt 0,34 s. **Niedrige Priorität.**
+- [ ] `[5b-02]` Server-Hauptschleife ist single-threaded; unter Windows `select` (max. 64 Sockets) – `src:src/libthecore/fdwatch.cpp`. **Gemessen:** 30 Clients = ~4 % eines Kerns (`tick.work` 0,7 ms von 16,7 ms) – derzeit kein CPU-Engpass; Parallelisierung nicht angezeigt. Windows-Grenze nicht messbar (kein Windows).
+- [ ] `[5b-03]` **Rang 2:** Kernstart schreibt **35.078 Logzeilen** (3,4 MB) vor „BOOT data processed“ (11.249 `name …`, 9.092 `QUEST loading`, 1.611 Objektpfade, 1.338 `MOB:`, 805 `GROUP:`); Logger blockiert bei voller Warteschlange (`src:src/libthecore/log.cpp`). **Gemessen** (Versuchsbuild ohne diese Zeilen): Kern 1 1,5–1,9 → 1,2–1,3 s, Kern 2/3 um 0,25–0,4 s schneller (≈ 20 %). Vorschlag: Einzelzeilen auf Log-Stufe 1 (nicht ausgegeben), je Datei eine Summenzeile.
+- [ ] `[5b-04]` **Rang 3:** `SECTREE_MANAGER::Build` 0,55–0,67 s – größter Einzelblock: `regen.txt` 0,30–0,40 s (Summe über 14–15 Karten, Maximum 84 ms je Karte; enthält das Erzeugen der Mobs), `server_attr` 0,18–0,23 s (Entpacken/Aufbau, Maximum 53 ms) – `src:src/game/sectree_manager.cpp`, `regen.cpp`. Vorschlag: `regen`-Zeit in Parsen/Spawnen trennen; `server_attr` ohne Zwischenkopien.
+- [ ] `[5b-05]` **Rang 4:** Drop-Tabellen 0,55–0,75 s: `SpecialItemGroup` 0,29–0,48 s (kalt/unter Last bis 0,65 s), `MonsterDropItemGroup` 0,17–0,35 s, `CommonDropItem` 0,07–0,13 s – `src:src/game/item_manager_read_tables.cpp`, `text_file_loader.cpp`. Befund am Code: je Gruppe werden die Schlüssel 1…255 einzeln gebildet und gesucht, je Eintrag Logzeilen. Vorschlag: Abbruch beim ersten fehlenden Schlüssel nur, wenn die Daten keine Lücken haben (prüfen); Logzeilen siehe `[5b-03]`.
+- [ ] `[5b-06]` **Rang 5:** Quest-Laden je Kern 0,18–0,52 s: `NPC::Set` (768 NPCs × Ereignisnamen × Objektordner, `filesystem::exists`/`is_directory` + Verzeichnisdurchlauf) 0,25–0,87 s Summe, davon 9.092× `LoadStateScript` 0,18–0,70 s; Maximum ein NPC 0,1–0,4 s – `src:src/game/questnpc.cpp`. Vorschlag: Objektordner einmal durchlaufen und danach zuordnen; Dateien ohne `ifstream`-Zeichenschleife lesen (vorher messen).
+- [ ] `[5b-07]` **Rang 6:** `CMobManager::Initialize` 0,16–0,43 s (`group.txt` 6.400, `group_group.txt` 1.803 Zeilen + Mob-Tabelle) – `src:src/game/mob_manager.cpp`. Aufteilung Parsen/Logs noch messen (hängt mit `[5b-03]` zusammen).
 
 ### Schritt 5c
 *Caching, Query-/Tick-Effizienz, Lastverhalten*
-- [ ] `[5c-01]` Noch nicht analysiert.
-- [ ] `[5c-02]` **Neu (3d):** Falls der Engine-Vorschlag `[3d-09]` umgesetzt wird: Lade-/Speicherzeiten (`db`-Start, Spieler-Speichern, Log-Schreiben) vorher/nachher messen; `INSERT DELAYED` (heute asynchron auf MyISAM) würde dabei zu normalen Inserts.
+- [x] `[5c-01]` Analyse in 5a erfolgt → `[5c-05]`–`[5c-10]`.
+- [ ] `[5c-02]` **Neu (3d):** Falls der Engine-Vorschlag `[3d-09]` umgesetzt wird: Lade-/Speicherzeiten (`db`-Start, Spieler-Speichern, Log-Schreiben) vorher/nachher messen; `INSERT DELAYED` (heute asynchron auf MyISAM) würde dabei zu normalen Inserts. Baseline 5a: `INSERT DELAYED INTO log` Mittel 0,3–0,4 ms, p99 ≤ 1,5 ms (SQL-Thread, blockiert die Hauptschleife nicht); Abfragen `player` Mittel 0,25–0,7 ms.
 - [ ] `[5c-03]` **Vorgemerkt (Projektinhaber 15.12.2026): Teil B der InnoDB-Umstellung (`log`).** `src/game/log.cpp` schreibt in `log`, `loginlog`, `money_log`, `goldlog`, `cube`, `change_name`, `command_log` mit `INSERT DELAYED` – geht nur auf MyISAM; erst `DELAYED` entfernen (ggf. Log-Schreiben gebündelt/asynchron über `CAsyncSQL` statt DELAYED), dann Teil B von `srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql` freischalten und `log.sql` umstellen; Schreiblast vorher/nachher messen (`[5c-02]`).
-- [ ] `[5c-04]` **Neu (4a):** Abgebrochene Ereignisse bleiben als leeres Queue-Element (32 Byte) bis zu ihrem ursprünglichen Termin in der Prioritäts-Warteschlange (`src:src/game/event.cpp`/`event_queue.cpp`; seit `[4a-10]` ohne Ereignis/Info). Bei sehr vielen kurzen Verbindungen (je Verbindung ein Ping-Ereignis, Termin 3 min) wächst die Warteschlange begrenzt mit; messbar mit 5a-Zählern, ggf. Entfernen aus dem Heap oder Sammeln abgebrochener Elemente.
+- [ ] `[5c-04]` **Neu (4a):** Abgebrochene Ereignisse bleiben als leeres Queue-Element (32 Byte) bis zum ursprünglichen Termin in der Prioritäts-Warteschlange (`src:src/game/event.cpp`/`event_queue.cpp`). **Gemessen (5a):** Warteschlange Kern 1 konstant ~7.500–7.650 Elemente (vor allem Dauerereignisse der Welt), über 30 Anmeldungen kein merkliches Wachstum (Maximum 7.645), abgebrochene Entnahmen selten (höchstens 45 in einem Puls). **Niedrige Priorität, kein Handlungsbedarf erkennbar.**
+- [ ] `[5c-05]` **Rang 1 – Netzwerkschleife ist an den Puls gebunden:** `thecore_idle` schläft bis zum nächsten Puls, `fdwatch(…, 0)` fragt nur dann ab, Ausgaben gehen erst im Folgedurchlauf raus – `src:src/libthecore/heart.cpp`, `src/game/main.cpp` (`idle`, `io_loop`), `src/db/ClientManager.cpp` (`Process`). **Gemessen (60 Pulse/s):** Kartenwechsel 274 ms, Anmeldung bis im Spiel 352 ms; `LOGIN_BY_KEY` Kern↔db 83 ms (= 5 Pulse), `PLAYER_LOAD` 50 ms (= 3), SQL-Ausführung darin < 1 ms; Auth-Anmeldung 50 ms. Gegenprobe mit 30 Pulse/s (Kerne): Anmeldung 601 ms, `LOGIN3` 100 statt 67 ms. Vorschlag: bis zum nächsten Puls in `fdwatch` auf Ereignisse warten und Ausgaben nach der Verarbeitung sofort schreiben (Spieltakt unverändert); Voraussetzung `[5a-04]`; Paket-/Flood-Grenzen (2d) und Reihenfolge prüfen. **Claude Opus 5.5 empfohlen.**
+- [ ] `[5c-06]` **Rang 7:** Quest-Flags werden einzeln gespeichert: je Abmeldung/Kartenwechsel rund 100 `REPLACE INTO quest` (in 10 s Warp-Test 1.030–1.130 Stück), Warteschlange der `db` bis 104, Wartezeit Mittel 4 ms / p99 10 ms (verzögert nachfolgende Lade-Abfragen) – `src:src/db/ClientManager.cpp` (`QUERY_QUEST_SAVE`). Vorschlag: eine mehrzeilige Anweisung je Speicherung, nur geänderte Flags (prüfen, was der Kern sendet).
+- [ ] `[5c-07]` **Rang 8:** Auth führt bei jeder erfolgreichen Anmeldung `UPDATE account SET last_play=NOW()` **synchron** in der Hauptschleife aus (`DirectQuery`, Mittel 1,1 ms, blockiert bei langsamer DB die ganze Auth) – `src:src/game/db.cpp` (`QID_AUTH_LOGIN`). Vorschlag: asynchron.
+- [ ] `[5c-08]` Unter 30 gleichzeitigen Clients steigt `LOGIN_BY_KEY` Kern↔db auf 125 ms (Mittel, p95 ≤ 164 ms) statt 83 ms; Ursache nicht isoliert (Folge von `[5c-05]` und gleichzeitigen Speicherungen `[5c-06]` vermutet) – nach `[5c-05]` erneut messen.
+- [ ] `[5c-09]` Bewegung/Senden unter Last (30 Clients auf einem Fleck): `pkt.main.Move` 36–39 µs, `io.write_client` ~1.700 Aufrufe/s à 14 µs, zusammen < 3 % eines Kerns – derzeit kein Handlungsbedarf; mit mehr Clients neu messen.
+- [ ] `[5c-10]` Alte, nicht ausgegebene Profiler-Reste (`s_dwProfiler`, `thecore_profiler`, `num_events_called`, auskommentierte `PROF_UNIT`) sind durch `perf.h` ersetzt und können entfernt werden (Aufräumen, mit Referenzprüfung).
 
 ---
 

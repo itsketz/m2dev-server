@@ -6,6 +6,7 @@
 > Ergänzt 14.12.2026 (Schritt 2d): Netzwerk-Schutz und neue Konfigurationsschlüssel → Kap. 4.7.
 > Ergänzt 14.12.2026 (Schritt 3c): Lua 5.5.1, Kompatibilitätsschicht, Quest-Compiler mit eigenem Lexer, Hinweise für Quest-Autoren → Kap. 2, 4.6, 4.8.
 > Ergänzt 15.12.2026 (Schritt 3d): System-/Laufzeitabhängigkeiten, unterstützte MariaDB-/Python-/FreeBSD-/Windows-Versionen → Kap. 2 und 2.1.
+> Ergänzt 22.12.2026 (Schritt 5a): Messpunkte (`PERF_LOG`) und Zeitverhalten der Hauptschleife → Kap. 4.2, 4.9, 5.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -210,6 +211,8 @@ idle():  thecore_idle() → Anzahl fälliger Pulse
 ```
 Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Queue).
 
+**Zeitverhalten (gemessen in 5a):** `thecore_idle` schläft bis zum nächsten Puls (`PASSES_PER_SEC`, im Testaufbau 60; `db`: `CLIENT_HEART_FPS`), erst danach liest `fdwatch(…, 0)` die Sockets; Ausgaben werden erst im nächsten Durchlauf geschrieben. Jeder Netzwerk-Schritt (Client ↔ Kern, Kern ↔ `db`) wartet so bis zu einem Puls – Anmeldung und Kartenwechsel bestehen überwiegend aus dieser Wartezeit (`[5c-05]`).
+
 **Threads je Prozess (gezählt in 4c, Linux):** Spielkern 6 = Hauptthread + 3 SQL-Threads (`DBManager`, `AccountDB`, `LogManager`) + 2 spdlog (Async-Pool mit 1 Thread, `flush_every`); Auth 5 (2 SQL-Threads); `db` 11 = Hauptthread + 8 SQL-Threads (4 Slots × Haupt-/Async-Verbindung; die Direkt-Verbindungen haben keinen Thread) + 2 spdlog. Sonst keine Threads (keine weiteren `std::thread`/`pthread_create`/`CreateThread`); geteilte Zustände nur in `CAsyncSQL` (Mutex `m_mtxQuery`/`m_mtxResult`/`m_mtxLocale` + Condition Variable, Atomics), `shutdowned`/`tics` (Atomics, Signal-Handler) und im Logger (spdlog-Mutex). `src/db/Lock.*` (`CLock`) und `src/libsql/Semaphore.*` werden nirgends benutzt (`[1b-04]`).
 
 **`CAsyncSQL`-Thread (seit 4c):** baut die Verbindung selbst auf und wiederholt den Versuch bis zum Erfolg (`[4c-04]`); Verbindungsfehler (`IsConnectionError`) → die Abfrage bleibt vorn, Wiederholung nach 100 ms … 1 s ohne auf neue Abfragen zu warten, Log beim ersten und jedem 30. Versuch (`[4c-03]`); Zeichensatz nach Reconnect einmal je Versuch, kein Kreisen (`[4c-02]`). `Quit()`: alle offenen Abfragen werden noch geschrieben; ist der Server weg, höchstens `CAsyncSQL::SHUTDOWN_GRACE_SECONDS` (30 s) ab dem Ende-Signal, Reste mit vollem Text in `syserr`/stderr („query NOT written“) und gezählt in `Destroy`. `CR_SERVER_LOST` (Verbindung **während** der Abfrage weg) wird wie bisher nicht wiederholt (Ausführung unbekannt, sonst evtl. doppelt). `EscapeString` aus dem Hauptthread liest die Thread-Verbindung nicht mehr (`[4c-05]`).
@@ -296,6 +299,34 @@ Geöffnete Bibliotheken wie unter 5.0: base (+ coroutine), table, io, os, string
 - `os.time{…}` verlangt ganze Zahlen in den Feldern; `table.insert(t, pos, v)` verlangt `pos` im Bereich 1 … #t+1; `pairs` liefert Hash-Einträge in anderer Reihenfolge als 5.0 (Arrays weiter 1 … n).
 - Vor dem Einspielen alle Quests mit dem **neuen** `qc` übersetzen. Ein `qc` von vor 3c (z. B. die vorkompilierten `qc`/`qc.exe` im Repo) erzeugt `begin` → 32 Objektdateien laden dann nicht (`[3c-05]`).
 
+### 4.9 Zeitmessung (seit Schritt 5a)
+
+`src/common/perf.h` (nur Header, Standardbibliothek). **Schalter:** `PERF_LOG` = Ausgabeintervall in Sekunden, `0` oder fehlend = aus (Standard).
+
+| Prozess | Datei | Schreibweise |
+|---|---|---|
+| Spielkerne und Auth | `conf/game.txt` (für alle) oder `CONFIG` je Kern (überschreibt) | `PERF_LOG: 10` |
+| `db` | `conf/db.txt` | `PERF_LOG = 10` |
+
+Ausgeschaltet kostet ein Messpunkt eine Atomic-Lesung; die Start-Phasen (einige Dutzend Einträge) werden immer mitgeschrieben, aber nur eingeschaltet ausgegeben. Unabhängig vom Schalter steht je Prozessstart eine Zeile `<boot> …` mit der Zeit seit Prozessbeginn in `syslog.log` (`db ready`, `main loop entered`, `BOOT data processed`).
+
+**Ausgabe** (`syslog.log`, Zeilen beginnen mit `PERF <db|game|auth>`):
+- `BOOT …`: Start-Phasen verschachtelt (Dauer, Beginn), danach die `boot.*`-Zähler (Karten-, Quest-, CSV-Laden).
+- Je Intervall je Messpunkt: `n`, Summe, Mittel, `p50~`/`p95~`/`p99~` (Klassengrenzen, höchstens 25 % zu hoch), Maximum, `load` = Summe / Intervall (Anteil eines Kerns). Werte ohne Einheit sind Anzahlen (z. B. `…_per_loop`, `queue_depth`, `queue_size`). Je Gruppe `pkt.*`, `quest.q.*`, `sql.q.*` höchstens 12 Zeilen (größte Summe zuerst).
+- `ENTERGAME`/`WARP src` mit Wanduhr (`t_epoch_us`) je Spieler – Differenz = Kartenwechsel über zwei Kerne (gleiche Maschine).
+
+| Name | Inhalt |
+|---|---|
+| `tick.wait_sleep`, `tick.work`, `tick.pulses_per_loop` (>1 = Verzug) | Schlaf / Arbeit je Durchlauf |
+| `tick.heartbeat`, `tick.event_process`, `tick.heartbeat_periodic`, `tick.sql_results`, `tick.pvp`, `tick.chr_update`, `tick.db_desc_update`, `tick.io_loop` | Teile des Durchlaufs |
+| `io.fdwatch`, `io.read_client`/`read_db`/`write_client`/`write_db`, `io.*_events_per_loop`, `io.write_events_empty_per_loop` | Netzwerk |
+| `pkt.<Phase>.<Paket>` (game), `pkt.gd.<Header>` (db) | Verarbeitung je Paket |
+| `sql.<db>.wait`/`exec`/`store_result`/`direct`/`queue_depth`, `sql.q.<db>: <Abfrageanfang>` (ohne Werte), `db.result.qid<N>` | Datenbank |
+| `db.cache.*` | Cache-Flush der `db` (Dauer, Einträge) |
+| `login.db_login_by_key`, `login.db_player_load`, `auth.login_total`/`stage1_account_sql`/`stage2_db_auth_login`, `warp.WarpSet` | Anmeldung, Kartenwechsel |
+| `quest.execute_script`, `quest.lua_resume`, `quest.q.<Quest>` | Quests |
+| `event.queue_size`, `event.executed_per_pulse`, `event.cancelled_dequeued_per_pulse` | Ereignis-Warteschlange |
+
 ---
 
 ## 5. Hotspots
@@ -309,7 +340,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); offen: Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`, P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
 | Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; offen: `/reload p` `[4a-17]` |
-| Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; vorhandene, aber ungenutzte Profiler-Zähler `[5a-01]` |
+| Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; gemessen in 5a: Puls-gebundene Netzwerkschleife `[5c-05]`, Log-Menge beim Start `[5b-03]`, Karten-/Drop-/Quest-Laden `[5b-04]`–`[5b-07]` |
 
 ---
 
