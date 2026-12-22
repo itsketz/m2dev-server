@@ -31,7 +31,7 @@
 - [ ] Grenzwerte (`MAX_CONNECTIONS_PER_IP`, `PACKET_RATE_LIMIT` …) nach den ersten Live-Tagen anhand der Logs prüfen (STRUKTUR Kap. 4.7).
 
 ### Entscheidungen
-- [ ] **Reaktionszeit der Server (`[5c-05]`, 5a):** Anmeldung (352 ms) und Kartenwechsel (274 ms) bestehen überwiegend aus Warten auf den nächsten Puls. Vorschlag: Hauptschleife von `game`/`auth`/`db` wartet auf Netzwerkereignisse statt fest zu schlafen. Das ändert das Zeitverhalten des Kerns (kein neues Protokoll) – für Schritt 5c freigeben (Empfehlung: ja, mit Claude Opus 5.5).
+- [x] **Reaktionszeit der Server (`[5c-05]`, 5a):** Anmeldung (352 ms) und Kartenwechsel (274 ms) bestehen überwiegend aus Warten auf den nächsten Puls. Vorschlag: Hauptschleife von `game`/`auth`/`db` wartet auf Netzwerkereignisse statt fest zu schlafen. Das ändert das Zeitverhalten des Kerns (kein neues Protokoll) – für Schritt 5c freigeben (Empfehlung: ja, mit Claude Opus 5.5). → **Freigegeben vom Projektinhaber am 22.12.2026** (Umsetzung in Schritt 5c mit Claude Opus 5.5).
 - [ ] **Admin-Schnittstelle:** eigener lokaler Port oder Passwortpflicht für alle Befehle (`[2d-12]`).
 - [ ] **Quest-Inhalte** (`[2c-09]`): Belohnungs-Item für `new_quest_premium_lv4`, unerreichbarer Aufgeben-Dialog `subquest_26`, fehlende Items 71173/71174 (`event_flame_dungeon_open`), tote Pfade.
 - [ ] **`/shutdown` beendet die Kerne jetzt selbst** (`[4c-08]`, seit 4c): Countdown, Spieler trennen, danach geordnetes Ende. Falls die alte zweistufige Bedienung (erst trennen, Prozess läuft weiter) gewollt war, bitte melden.
@@ -336,7 +336,7 @@
 
 ### Schritt 5c
 *Caching, Query-/Tick-Effizienz, Lastverhalten*
-- [x] `[5c-01]` Analyse in 5a erfolgt → `[5c-05]`–`[5c-10]`.
+- [x] `[5c-01]` Analyse in 5a erfolgt → `[5c-05]`–`[5c-10]`. **Freigegeben (Projektinhaber 22.12.2026).**
 - [ ] `[5c-02]` **Neu (3d):** Falls der Engine-Vorschlag `[3d-09]` umgesetzt wird: Lade-/Speicherzeiten (`db`-Start, Spieler-Speichern, Log-Schreiben) vorher/nachher messen; `INSERT DELAYED` (heute asynchron auf MyISAM) würde dabei zu normalen Inserts. Baseline 5a: `INSERT DELAYED INTO log` Mittel 0,3–0,4 ms, p99 ≤ 1,5 ms (SQL-Thread, blockiert die Hauptschleife nicht); Abfragen `player` Mittel 0,25–0,7 ms.
 - [ ] `[5c-03]` **Vorgemerkt (Projektinhaber 15.12.2026): Teil B der InnoDB-Umstellung (`log`).** `src/game/log.cpp` schreibt in `log`, `loginlog`, `money_log`, `goldlog`, `cube`, `change_name`, `command_log` mit `INSERT DELAYED` – geht nur auf MyISAM; erst `DELAYED` entfernen (ggf. Log-Schreiben gebündelt/asynchron über `CAsyncSQL` statt DELAYED), dann Teil B von `srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql` freischalten und `log.sql` umstellen; Schreiblast vorher/nachher messen (`[5c-02]`).
 - [ ] `[5c-04]` **Neu (4a):** Abgebrochene Ereignisse bleiben als leeres Queue-Element (32 Byte) bis zum ursprünglichen Termin in der Prioritäts-Warteschlange (`src:src/game/event.cpp`/`event_queue.cpp`). **Gemessen (5a):** Warteschlange Kern 1 konstant ~7.500–7.650 Elemente (vor allem Dauerereignisse der Welt), über 30 Anmeldungen kein merkliches Wachstum (Maximum 7.645), abgebrochene Entnahmen selten (höchstens 45 in einem Puls). **Niedrige Priorität, kein Handlungsbedarf erkennbar.**
