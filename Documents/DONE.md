@@ -949,3 +949,92 @@ Nach Kategorie: clang `sign-compare` 60 → 0, `unused-variable`/`-but-set-varia
 - Neu (nicht geändert): `[2a-18]` `StringSplit` mit festem 30er-Feld, `[2a-19]` Windows `socket_t < 0` nie wahr, `[2c-14]` `party.check_item` Argumentprüfung verdreht, `[2d-18]` `pc.give_award*` setzt Quest-Texte unmaskiert in SQL.
 - Nicht angefasst (andere Unterschritte): `[2d-17]` (⚑), `[2d-14]`, `[4c-11]`, `[2d-12]`/`[2d-13]`, `[5c-13]` (`[F-12c]`), Lastläufe (`[F-12d]`).
 - **Hinweis:** Prüfwerkzeuge und Rohdaten (`/tmp/f12b`: `reg.sh`, `wx.py`, `lx.py`, `ppcmp.sh`, `syn.sh`, `lcuse.py`, Läufe `reg_*`, `dump_*`, CI-Logs) liegen nur in der Arbeitsumgebung.
+
+## `[F-12c]` — Sicherheit und Stabilität
+
+- **Durchgang / Zeit:** 1 · 22.12.2026, ca. 23:00 – 23.12.2026, ca. 00:25 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (wie im Plan) · `[2d-14]`, `[4c-11]` (mit `[2a-19]`), `[5c-13]` (freigegeben 22.12.2026), Vorschläge `[2d-12]`/`[2d-13]`. Auf Anweisung („Nur f12c, die Punkte behandeln wir danach“) **nicht** angefasst: `[2d-17]`, `[2b-14]`, `[2a-17]`, `[2a-18]`, `[2c-14]`, `[2d-18]`.
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos nur gelesen (`[2d-14]`: Login-/Netzwerk-Code), kein Client-Gegenstück (Drahtformat und Pakete unverändert). Kein `git stash`, kein `reset`.
+- **Commits (`src`):** `b08ff10` `[2a-19]`; `3a017f6` `[4c-11]`; `eca8a19` `[2d-14]`; `7e0ffaa` `[5c-13]`; Doku-Commit. **(`srv`):** `e16d487` `[4c-11]` (`start.py`/`stop.py`); `e40758f` `[2d-14]` (`share/conf/game.txt`); Doku-Spiegel.
+
+### Änderungen
+| Eintrag | Befund | Änderung | Stelle (Stand `src@7e0ffaa`) |
+|---|---|---|---|
+| `[2d-14]` | Nach dem Schlüsseltausch konnte eine Verbindung beliebig lange in der Auth-/Login-Phase bleiben (Pings beantworten reichte) | Zeitlimit je Phase ab `SetPhase`: `AUTH_PHASE_TIMEOUT` 60 s, `LOGIN_PHASE_TIMEOUT` 60 s, `SELECT_PHASE_TIMEOUT` 0 (aus); nur Client-Verbindungen; Log `NETGUARD: … phase … closing` | `game/desc.cpp:400`, `:483`; `game/desc_manager.cpp:231`; `game/net_guard.h:32`; `net_guard.cpp` (Schlüssel, Startzeile); `srv:share/conf/game.txt` |
+| `[4c-11]` | Windows: kein Konsolen-Handler, `stop.py` mit `taskkill /F` → Spieler ungespeichert, `db`-Caches nicht geleert | `SetConsoleCtrlHandler`: `CTRL_C`/`CTRL_BREAK` → `shutdowned`; `CTRL_CLOSE`/`CTRL_SHUTDOWN` → `shutdowned`, Handler wartet; `CTRL_LOGOFF` unverändert. `start.py`: `CREATE_NEW_PROCESS_GROUP`; `stop.py`: `CTRL_BREAK_EVENT` über Hilfsprozess (`AttachConsole`), Warten wie Unix, `taskkill /F` nur nach Frist/ohne Signal mit Warnung, `is_running` per `OpenProcess`/`WaitForSingleObject` | `libthecore/signal.cpp:26`, `:48`; `srv:start.py`, `srv:stop.py` |
+| `[2a-19]` | Windows: `socket_t` vorzeichenlos, `m_fdAccept < 0` nie wahr; `socket_tcp_bind` gab `int` zurück (Kürzung des `SOCKET`, MSVC C4244) | `socket_t`-Rückgabe, Prüfungen gegen `INVALID_SOCKET`; Grenze 65500 nur Unix | `libthecore/socket.cpp:132`, `:141`, `:196`, `:217`, `:269`; `socket.h:12`; `game/desc_manager.cpp:87`, `:126`; `db/ClientManager.cpp:154` |
+| `[5c-13]` | SQL-Ergebnisse nur am Puls: jede SQL-Runde wartete bis zu einen Puls | Weck-Socketpaar (`libthecore/wakeup.*`), `CAsyncSQL::SetResultNotify` → `thecore_wakeup_signal` nach jedem `ReturnQuery`-Ergebnis; Verarbeitung im Hauptthread am Ende von `io_loop` (Kerne/Auth) bzw. `ProcessIO` (`db`); Schalter `MAINLOOP_SQL_WAKE` | `libthecore/wakeup.cpp`; `libsql/AsyncSQL.cpp:310`; `game/main.cpp:86`, `:307`, `:755`, `:835`; `db/ClientManager.cpp:214`, `:250`, `:3017`, `:3079`; `db/DBManager.cpp`, `db/Main.cpp` |
+
+**`[2d-14]` – Client-Verhalten (nur gelesen):** `cl:src/UserInterface/AccountConnector.cpp` sendet `LOGIN3` sofort bei `PHASE_AUTH` (`__AuthState_RecvPhase`), trennt nach `AUTH_SUCCESS` selbst (`__AuthState_RecvAuthSuccess`), nach `LOGIN_FAILURE` nicht (`__AuthState_RecvAuthFailure` ruft nur `OnLoginFailure`); `cl:assets/root/intrologin.py` zeigt die Meldung, ein neuer Versuch ruft `Connect` (neue Verbindung, `CNetworkStream::Connect` → `Clear`). Kern: `PythonNetworkStreamPhaseLogin.cpp` sendet `LOGIN2` sofort in `SetLoginPhase`; bei Verbindungsende ruft `OnRemoteDisconnect` → `SetLoginPhase` (Login-Fenster neu). Charakterauswahl: keine Zeitbegrenzung im Client. → Grenzen 60/60 s schneiden keine normale Anmeldung ab, die Auswahl bleibt unbegrenzt.
+
+**`[5c-13]` – Spiellogik-Sicherheit:** Die Ergebnisse laufen weiter nur im Hauptthread (kein neuer Thread greift auf Spielobjekte zu), an derselben Stelle wie die Paketverarbeitung seit 5c (nach den Netzwerkereignissen eines `io_loop`-Durchlaufs, nie in einem Puls oder Paket-Handler; kein Wiedereintritt: `io_loop` wird aus keinem Handler aufgerufen). Geprüfte Handler: Spielkern/Auth `QID_AUTH_LOGIN` (Verbindung über Login-Schlüssel, `SetLoginPending(false)`), `QID_SAFEBOX_SIZE`, `QID_LOTTO`, `QID_HIGHSCORE_REGISTER`/`_SHOW`, `QID_BLOCK_CHAT_LIST` (Charakter über PID), `FuncQuery`/`FuncAfterQuery` (Gildendaten/-ränge, Messenger-Liste), `QID_SPAM_DB`; `db` alle `QID_*` in `AnalyzeQueryResult` (Spieler-/Item-/Quest-/Affect-Laden, `QID_LOGIN_BY_KEY`, Lager, Speichern). Keiner hängt von der Pulsnummer oder davon ab, dass `event_process`/`CHARACTER_MANAGER::Update` unmittelbar vorher lief; die Reihenfolge „Paket vor/nach Ergebnis“ war seit 5c schon in beiden Richtungen möglich. `LOGIN_BY_KEY`/Spielerladen der Kerne laufen über `DG`-Pakete der `db` (schon seit 5c zwischen den Pulsen), die `db` selbst wird jetzt ebenfalls früher fertig. Signale werden zusammengefasst (Atomic, höchstens ein Byte bis zum Leeren; erst leeren, dann neu scharf schalten – die andere Reihenfolge hätte das Wecken dauerhaft verlieren können).
+
+### Messungen `[5c-13]` (Release, Linux, 2 CPU-Kerne, MariaDB 10.11 lokal, 60 Pulse/s, `db` + Auth + Kern 1–3, `PERF_LOG: 10`; Messreihe wie 5c: `/tmp/f12c/bench.sh`; vorher = `c85f9e3`, nachher = `7e0ffaa`)
+| Schritt (Mittel / p95 in ms) | vorher | nachher |
+|---|---|---|
+| Auth `LOGIN3` → Erfolg (30 nacheinander) | 3,9 / 16,4 | **1,2** / 1,9 |
+| `LOGIN2` → Charakterliste | 24,8 / 25,3 | **1,3** / 1,7 |
+| Anmeldung gesamt bis im Spiel | 34,0 / 47,2 | **7,5** / 10,9 |
+| Kartenwechsel gesamt (40) | 48,8 / 50,0 | **28,1** / 30,0 |
+| unter 30 Clients: Auth | 10,6 / 15,1 | **1,4** / 1,8 |
+| unter 30 Clients: `LOGIN2` → Charakterliste (neue Charaktere) | 58,1 / 63,5 | **2,7** / 4,5 |
+| unter 30 Clients: Auswahl → `MAIN_CHARACTER` | 13,0 / 16,3 | **1,4** / 2,1 |
+| Chat-Echo unter Last (870) | 3,6 / 9,0 | 3,9 / 9,2 (gleich, Streuung) |
+| Fehler / Abbrüche | 0 | 0 |
+
+| Server-Innenzeit (`PERF`) | vorher | nachher |
+|---|---|---|
+| `login.db_login_by_key` Kern ↔ `db`, ohne Last / 30 Clients | 23–25 / 58 ms | **0,9–1,2 / 2,1–2,6 ms** |
+| `auth.login_total` | 2,6–8,1 ms (p95 bis 20) | **0,8–1,0 ms** |
+
+| Leerlauf 60 s (CPU % eines Kerns / Aufwachen des Hauptthreads je s) | vorher | nachher |
+|---|---|---|
+| `db` | 0,38 / 63,0 | 0,37 / 63,2 |
+| Auth | 0,32 / 60 | 0,35 / 60 |
+| Kern 1 / 2 / 3 | 0,52 / 0,58 / 0,57 / je 60 | 0,52 / 0,57 / 0,65 / je 60 |
+| 30 s nach der Last | 0,37 / 0,33 / 0,57 / 0,63 / 0,60 | 0,33 / 0,37 / 0,57 / 0,57 / 0,67 |
+
+Bewertung: Leerlauf unverändert (Unterschiede ±0,08 % = Streuung, gleiche Zahl Aufwachen – kein Kreisen). Der Rest beim Kartenwechsel (28 ms) ist nicht SQL-bedingt (Zielkern-Laden/Client-Ablauf, außerhalb dieses Schritts).
+
+### Tests `[2d-14]` (`/tmp/f12c/t2d14.py`, Release)
+| Fall | Grenze | Ergebnis |
+|---|---|---|
+| Auth: `KEY_RESPONSE` fehlt (`HANDSHAKE_TIMEOUT`, unverändert) | 5 s | zu nach 5,0 s |
+| Auth: nach Schlüsseltausch untätig (Pings beantwortet) | `AUTH_PHASE_TIMEOUT: 5` | zu nach 5,0 s |
+| Auth: nach `LOGIN_FAILURE` offen gelassen (wie der Client) | 5 s ab Phasenbeginn | zu nach 5,0 s |
+| Auth: normale Anmeldung | 5 s | `AUTH_SUCCESS` |
+| Kern: Login-Phase ohne `LOGIN2` | `LOGIN_PHASE_TIMEOUT: 5` | zu nach 5,0 s |
+| Kern: Charakterauswahl untätig | `SELECT_PHASE_TIMEOUT: 8` | zu nach 8,0 s |
+| vollständige Sitzung, 15 s im Spiel | – | offen |
+| Standardwerte: Auth untätig | 60 s | zu nach 60,0 s |
+| Standardwerte: Charakterauswahl 200 s (länger als `PING_EVENT_SECOND_CYCLE` 180 s) | aus | offen |
+Kurze Werte nur in der Laufzeitkopie (`CONFIG` Auth/Kern 1), danach entfernt (Vergleich mit der Sicherung: gleich).
+
+### Vorschläge (nur Analyse, Entscheidung Projektinhaber ⚑)
+- **`[2d-12]` Admin-Schnittstelle:** Optionen (A) Passwortpflicht für alle Befehle außer `IS_SERVER_UP` (klein, ~1 h, Werkzeuge senden zuerst die Passwortzeile), (B) eigener Admin-Port `ADMIN_PORT` nur auf `127.0.0.1`, gleiche Rahmung, immer mit Passwort; Spielport dann nur `IS_SERVER_UP` (mittel, ~½–1 Tag, Werkzeuge ändern nur den Port), (C) Verschlüsselung (nicht empfohlen). **Empfehlung B** (mit A auf dem Admin-Port). Nebenbefund aus dem Code: Admin-Sitzungen bleiben in der Handshake-Phase und fallen unter `HANDSHAKE_TIMEOUT` (5 s) – nicht getestet. Einzelheiten TODO `[2d-12]`.
+- **`[2d-13]` P2P:** (A) Betrieb über privates Netz/VPN + Firewall (kein Code), (B) `P2P_SECRET` mit Challenge-Response (`crypto_auth`, libsodium) vor `GG::SETUP`, neue `GG`-Pakete nur zwischen Servern, alle Kerne gleichzeitig aktualisieren, ohne Schlüssel bisheriges Verhalten + Warnung (mittel, ~½–1 Tag), (C) Strom verschlüsseln (nicht empfohlen). **Empfehlung:** ein Rechner → B optional, mehrere Rechner → A Pflicht, B empfohlen. Einzelheiten TODO `[2d-13]`.
+
+### Verifikation
+- **Builds:** clang 18 Release, ASan/UBSan und TSan lokal ohne Fehler; Release **ohne Warnung**; ASan/TSan (Debug, `assert` aktiv) nur die bekannte, nicht von hier stammende `-Wsign-compare` in `db/ProtoReader.cpp:204`. **CI** (`build`) Lauf **51188411139** (`7e0ffaa`, Endstand Code): **FreeBSD/clang 23 und Windows/MSVC grün**; Warnungen gegenüber F-12b-Lauf 51171976686 (ohne Zeilennummern verglichen): FreeBSD 0 → 0, MSVC **401 → 400** (C4244 `SOCKET` → `int` in `socket.cpp` weg, `[2a-19]`), **keine neue** – auch nicht in den nur unter Windows übersetzten Teilen (`signal.cpp`-Handler, `wakeup.cpp`-TCP-Paar).
+- **Testreihen Release** (`/tmp/f12c/reg.sh`, Originalkonfiguration, `db` + Auth + Kern 1–3): `flow2b` beide Kartenwechsel am Ziel, `actions.py` 65 Befehle ohne Framing-Fehler, **`t2d` 51/51**, **`t2d16` 15/15**, `q2c` ohne neue `syserr`, `q3c` nur `wrong QUEST_WAIT request! : 4` (bekannt), Fuzzing Handshake/Login/Spiel (Seed 4) alle Prozesse am Leben, geordnetes Beenden 2,0–2,1 s; `syserr`-Meldungsarten gleich wie F-12b (`reg_new_rel`). Deskriptoren je Prozess +2 (Weck-Paar: Kerne 15 → 17, Auth 12 → 14, `db` 22 → 24), Start = Ende.
+- **Testreihen ASan/UBSan:** dieselbe Reihe, gleiche Ergebnisse, **keine ASan-/UBSan-Meldung**, Meldungsarten gleich wie F-12b; LeakSanitizer beim Beenden wie bisher (Kerne/Auth je 12.814 B/435, `db` 2.032 B/33 – bekannte Wurzeln `QUERY_AUTH_LOGIN`/`InsertLogoutPlayer`, indirekter Anteil schwankt mit dem Item-Cache).
+- **ThreadSanitizer** (`/tmp/f12c/tsanrun.sh`, alle Prozesse mit Weck-Socket): Leerlauf, `flow2b`, 5 Anmeldungen, 10 Kartenwechsel, 10 Clients 20 s mit Chat-Echo (0 Fehler), `actions.py`, Beenden mit Spieler online (Persistenz OK) – **keine Meldung**.
+- **Persistenz/Ausfall (4c-Werkzeuge, Release):** SIGTERM mit Spieler online → Stufe, Yang, Items, Ereignis-Flag vollständig in MariaDB (`persist.py` OK), Kerne 1,6–1,8 s, `db` 2,0 s; MariaDB-Ausfall 18 s im Betrieb: CPU 0,3–0,7 % (5c: 0,2–0,6 %), `syserr` +4 (`db`)/+2 (Kern 1) wie in 4c/5c, Ereignis-Flag 0,5 s nach Wiederkehr in der DB, Sitzung lebt.
+- **Rückfallebenen:** `MAINLOOP_SQL_WAKE: 0`/`= 0` → alle Prozesse melden `MAINLOOP_SQL_WAKE: 0`, `LOGIN2` 26,4 ms (= Stand 5c); `MAINLOOP_EVENT_WAIT: 0`/`= 0` → `MAINLOOP_SQL_WAKE: 0` (kein Paar), Anmeldung 401 ms (= vor 5c). Laufzeitkonfiguration danach aus der Sicherung wiederhergestellt (Vergleich gleich).
+- **`stop.py`/`start.py` Unix-Pfad:** alte (`srv@367a25b`) und neue `stop.py` mit derselben `pids.json` gegen laufende Server: Ausgabe zeilengleich, alle Prozesse geordnet beendet (je 5× `SQL threads stopped`), Dauer 6,7 s beide; `start.py` unter Unix unverändert (nur Windows-Zweig neu), Syntax geprüft (`py_compile`).
+- **Nicht geprüft:** Windows-Laufzeit (Konsolen-Handler, `stop.py`-Hilfsprozess, TCP-Weckpaar, `INVALID_SOCKET`-Pfade) – nur im CI übersetzt → ⚑ Prüfschritte; FreeBSD-Laufzeit (kqueue mit Weck-Socket) – nur gebaut; mehr als 30 Clients (`[F-12d]`).
+
+### Bewusst behalten
+- `SELECT_PHASE_TIMEOUT` standardmäßig aus (Spieler dürfen in der Charakterauswahl bleiben; die Verbindung ist dort schon angemeldet und je Konto einmalig).
+- `LOADING`-Phase ohne eigenes Limit (nicht angefragt; langsame Rechner laden lange).
+- `heartbeat`/`MainLoop` verarbeiten SQL-Ergebnisse weiter am Puls (Ergebnisse ohne Wecken, z. B. vor dem Einrichten des Paars oder mit `MAINLOOP_SQL_WAKE: 0`).
+- `LogManager` ohne Wecken (keine `ReturnQuery`-Ergebnisse, die die Hauptschleife auswertet).
+- Unix-Verhalten von `stop.py` unverändert (auch: kein hartes Beenden nach der Frist, nur Warnung).
+
+### Offene Punkte / Projektinhaber
+- ⚑ Windows-Test `[4c-11]`/`[2a-19]`/`[5c-13]` (Prüfschritte in der TODO-Liste oben).
+- ⚑ Entscheidungen `[2d-12]` (Admin-Port/Passwortpflicht) und `[2d-13]` (P2P-Geheimnis).
+- Beobachtung (nicht geändert, gehört nicht zu diesem Schritt): Debug-Builds (ASan/TSan, `assert` aktiv) melden eine Warnung `-Wsign-compare` in `db/ProtoReader.cpp:204` (`assert(_countof(arSubType) > type_value …)`); Release/CI ohne Warnung.
+- Nicht angefasst: `[2d-17]`, `[2b-14]`, `[2a-17]` (⚑ offen), `[2a-18]`, `[2c-14]`, `[2d-18]` – auf Anweisung nach diesem Schritt; Lastläufe → `[F-12d]`.
+- **Hinweis:** Prüfwerkzeuge und Rohdaten (`/tmp/f12c`: `bench.sh`, `reg.sh`, `t2d14.py`, `tsanrun.sh`, `stoppy/`, Läufe `bench_*`, `reg_*`, `tsan`, CI-Logs) liegen nur in der Arbeitsumgebung.
+
