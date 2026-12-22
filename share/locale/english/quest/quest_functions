@@ -302,13 +302,6 @@ npc_get_job
 npc_is_same_empire
 npc_is_same_job
 number
-oh.candidacy
-oh.candidacy_list
-oh.candidacy_name
-oh.candidacycount
-oh.election
-oh.isguildmaster
-oh.takemonarchmoney
 os.date
 os.time
 oxevent.close
