@@ -326,13 +326,13 @@
 
 ### Schritt 5b
 *Start-, Quest-/Daten-Ladeketten & I/O* – Messwerte Release, Linux, warm, je Spielkern (Start gesamt 1,4–1,9 s)
-- [ ] `[5b-01]` DB-Start liest `mob_proto.txt`/`item_proto.txt` jeweils **zweimal** – `src:src/db/ClientManagerBoot.cpp`. **Gemessen:** CSV-Laden item 2×17 ms, mob 2×6 ms; `InitializeItemTable` 0,16 s; `db`-Start gesamt 0,34 s. **Niedrige Priorität.**
-- [ ] `[5b-02]` Server-Hauptschleife ist single-threaded; unter Windows `select` (max. 64 Sockets) – `src:src/libthecore/fdwatch.cpp`. **Gemessen:** 30 Clients = ~4 % eines Kerns (`tick.work` 0,7 ms von 16,7 ms) – derzeit kein CPU-Engpass; Parallelisierung nicht angezeigt. Windows-Grenze nicht messbar (kein Windows).
-- [ ] `[5b-03]` **Rang 2:** Kernstart schreibt **35.078 Logzeilen** (3,4 MB) vor „BOOT data processed“ (11.249 `name …`, 9.092 `QUEST loading`, 1.611 Objektpfade, 1.338 `MOB:`, 805 `GROUP:`); Logger blockiert bei voller Warteschlange (`src:src/libthecore/log.cpp`). **Gemessen** (Versuchsbuild ohne diese Zeilen): Kern 1 1,5–1,9 → 1,2–1,3 s, Kern 2/3 um 0,25–0,4 s schneller (≈ 20 %). Vorschlag: Einzelzeilen auf Log-Stufe 1 (nicht ausgegeben), je Datei eine Summenzeile.
-- [ ] `[5b-04]` **Rang 3:** `SECTREE_MANAGER::Build` 0,55–0,67 s – größter Einzelblock: `regen.txt` 0,30–0,40 s (Summe über 14–15 Karten, Maximum 84 ms je Karte; enthält das Erzeugen der Mobs), `server_attr` 0,18–0,23 s (Entpacken/Aufbau, Maximum 53 ms) – `src:src/game/sectree_manager.cpp`, `regen.cpp`. Vorschlag: `regen`-Zeit in Parsen/Spawnen trennen; `server_attr` ohne Zwischenkopien.
-- [ ] `[5b-05]` **Rang 4:** Drop-Tabellen 0,55–0,75 s: `SpecialItemGroup` 0,29–0,48 s (kalt/unter Last bis 0,65 s), `MonsterDropItemGroup` 0,17–0,35 s, `CommonDropItem` 0,07–0,13 s – `src:src/game/item_manager_read_tables.cpp`, `text_file_loader.cpp`. Befund am Code: je Gruppe werden die Schlüssel 1…255 einzeln gebildet und gesucht, je Eintrag Logzeilen. Vorschlag: Abbruch beim ersten fehlenden Schlüssel nur, wenn die Daten keine Lücken haben (prüfen); Logzeilen siehe `[5b-03]`.
-- [ ] `[5b-06]` **Rang 5:** Quest-Laden je Kern 0,18–0,52 s: `NPC::Set` (768 NPCs × Ereignisnamen × Objektordner, `filesystem::exists`/`is_directory` + Verzeichnisdurchlauf) 0,25–0,87 s Summe, davon 9.092× `LoadStateScript` 0,18–0,70 s; Maximum ein NPC 0,1–0,4 s – `src:src/game/questnpc.cpp`. Vorschlag: Objektordner einmal durchlaufen und danach zuordnen; Dateien ohne `ifstream`-Zeichenschleife lesen (vorher messen).
-- [ ] `[5b-07]` **Rang 6:** `CMobManager::Initialize` 0,16–0,43 s (`group.txt` 6.400, `group_group.txt` 1.803 Zeilen + Mob-Tabelle) – `src:src/game/mob_manager.cpp`. Aufteilung Parsen/Logs noch messen (hängt mit `[5b-03]` zusammen).
+- [x] `[5b-01]` **Erledigt (5b, `src@0dcbb76`):** `mob_proto.txt`/`item_proto.txt` werden beim `db`-Start nur noch einmal gelesen; zusätzlich Apply-Typ-Tabelle `static`. `db`-Start 0,22 → 0,19 s (mit `PERF_LOG` aus 0,22 → 0,16).
+- [x] `[5b-02]` **Bewertet, keine Änderung (5b):** Hauptschleife single-threaded, unter Windows `select` (max. 64 Sockets) – `src:src/libthecore/fdwatch.cpp`. 30 Clients = ~4 % eines Kerns, kein CPU-Engpass. Paralleles Laden beim Start wäre möglich (Karten), ist aber wegen gemeinsamer Manager ohne Sperren nicht gefahrlos und nach 5b (0,7 s je Kern) nicht angezeigt. Windows-Grenze nicht messbar.
+- [x] `[5b-03]` **Erledigt (5b, `src@46db466`):** 35.075 → 5.071 Logzeilen beim Kernstart; Einzelzeilen auf Stufe 1, je Datei eine Summenzeile (Liste in `DONE.md` 5b). Ca. 0,13 s je Kern.
+- [x] `[5b-04]` **Erledigt, soweit ohne Verhaltensänderung möglich (5b, `src@24b5ac6`):** `server_attr` ohne doppeltes Beschreiben (0,15 → 0,12 s). `regen.txt` (0,2–0,3 s) ist zu ~94 % das Erzeugen der Mobs, nur ~6 % Parsen (Callgrind) – bleibt; siehe `[5c-11]`.
+- [x] `[5b-05]` **Erledigt (5b, `src@433fc79`):** Ursache war nicht die Schlüsselschleife (sie bricht bereits beim ersten fehlenden Schlüssel ab), sondern die lineare Itemnamen-Suche `GetVnumByOriginalName`. Drop-Tabellen 0,59 → 0,02 s je Kern.
+- [x] `[5b-06]` **Erledigt (5b, `src@6283622`, `ba1bd88`, `46db466`):** Skriptordner einmal auflisten, fehlende sofort überspringen, weniger Logzeilen. `NPC_Set` 0,20 → 0,08 s, erfolglose Dateiabfragen 17.820 → 970.
+- [x] `[5b-07]` **Erledigt (5b):** Mob-Tabelle 0,11 → 0,04 s je Kern (Logzeilen und Quest-Ordner, keine Änderung am Parsen nötig).
 
 ### Schritt 5c
 *Caching, Query-/Tick-Effizienz, Lastverhalten*
@@ -346,6 +346,8 @@
 - [ ] `[5c-08]` Unter 30 gleichzeitigen Clients steigt `LOGIN_BY_KEY` Kern↔db auf 125 ms (Mittel, p95 ≤ 164 ms) statt 83 ms; Ursache nicht isoliert (Folge von `[5c-05]` und gleichzeitigen Speicherungen `[5c-06]` vermutet) – nach `[5c-05]` erneut messen.
 - [ ] `[5c-09]` Bewegung/Senden unter Last (30 Clients auf einem Fleck): `pkt.main.Move` 36–39 µs, `io.write_client` ~1.700 Aufrufe/s à 14 µs, zusammen < 3 % eines Kerns – derzeit kein Handlungsbedarf; mit mehr Clients neu messen.
 - [ ] `[5c-10]` Alte, nicht ausgegebene Profiler-Reste (`s_dwProfiler`, `thecore_profiler`, `num_events_called`, auskommentierte `PROF_UNIT`) sind durch `perf.h` ersetzt und können entfernt werden (Aufräumen, mit Referenzprüfung).
+- [ ] `[5c-11]` **Neu (5b):** `CEventQueue::Enqueue` fügt in einen sortierten `vector` ein (O(n) je Ereignis; `src:src/game/stable_priority_queue.h`/`event_queue.cpp`). Beim Kernstart rund 5 % aller Instruktionen (Callgrind), dauerhaft ~7.500 Elemente. Andere Datenstruktur nur mit gleicher Reihenfolge bei gleichem Puls; zusammen mit `[5c-04]` betrachten.
+- [ ] `[5c-12]` **Neu (5b):** `sys_log` formatiert die Zeile (`_format`, `vsnprintf`) auch dann, wenn die Stufe gar nicht ausgegeben wird (`src:src/libthecore/log.h`). Stufenprüfung vor dem Formatieren möglich; dabei Aufrufe mit Seiteneffekten in den Argumenten ausschließen. Niedrige Priorität.
 
 ---
 

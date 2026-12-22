@@ -6,6 +6,7 @@
 > Ergänzt 14.12.2026 (Schritt 2d): Netzwerk-Schutz und neue Konfigurationsschlüssel → Kap. 4.7.
 > Ergänzt 14.12.2026 (Schritt 3c): Lua 5.5.1, Kompatibilitätsschicht, Quest-Compiler mit eigenem Lexer, Hinweise für Quest-Autoren → Kap. 2, 4.6, 4.8.
 > Ergänzt 15.12.2026 (Schritt 3d): System-/Laufzeitabhängigkeiten, unterstützte MariaDB-/Python-/FreeBSD-/Windows-Versionen → Kap. 2 und 2.1.
+> Ergänzt 22.12.2026 (Schritt 5b): Log-Stufen und Ladeverhalten beim Start → Kap. 4.9.
 > Ergänzt 22.12.2026 (Schritt 5a): Messpunkte (`PERF_LOG`) und Zeitverhalten der Hauptschleife → Kap. 4.2, 4.9, 5.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
@@ -325,6 +326,10 @@ Ausgeschaltet kostet ein Messpunkt eine Atomic-Lesung; die Start-Phasen (einige 
 | `db.cache.*` | Cache-Flush der `db` (Dauer, Einträge) |
 | `login.db_login_by_key`, `login.db_player_load`, `auth.login_total`/`stage1_account_sql`/`stage2_db_auth_login`, `warp.WarpSet` | Anmeldung, Kartenwechsel |
 | `quest.execute_script`, `quest.lua_resume`, `quest.q.<Quest>` | Quests |
+
+**Log-Stufen beim Laden (seit 5b):** Einzelzeilen je Mob, Gruppe, Drop-Eintrag, Quest-Skript und NPC-Ordner stehen auf Stufe 1 (`sys_log(1, …)`) und erscheinen nur im Debug-Build; je Datei gibt es eine Summenzeile. Beim Release-Start schreibt ein Kern rund 5.000 statt 35.000 Zeilen; `<boot>`-Zeilen können dadurch bis zu 1 s verzögert in `syslog.log` stehen (`flush_every(1s)`).
+
+**Ladeverhalten (seit 5b):** `ITEM_MANAGER::GetVnumByOriginalName` nutzt einen in `Initialize` aufgebauten sortierten Namensindex (`m_vec_nameIndex`) – wer `m_vec_prototype` ändert, muss `BuildNameIndex()` aufrufen. `NPC::Set` listet jeden Skriptordner einmal auf und prüft nur vorhandene Ereignisordner.
 | `event.queue_size`, `event.executed_per_pulse`, `event.cancelled_dequeued_per_pulse` | Ereignis-Warteschlange |
 
 ---

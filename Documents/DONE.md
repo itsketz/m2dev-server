@@ -596,3 +596,85 @@ Kein Engpass: Text-Protos der `db` (`[5b-01]`, CSV-Laden < 50 ms), Ereignis-Wart
   - CI (`build`, FreeBSD clang + Windows MSVC): Läufe 51021530226 (`6af841e`) und 51024196565 (`0186df6`, Endstand des Codes) erfolgreich; Zahl der Warnzeilen wie im letzten 4c-Lauf (49675854904).
 - **Offene Punkte / Projektinhaber:** `[5c-05]` freigeben (⚑ Entscheidungen). Kein FreeBSD-/Windows-Laufzeittest. Für echte Werte: auf eigener Hardware mit vollem Datenbestand `PERF_LOG: 60` einschalten.
 - **Hinweis:** Messwerkzeuge (`/tmp/5a/tools`: `bootrun.py`, `load.py`, `scen.sh`, `mobs.py`) und Rohdaten liegen nur in der Arbeitsumgebung, nicht im Repo. Die Testkonten `perfload01–30` wurden aus der Test-Datenbank wieder gelöscht.
+
+---
+
+## Schritt 5b — Start-, Quest-/Daten-Ladeketten & I/O optimieren
+
+- **Durchgang / Zeit:** 1 · 22.12.2026, ca. 12:15–14:00 (Europe/Berlin)
+- **Modell / Rolle:** Claude Sonnet 5.6 (vorgesehen war Claude Sonnet 5.5) · Performance & I/O Engineer
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos nicht verändert. Kein `git stash`/`reset`.
+- **Commits:** `src@433fc79` (Itemnamen-Suche), `src@24b5ac6` (Kartenattribute), `src@6283622` (Dateisystemabfragen Quests), `src@46db466` (Logzeilen), `src@0dcbb76` (`db`-Protos), `src@ba1bd88` (Skriptordner auflisten); Doku-Commit in beiden Server-Repos.
+- **Client-Abgleich-Status:** keine Paket-, Struktur-, Protokoll-, DB- oder Datenänderung → kein Client-Gegenstück.
+
+### Änderungen
+| Nr. | Änderung | Stelle | Gemessene Wirkung |
+|---|---|---|---|
+| 1 | `GetVnumByOriginalName` suchte linear (`strncasecmp` über 5.748 Items) – laut Callgrind **58 % aller Instruktionen** des Kernstarts, weil die Drop-Tabellen meist Nummern nachschlagen, die in keinem Namen vorkommen. Jetzt sortierter Namensindex; Ergebnis wie bisher (erstes Item in vnum-Reihenfolge, dessen Name so beginnt, ohne Groß/Klein). War in 5a nicht als Ursache erkannt | `game/item_manager.cpp:79` (Aufbau), `:681` (`BuildNameIndex`), `:698` (Suche) | Kern 1 1,53 → 1,05 s; `SpecialItemGroup` 0,34 → 0,03 s |
+| 2 | `CAttribute` belegte jede Zelle erst mit 0 und überschrieb sie dann; Umwandlung über Zeilenzeiger. Jetzt ohne Vorbelegen, flache Kopie | `libgame/attribute.cpp:20` (`Alloc`), `:98` (Konstruktor) | `server_attr` 0,15 → 0,12 s (Kern 1) |
+| 3 | Quest-Ordner: `exists` + `is_directory` je einmal statt doppelt; NPCs ohne Skriptordner werden sofort übersprungen | `game/questnpc.cpp:46` (`NPC::Set`), `questmanager.cpp:1706` (`RegisterNPCVnum`) | allein nicht messbar |
+| 4 | Einzelzeilen beim Laden auf Log-Stufe 1, je Datei eine Summenzeile: **35.075 → 5.071 Zeilen** (3,5 → 0,48 MB) | siehe Liste unten | Kern 1 0,96 → 0,83 s (Versuchsreihe 1) |
+| 5 | `db`: `mob_proto.txt`/`item_proto.txt` nur noch einmal gelesen (`Rewind`); Apply-Typ-Tabelle `static` statt je Aufruf neu (laut Callgrind 35 % der `db`-Instruktionen) | `db/ClientManagerBoot.cpp:277`, `:634`, `CsvReader.h:274`, `ProtoReader.cpp:380` (`get_Item_ApplyType_Value`) | `db` 0,24 → 0,18 s; `InitializeItemTable` 0,13 → 0,06 s |
+| 6 | Jeder vorhandene Skriptordner wird einmal aufgelistet, statt jeden der rund 23 Ereignisnamen zu suchen | `game/questnpc.cpp` (`NPC::Set`) | erfolglose `stat` unter `quest/object` 17.820 → 970 (mit 3) |
+
+Zeilennummern Stand `src@ba1bd88`.
+
+**Geänderte Logmeldungen** (Stufe 0 → 1, im Release nicht mehr ausgegeben, im Debug-Build weiterhin; `syserr` unverändert):
+- `questnpc.cpp`: `QUEST loading %s : %s [STATE] %s`
+- `questmanager.cpp` (`RegisterNPCVnum`): Objektpfad-Zeile und vnum-Zeile
+- `mob_manager.cpp`: `MOB: #…`, `MOB_SPLASH …`, `GROUP: …`, die zwei Mitgliederzeilen der Gruppen
+- `item_manager_read_tables.cpp`: `DROP_ITEM_GROUP` (zwei Stellen), `MOB_ITEM_GROUP`, `ETC_DROP_ITEM`, die Eintragszeilen (`name … count … prob … rare`, `… count … rare`, `name … pct … count` zweimal, `… %d %d`)
+
+**Neu (Stufe 0):** `MOB: N protos, N groups, N group groups loaded`, `SPECIAL_ITEM_GROUP:`/`MOB_ITEM_GROUP:`/`DROP_ITEM_GROUP: N groups read from <Datei>`, `ETC_DROP_ITEM: N entries read from <Datei>`, `QUEST: N state scripts loaded`.
+
+**Nebenwirkung:** `syslog.log` wird beim Start seltener von selbst auf die Platte geschrieben (weniger Zeilen); die Zeile `<boot> BOOT data processed` kann bis zu 1 s später in der Datei erscheinen (`flush_every(1s)`, `libthecore/log.cpp`). Deshalb zeigt die Wanduhr-Messung von außen ohne `PERF_LOG` für Kern 1 1,02 s statt der intern gemessenen 0,79 s. Skripte, die auf diese Zeile warten, sind davon nur um diese Spanne betroffen.
+
+### Vorher/Nachher (Release, Linux, 2 CPU-Kerne; Sekunden ab Prozessbeginn, Median (min–max))
+Abschlussreihe, Stand `src@3c39ad4` gegen `src@ba1bd88`, abwechselnd gemessen. Warm je 5 Läufe, kalt (Seiten-Cache vor dem `db`-Start geleert) je 3 Läufe.
+
+| Prozess | warm vorher | warm nachher | warm, `PERF_LOG` aus: vorher → nachher | kalt vorher | kalt nachher |
+|---|---|---|---|---|---|
+| `db` bis bereit | 0,22 (0,20–0,24) | **0,19** (0,16–0,21) | 0,22 → 0,16 | 0,19 (0,19–0,22) | **0,16** (0,13–0,16) |
+| Auth bis Hauptschleife | 0,01 | 0,02 | 0,02 → 0,02 | 0,07 | 0,06 |
+| Kern 1 bis BOOT verarbeitet | 1,47 (1,44–1,53) | **0,72** (0,71–0,85) | 1,54 → 0,79 | 2,45 (2,43–2,82) | **1,85** (1,83–2,55) |
+| Kern 2 | 1,55 (1,48–1,59) | **0,78** (0,77–0,92) | 1,54 → 0,81 | 1,52 (1,51–1,59) | **0,80** (0,79–0,82) |
+| Kern 3 | 1,46 (1,41–1,53) | **0,70** (0,65–0,72) | 1,41 → 0,67 | 1,42 (1,36–1,43) | **0,66** (0,64–0,68) |
+
+| Phase (Messpunkte 5a, warm, Median) | Kern 1 | Kern 2 | Kern 3 |
+|---|---|---|---|
+| Quest-Manager `Initialize` | 0,133 → 0,078 | 0,133 → 0,073 | 0,136 → 0,073 |
+| – darin/danach `boot.quest.NPC_Set` (Summe) | 0,196 → 0,077 | 0,190 → 0,072 | 0,197 → 0,073 |
+| Warten auf BOOT-Paket der `db` | 0,068 → 0,068 | 0,068 → 0,068 | 0,069 → 0,068 |
+| `CInputDB::Boot` gesamt | 1,240 → 0,551 | 1,326 → 0,617 | 1,211 → 0,538 |
+| – Mob-Tabelle | 0,112 → 0,042 | 0,106 → 0,039 | 0,112 → 0,041 |
+| – Item-Tabelle | 0,025 → 0,013 | 0,027 → 0,012 | 0,026 → 0,012 |
+| – CommonDropItem | 0,066 → 0,001 | 0,062 → 0,001 | 0,066 → 0,001 |
+| – SpecialItemGroup | 0,344 → 0,013 | 0,349 → 0,012 | 0,355 → 0,013 |
+| – MonsterDropItemGroup | 0,177 → 0,006 | 0,175 → 0,006 | 0,179 → 0,006 |
+| – `SECTREE_MANAGER::Build` | 0,458 → 0,414 | 0,529 → 0,479 | 0,395 → 0,379 |
+| – darin `server_attr` | 0,147 → 0,120 | 0,220 → 0,190 | 0,166 → 0,145 |
+| – darin `regen.txt` | 0,291 → 0,271 | 0,288 → 0,272 | 0,212 → 0,215 |
+| – `CMotionManager::Build` | 0,060 → 0,059 | 0,060 → 0,058 | 0,061 → 0,060 |
+
+`db` (Kern-unabhängig): `InitializeTables` 0,160 → 0,104 s, `InitializeItemTable` 0,114 → 0,058 s, `item_proto.txt` 0,028 → 0,015 s, `mob_proto.txt` 0,009 → 0,006 s.
+
+Die erste Reihe (je Zwischenstand 5 warme Läufe, Kern 1 intern): vorher 1,53 · nach 1: 1,05 · nach 2: 0,96 · nach 3: 0,99 · nach 4: 0,83 · nach 5: 0,77 s (Änderung 5 betrifft nur die `db`; der Unterschied 0,83/0,77 ist Streuung).
+
+**Was übrig ist:** vor allem das Erzeugen der rund 24.000 Mobs (`regen_load`: laut Callgrind etwa 94 % Spawnen, 6 % Parsen), LZO-Entpacken der Kartenattribute, Motion-Daten und 68 ms Warten auf den nächsten Puls (`[5c-05]`).
+
+### Gleichheitsnachweis
+- Testwerkzeug außerhalb des Repos (`/tmp/5b/harness`: `zz_dump.cpp`, nur für den Vergleich in den Quellbaum kopiert, nicht eingecheckt): schreibt nach dem Start je Kern alle geladenen Daten als Text – Item-/Mob-Tabellen (Hash aller Bytes je Eintrag, damit auch die von der `db` gelieferten Protos), alle Drop-/Spezialgruppen, Mob-Gruppen, Motion-Dauern, je Sectree alle 128×128 Attributwerte samt Speicherart, Regen-Einträge, NPC-Skripte (Hash je Code/Bedingung) und registrierte NPC-Nummern (rund 41.000–43.000 Zeilen je Kern).
+- **Kern 1–3: Ausgaben vor und nach den Änderungen byte-identisch** (auch zwischen zwei Läufen des alten Stands stabil); `syserr.log` beim Start identisch bis auf die Prozessnummer.
+- Namenssuche zusätzlich gegen die alte lineare Suche: 172.277 Anfragen (alle Namensanfänge in drei Schreibweisen, Zahlen 0–99.999, Sonderfälle), 62.368 Treffer, **0 Abweichungen**.
+- Die Lua-Quest-Zustände werden von den Änderungen nicht berührt; geprüft über die Quest-Suiten.
+
+### Verifikation
+- Release- und ASan-Build lokal erfolgreich, keine neuen Warnungen.
+- Testsuiten Release und ASan: beide Kartenwechsel (`flow2b`) kommen an, `actions.py` ohne Framing-Fehler, `t2d` 51/51, `t2d16` 15/15, `q2c` ohne neue `syserr`-Zeilen, `q3c` mit der einen erwarteten Zeile (`wrong QUEST_WAIT request! : 4`), Fuzzing Handshake/Login/Spiel ohne Prozessende, Deskriptoren am Ende wie am Anfang, sauberer Stopp.
+- ASan: keine Speicher- oder UB-Meldung; LeakSanitizer beim Prozessende wie in 5a (12.814 Byte/435 je Spielkern, 2.000/31 `db`).
+- CI (`build`, FreeBSD clang + Windows MSVC): Läufe 51053766620 (`0dcbb76`) und 51053950184 (`ba1bd88`, Endstand) erfolgreich; Zahl der Warnzeilen wie im letzten 5a-Lauf.
+- Nicht geprüft: Laufzeit unter FreeBSD und Windows; Gewinn mit echtem Datenbestand.
+
+### Offene Punkte / Projektinhaber
+- Keine Entscheidung nötig. Befunde für 5c: `[5c-11]`, `[5c-12]`.
+- Nicht umgesetzt (Nutzen zu klein oder Eingriff außerhalb 5b): paralleles Laden, binäre Cache-Formate, `CTextFileLoader` mit weniger Kopien, mehrfaches Lesen derselben `motlist.txt`.
