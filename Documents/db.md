@@ -9,7 +9,7 @@
 |---|---|---|
 | `account` | Konten, Login, Sperren (`status`, `availDt`); `gametime*`, `string` | `srv:sql/account.sql` |
 | `common` | GM-Liste (`gmlist`, `gmhost`), `locale`, `spam_db` | `srv:sql/common.sql` |
-| `log` | Spiel-Logs (Items, Gold, Befehle, Logins …) | `srv:sql/log.sql` |
+| `log` | Spiel-Logs (Items, Gold, Befehle, Logins …), seit 5c vollständig InnoDB | `srv:sql/log.sql` |
 | `player` | Charaktere, Items, Gilden, Protos | `srv:sql/player.sql` |
 | `hotbackup` | leer angelegt, vom Code nicht genutzt | `srv:sql/hotbackup_(empty).sql` |
 
@@ -74,7 +74,8 @@
 - `command_log` (GM-Befehle) nicht löschen, solange Teammitglieder aktiv sind; später mit GM-Gruppe (`[F-02]`).
 - Beim Beenden noch offene SQL-Ergebnisse werden nicht freigegeben (`[4b-02]`, kein Datenverlust, nur Speicher).
 - Server sauber herunterfahren (SIGTERM), damit `db` den Cache in die Datenbank schreibt – nie per `kill -9` (getestet in 2a: Speicherung beim Shutdown funktioniert).
-- **MariaDB selbst nie hart beenden:** Seit 15.12.2026 sind `account`, `common` und `player` vollständig InnoDB (transaktional, absturzsicher; Entscheidung Projektinhaber, `[3d-09]`). Die `log`-Datenbank ist noch Aria/MyISAM (nicht transaktional) – nach harten Abbrüchen waren in 3d mehrere `log`-Tabellen als „crashed“ markiert. Prüfen/reparieren: `mariadb-check --auto-repair --databases log`. Umstellung von `log` vorgemerkt: `[5c-03]`. Bestehende Datenbanken: Teil A von `srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql` einmal ausführen (Backup vorher).
+- **MariaDB selbst nie hart beenden:** Seit 15.12.2026 sind `account`, `common` und `player` vollständig InnoDB (transaktional, absturzsicher; Entscheidung Projektinhaber, `[3d-09]`). Seit 22.12.2026 (Schritt 5c, `[5c-03]`) ist auch `log` in `log.sql` vollständig InnoDB. Bestehende Datenbanken: Teil A von `srv:sql/migration/3d_engine_innodb_VORSCHLAG.sql` und – **nach dem Update der `game`-Programme** – `srv:sql/migration/5c_log_innodb.sql` je einmal ausführen (Backup vorher). Bis dahin gilt für eine alte Aria/MyISAM-`log`-Datenbank: nach harten Abbrüchen können Tabellen als „crashed“ markiert sein (in 3d beobachtet), prüfen/reparieren mit `mariadb-check --auto-repair --databases log`.
+- **`log` auf InnoDB – Schreiblast (`[5c-02]`, `[5c-14]`):** `src/game/log.cpp` schreibt ohne `INSERT DELAYED` (ging nur auf MyISAM) über einen eigenen SQL-Thread; das Spiel wartet nie auf das Log. InnoDB schreibt jede Zeile als eigene Transaktion: gemessen (MariaDB 10.11, schneller Datenträger, eine Verbindung) 358 µs je Zeile gegen 148 µs mit MyISAM + `DELAYED`; im Server `sql.log.exec` 0,9–1,0 ms statt 0,5–0,6 ms, Warteschlange ≤ 3. Auf langsamen Platten ohne Schreibcache ist der Durchsatz je Verbindung geringer – bei sehr hoher Log-Last `sql.log.queue_depth` (`PERF_LOG`) beobachten; Abhilfe `innodb_flush_log_at_trx_commit=2` (alle Datenbanken, bis zu 1 s Verlust nur bei Stromausfall/OS-Absturz) oder gebündeltes Schreiben (Code).
 - MariaDB-Updates einspielen (Sicherheitsfixes), Connector im Server ist auf 3.4.12 (`[3b-04]`).
 
 ## 8. Offene Punkte (Kurzliste)
@@ -87,6 +88,7 @@
 | `[1e-01a]` | `gametime*`-Tabellen | Entscheidung bei Homepage |
 | `[4b-02]` | SQL-Ergebnisse beim Beenden | Schritt 4b |
 | `[3d-05]` / `[3d-08]` | MariaDB 11.8/12.3 LTS, `sql_mode`, getestete Rechteliste | erledigt (Doku), Umsetzung Projektinhaber |
-| `[3d-09]` | Engines vereinheitlichen (InnoDB), Teil B nur mit Code-Änderung | Vorschlag – Projektinhaber |
+| `[3d-09]` / `[5c-03]` | Engines vereinheitlichen (InnoDB): Teil A (`common`/`player`) 3d, Teil B (`log`) 5c | umgesetzt; bestehende DBs: Migrationsskripte ausführen – Projektinhaber |
+| `[5c-14]` | Log-Schreiblast auf InnoDB bei sehr vielen Logzeilen | beobachten, bei Bedarf Einstellung/Code |
 | `[2b-12]` | `loginlog2.is_gm` immer 0, Proto-Spiegel abgeschnitten | offen |
 | – | Backup-Konzept, Log-Aufbewahrung | vor dem Live-Betrieb einrichten |

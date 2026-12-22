@@ -8,6 +8,7 @@
 > Ergänzt 15.12.2026 (Schritt 3d): System-/Laufzeitabhängigkeiten, unterstützte MariaDB-/Python-/FreeBSD-/Windows-Versionen → Kap. 2 und 2.1.
 > Ergänzt 22.12.2026 (Schritt 5b): Log-Stufen und Ladeverhalten beim Start → Kap. 4.9.
 > Ergänzt 22.12.2026 (Schritt 5a): Messpunkte (`PERF_LOG`) und Zeitverhalten der Hauptschleife → Kap. 4.2, 4.9, 5.
+> Ergänzt 22.12.2026 (Schritt 5c): ereignisgesteuerte Hauptschleife (`MAINLOOP_EVENT_WAIT`), `fdwatch`-Regeln, Quest-Speichern, `log`-Datenbank auf InnoDB → Kap. 4.2, 4.4, 4.9, 5; Datenbank-Details in `db.md`.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -201,18 +202,27 @@ m2dev-server/
 
 ### 4.2 Hauptschleife (ein Thread)
 ```
-idle():  thecore_idle() → Anzahl fälliger Pulse
-         je Puls: heartbeat()  (Spielerzähler an DB, Speicher-Rotation, Events)
+idle():  thecore_idle() → heart_idle() → Anzahl fälliger Pulse
+           bis der Puls fällig ist (seit 5c, MAINLOOP_EVENT_WAIT: 1):
+             io_wait(Restzeit) = io_loop(fdw, Restzeit)   ← wartet auf Netzwerkereignisse
+         je Puls: heartbeat()  (Events, Spielerzähler an DB, Speicher-Rotation, SQL-Ergebnisse)
          CHARACTER_MANAGER::Update(pulse)
          db_clientdesc->Update()
-         io_loop():  DestroyClosed, TryConnect, fdwatch(…, 0)
+         io_loop(fdw, 0):  DestroyClosed, TryConnect, fdwatch
                      neue Verbindungen → AcceptDesc / AcceptP2PDesc
                      READ  → DESC::ProcessInput → CInputProcessor::Process
                      WRITE → DESC::ProcessOutput
 ```
 Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Queue).
 
-**Zeitverhalten (gemessen in 5a):** `thecore_idle` schläft bis zum nächsten Puls (`PASSES_PER_SEC`, im Testaufbau 60; `db`: `CLIENT_HEART_FPS`), erst danach liest `fdwatch(…, 0)` die Sockets; Ausgaben werden erst im nächsten Durchlauf geschrieben. Jeder Netzwerk-Schritt (Client ↔ Kern, Kern ↔ `db`) wartet so bis zu einem Puls – Anmeldung und Kartenwechsel bestehen überwiegend aus dieser Wartezeit (`[5c-05]`).
+**Zeitverhalten (seit 5c, `[5c-05]`):** `heart_idle` (`libthecore/heart.cpp`) rechnet die Pulse wie bisher (gleiche `last_time`, gleiche Zahl Pulse je Sekunde, `thecore_pulse` unverändert). Statt bis zum nächsten Puls zu schlafen, ruft es die Wartefunktion des Prozesses mit der Restzeit auf (`heart_set_wait_func`): Spielkern/Auth `io_wait` → `io_loop` (`game/main.cpp`), `db` `DBIoWait` → `CClientManager::ProcessIO` (`db/ClientManager.cpp`). Eintreffende Pakete werden sofort gelesen und verarbeitet, die Antwort geht beim nächsten `fdwatch` (sofort, weil der Socket schreibbar ist) hinaus. **Am Puls bleiben:** `heartbeat` (Ereignisse, SQL-Ergebnisse der Spielkerne, Speichern), `CHARACTER_MANAGER::Update`, Cache-Flush und SQL-Ergebnisse der `db`. Signale (EINTR) beenden das Warten wie früher den Schlaf; ein `fdwatch`-Fehler beendet das Warten (Rest wird geschlafen; Spielkern: Hauptschleife endet wie bisher). Leerlauf: weiterhin etwa ein Aufwachen je Puls (gemessen 60/s, CPU unverändert), kein Kreisen.
+- **Schalter `MAINLOOP_EVENT_WAIT`:** Spielkern/Auth `conf/game.txt` oder `CONFIG` (`MAINLOOP_EVENT_WAIT: 0`), `db` `conf/db.txt` (`MAINLOOP_EVENT_WAIT = 0`). Standard `1`; `0` = Verhalten vor 5c (Schlaf bis zum Puls). Beim Start steht `MAINLOOP_EVENT_WAIT: <0|1>` in `syslog.log`.
+- **`fdwatch`-Regeln (Voraussetzung, `[5a-04]`):** Schreibbeobachtung ist immer einmalig (`oneshot`): wer Daten in einen Ausgabepuffer legt, meldet sie an (`DESC::Packet`, `CLIENT_DESC::DBPacketHeader`/`DBPacket`/`Packet`, `CPeerBase::Encode*`), nach der Meldung `FDW_WRITE` ist sie weg; Rest im Puffer → `ProcessOutput`/`Send` melden neu an. Das `select`-Backend (Linux/Windows) hält sich seit 5c daran wie kqueue (FreeBSD). Eine dauerhafte Schreibbeobachtung würde die Schleife ständig wecken. kqueue: Zeitlimit wird korrekt in Nanosekunden umgerechnet (vorher Faktor 1000 zu kurz).
+- **Gemessen (5c, Linux, 60 Pulse/s, Testclient mit `TCP_NODELAY` wie der echte Client):** Anmeldung 350 → 50 ms, Kartenwechsel 275 → 50 ms, Chat-Echo unter 30 Clients 32 → 4 ms (DONE 5c). Was noch am Puls hängt: SQL-Ergebnisse (je Runde bis zu ein Puls) – `[5c-13]`.
+- **Plattformen:** unter Linux gemessen; FreeBSD (kqueue) und Windows (`select`) nur im CI gebaut. Windows: `select` wartet mit der Zeitgeber-Auflösung des Systems (oft ~15,6 ms) – wie vorher `Sleep()`; ein verspäteter Puls wird über die Pulsrechnung nachgeholt (Pulse je Sekunde gleich).
+- **Ereignis-Warteschlange (seit 5c, `[5c-11]`):** `stable_priority_queue` (`game/stable_priority_queue.h`) ist ein Binärheap mit Einfügezähler; Reihenfolge wie vorher (kleinster Termin zuerst, bei gleichem Termin das zuerst eingereihte Ereignis).
+
+**Zeitverhalten vor 5c (gemessen in 5a):** `thecore_idle` schlief bis zum nächsten Puls (`PASSES_PER_SEC`, im Testaufbau 60; `db`: `CLIENT_HEART_FPS`), erst danach las `fdwatch(…, 0)` die Sockets; Ausgaben wurden erst im nächsten Durchlauf geschrieben – jeder Netzwerk-Schritt wartete bis zu einem Puls.
 
 **Threads je Prozess (gezählt in 4c, Linux):** Spielkern 6 = Hauptthread + 3 SQL-Threads (`DBManager`, `AccountDB`, `LogManager`) + 2 spdlog (Async-Pool mit 1 Thread, `flush_every`); Auth 5 (2 SQL-Threads); `db` 11 = Hauptthread + 8 SQL-Threads (4 Slots × Haupt-/Async-Verbindung; die Direkt-Verbindungen haben keinen Thread) + 2 spdlog. Sonst keine Threads (keine weiteren `std::thread`/`pthread_create`/`CreateThread`); geteilte Zustände nur in `CAsyncSQL` (Mutex `m_mtxQuery`/`m_mtxResult`/`m_mtxLocale` + Condition Variable, Atomics), `shutdowned`/`tics` (Atomics, Signal-Handler) und im Logger (spdlog-Mutex). `src/db/Lock.*` (`CLock`) und `src/libsql/Semaphore.*` werden nirgends benutzt (`[1b-04]`).
 
@@ -228,9 +238,10 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 
 ### 4.4 Auth ↔ DB ↔ Game
 1. Client → Auth: `LOGIN3` → `CInputAuth::Login` escaped Login/Passwort und fragt `account` direkt per `DBManager` (MariaDB) ab; Passwortvergleich über MySQL-`PASSWORD()`.
-2. Auth erzeugt einen Login-Key (`DESC_MANAGER::CreateLoginKey`, `input_auth.cpp`) und gibt die Login-Daten an den DB-Server weiter (`db.cpp`). Der Client verbindet sich dann mit dem Kanal und sendet `CG::LOGIN2` mit dem Key; `CInputLogin::LoginByKey` fragt den DB-Server per `GD::LOGIN_BY_KEY` (`input_login.cpp`).
-3. Game ↔ DB über GD/DG-Pakete: Spieler laden (`PLAYER_LOAD`), speichern (`PLAYER_SAVE` im Heartbeat), Items, Gilden, Event-Flags. Der DB-Server cached und schreibt verzögert in MariaDB.
+2. Auth erzeugt einen Login-Key (`DESC_MANAGER::CreateLoginKey`, `input_auth.cpp`) und gibt die Login-Daten an den DB-Server weiter (`db.cpp`); `account.last_play` schreibt sie seit 5c asynchron (`[5c-07]`). Der Client verbindet sich dann mit dem Kanal und sendet `CG::LOGIN2` mit dem Key; `CInputLogin::LoginByKey` fragt den DB-Server per `GD::LOGIN_BY_KEY` (`input_login.cpp`).
+3. Game ↔ DB über GD/DG-Pakete: Spieler laden (`PLAYER_LOAD`), speichern (`PLAYER_SAVE` im Heartbeat), Items, Gilden, Event-Flags. Der DB-Server cached und schreibt verzögert in MariaDB. Quest-Flags (`GD::QUEST_SAVE`, nur geänderte Flags) schreibt die `db` seit 5c je Paket als ein mehrzeiliges `REPLACE` plus ein `DELETE` für Wert 0 (`[5c-06]`).
 4. Beim Verbinden schickt der DB-Server per `BOOT` alle Tabellen (Mob-/Item-Proto, Shops, Skills, Refine …) an den Game-Server.
+5. Spiel-Logs (`LogManager`, `log.cpp`) gehen asynchron über einen eigenen SQL-Thread in die `log`-Datenbank; seit 5c ohne `INSERT DELAYED`, alle `log`-Tabellen InnoDB (`[5c-03]`, `db.md`).
 
 ### 4.5 Welt, Entities, Inventar
 - Karten werden aus `locale/<land>/map/index` + `MAP_ALLOW` geladen (`SECTREE_MANAGER`); Begehbarkeit aus `server_attr` (LZO, je Sektor 128×128 Zellen à 4 Byte, Bits: Block 1, Wasser 2, Kein-PvP 4, Objekt 128).
@@ -318,7 +329,8 @@ Ausgeschaltet kostet ein Messpunkt eine Atomic-Lesung; die Start-Phasen (einige 
 
 | Name | Inhalt |
 |---|---|
-| `tick.wait_sleep`, `tick.work`, `tick.pulses_per_loop` (>1 = Verzug) | Schlaf / Arbeit je Durchlauf |
+| `tick.wait_sleep`, `tick.work`, `tick.pulses_per_loop` (>1 = Verzug) | Zeit in `thecore_idle` (seit 5c inkl. Netzwerk-Verarbeitung zwischen den Pulsen) / Arbeit je Puls-Durchlauf |
+| `tick.io_wait` (seit 5c) | Aufrufe der Wartefunktion zwischen zwei Pulsen (`n` = Aufwachen, Zeit = Warten + Verarbeitung) |
 | `tick.heartbeat`, `tick.event_process`, `tick.heartbeat_periodic`, `tick.sql_results`, `tick.pvp`, `tick.chr_update`, `tick.db_desc_update`, `tick.io_loop` | Teile des Durchlaufs |
 | `io.fdwatch`, `io.read_client`/`read_db`/`write_client`/`write_db`, `io.*_events_per_loop`, `io.write_events_empty_per_loop` | Netzwerk |
 | `pkt.<Phase>.<Paket>` (game), `pkt.gd.<Header>` (db) | Verarbeitung je Paket |
@@ -345,7 +357,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
 | DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); offen: Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`, P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
 | Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; offen: `/reload p` `[4a-17]` |
-| Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; gemessen in 5a: Puls-gebundene Netzwerkschleife `[5c-05]`, Log-Menge beim Start `[5b-03]`, Karten-/Drop-/Quest-Laden `[5b-04]`–`[5b-07]` |
+| Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; gemessen in 5a: Puls-gebundene Netzwerkschleife `[5c-05]` (**behoben in 5c**), Log-Menge beim Start `[5b-03]`, Karten-/Drop-/Quest-Laden `[5b-04]`–`[5b-07]` (5b); offen: SQL-Ergebnisse am Puls `[5c-13]`, Log-Schreiblast InnoDB `[5c-14]` |
 
 ---
 

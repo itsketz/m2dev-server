@@ -678,3 +678,110 @@ Die erste Reihe (je Zwischenstand 5 warme Läufe, Kern 1 intern): vorher 1,53 ·
 ### Offene Punkte / Projektinhaber
 - Keine Entscheidung nötig. Befunde für 5c: `[5c-11]`, `[5c-12]`.
 - Nicht umgesetzt (Nutzen zu klein oder Eingriff außerhalb 5b): paralleles Laden, binäre Cache-Formate, `CTextFileLoader` mit weniger Kopien, mehrfaches Lesen derselben `motlist.txt`.
+
+---
+
+## Schritt 5c — Caching, Query-/Tick-Effizienz & Lastverhalten
+
+- **Durchgang / Zeit:** 1 · 22.12.2026, ca. 15:25–17:50 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 · Performance & I/O Engineer (tiefe Kern-/Netzwerk-/DB-Arbeit, wie in WORKFLOW für diesen Fall empfohlen)
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos nicht verändert. Kein `git stash`/`reset`.
+- **Commits:** `src@66e65d1` (`[5a-04]`), `src@446a915` (`[5c-05]`), `src@bed1e6c` (`[5c-06]`), `src@a96b036` (`[5c-07]`), `src@0f37e4c` (`[5c-03]` Code), `src@7f704e6` (`[5c-11]`), `src@f634a97` (`[5c-12]`), `src@eb15aee` (`[5c-10]`), `src@75541d3` (`[5c-05]` Nachtrag `FlushOutput`), `src@1c3f730` (`[5c-06]` MSVC-Warnung), `srv@203b062` (`[5c-03]` `log.sql` + Migration); Doku-Commit in beiden Server-Repos.
+- **Client-Abgleich-Status:** keine Paket-, Struktur- oder Protokolländerung, Drahtformat unverändert → kein Client-Gegenstück, `cl:Documents/TODO.md` unverändert. Datenbankschema unverändert bis auf die freigegebene Engine-Umstellung von `log`.
+
+### Änderungen
+| Eintrag | Änderung | Stelle (Stand `src@1c3f730`) |
+|---|---|---|
+| `[5a-04]` | `select`-Backend beachtet `oneshot` bei `FDW_WRITE` (wie kqueue); `fdwatch_check_event` ohne zweite lineare Suche. `CLIENT_DESC` meldet die Schreibbeobachtung an, wenn Daten in den Puffer kommen (vorher dauerhafte Beobachtung aus `Connect()`, die jeden Durchlauf ein leeres Ereignis lieferte) | `libthecore/fdwatch.cpp:313` (`fdwatch_add_fd`), `:463` (`fdwatch_check_event`); `game/desc_client.cpp:99`, `:240`/`:243` (`RequestWrite`), `:271` |
+| `[5c-05]` | `heart_idle` schläft nicht mehr bis zum Puls, sondern ruft eine Wartefunktion mit der Restzeit auf; Spielkern/Auth: `io_wait` → `io_loop(fdw, Restzeit)`, `db`: `DBIoWait` → `CClientManager::ProcessIO`. Pulsrechnung, `thecore_pulse`, Pulse je Sekunde und Spiellogik bleiben am Puls. EINTR ist kein Fehler mehr (vorher hätte ein Signal während `fdwatch` die Hauptschleife beendet). kqueue: Zeitlimit µs → ns korrigiert. Schalter `MAINLOOP_EVENT_WAIT` (Standard 1). Nachtrag: `DESC::FlushOutput` (Beenden) schreibt Ausgaben anderer Verbindungen, deren einmaliges Schreibereignis es abfängt (kqueue würde sie sonst verlieren) | `libthecore/heart.cpp:61`–`80`, `:107`; `heart.h`; `libthecore/fdwatch.cpp:62` (kqueue); `game/main.cpp:76`–`90` (`io_wait`), `:360` (Einschalten), `:740` (`io_loop`), `:760` (EINTR); `game/config.cpp:315`; `db/ClientManager.cpp:205` (`DBIoWait`), `:223` (Einschalten), `:2961` (`ProcessIO`); `game/desc.cpp:650`, `:686` |
+| `[5c-06]` | Quest-Flags je `GD::QUEST_SAVE` als ein mehrzeiliges `REPLACE` + ein `DELETE … OR …` (je ≤ 256 Zeilen) statt einer Abfrage je Flag; Reihenfolge je Flag exakt, Namen maskiert | `db/ClientManager.cpp:473` (`QUERY_QUEST_SAVE`) |
+| `[5c-07]` | `UPDATE account SET last_play=NOW()` der Auth asynchron (`DBManager::Query`) statt `DirectQuery` in der Hauptschleife | `game/db.cpp:419` |
+| `[5c-03]` | `INSERT DELAYED` → `INSERT` (8 Stellen; sonst nirgends `DELAYED`). `srv:sql/log.sql` alle Tabellen InnoDB; neues `srv:sql/migration/5c_log_innodb.sql`; `3d_engine_innodb_VORSCHLAG.sql` verweist darauf | `game/log.cpp:41`, `:55`–`:197`; `srv:sql/…` |
+| `[5c-11]` | `stable_priority_queue` als Binärheap mit Einfügezähler (gleiche Reihenfolge) | `game/stable_priority_queue.h` |
+| `[5c-12]` | `sys_log` prüft die Stufe vor dem Formatieren (`_sys_log_enabled`) | `libthecore/log.h:10`, `:17`; `log.cpp:89`–`110` |
+| `[5c-10]` | alte Profiler-Reste entfernt (`s_dwProfiler`, `thecore_profiler`, `num_events_called`, `*_bytes_written`, 18 kommentierte `PROF_UNIT`, 5 Includes) | `game/main.cpp`, `desc.cpp`, `battle.cpp`, `char_battle.cpp`, `questnpc.cpp`, `input_main.cpp`, `item.cpp`; `libthecore/main.*`, `heart.cpp`; `db/ClientManager.cpp` |
+
+### Messaufbau
+Release (RelWithDebInfo), Linux, 2 CPU-Kerne, MariaDB 10.11 auf demselben Rechner (ext4, schneller Datenträger), `PASSES_PER_SEC: 60`, `db` 60 Pulse/s, `db` + Auth + Kanal 1 Kern 1–3, `PERF_LOG: 10`. Messreihe je Stand: 60 s Leerlauf (CPU, Aufwachen des Hauptthreads je Sekunde), 30 Anmeldungen nacheinander, 20× Kartenwechsel Kern 1 ↔ Kern 2 (40 Wechsel), 30 gleichzeitige Clients 30 s (Bewegen, alle 1 s Chat mit Echo-Messung; `CONNECT_LIMIT_EXEMPT_IP` nur in der Laufzeitkopie, danach zurückgesetzt), 30 s Leerlauf danach. **Testclient mit `TCP_NODELAY`** wie der echte Client (`cl:src/EterLib/NetStream.cpp`); ohne `TCP_NODELAY` entspricht die Vorher-Reihe genau 5a (Anmeldung 357 ms), nachher misst der Testclient dann 40 ms eigene Nagle-Verzögerung zwischen `CLIENT_VERSION` und `ENTERGAME` (Anmeldung 81 ms). Vorher = `src@20cc305` (5b), nachher = Endstand. Werkzeuge und Rohdaten: `/tmp/5c` (nur Arbeitsumgebung).
+
+### Vorher/Nachher: Antwortzeiten (Mittel / p95 in ms)
+| Schritt | vorher | nachher |
+|---|---|---|
+| Auth `LOGIN3` → Erfolg | 66,6 / 66,8 | **11,5** / 12,8 |
+| Verbindung + Handshake | 40,5 / 40,8 | **1,4** / 2,0 |
+| `LOGIN2` → Charakterliste | 100,6 / 101,4 | **32,6** / 33,3 |
+| Auswahl → `MAIN_CHARACTER` | 67,5 / 67,8 | **1,5** / 1,7 |
+| `ENTERGAME` → im Spiel | 33,4 / 33,8 | **1,0** / 1,6 |
+| **Anmeldung gesamt** (5a: 352) | 350,4 / 366,1 | **49,8** / 50,6 |
+| `/warp` → `GC::WARP` (Quellkern) | 32,2 / 33,1 | **0,7** / 1,3 |
+| `GC::WARP` → im Spiel (Zielkern) | 242,9 / 258,4 | **48,1** / 49,9 |
+| **Kartenwechsel gesamt** (5a: 274) | 275,1 / 290,8 | **48,8** / 50,7 |
+
+Zwischenstand nur mit `[5a-04]` + `[5c-05]` (`src@446a915`): Anmeldung 49,6 ms, Kartenwechsel 50,5 ms – der Gewinn stammt aus der Hauptschleife.
+
+### Unter Last: 30 gleichzeitige Clients (Mittel / p95 in ms)
+| Messpunkt | vorher | nachher |
+|---|---|---|
+| Chat-Echo (870 bzw. 840 Messungen) | 31,8 / 35,6 (max 39,4) | **4,2** / 11,2 (max 25,0) |
+| Auth `LOGIN3` | 66,6 / 66,9 | 4,8 / 16,1 |
+| `LOGIN2` → Charakterliste (neue Charaktere) | 141,7 / 167,0 | 65,8 / 66,7 |
+| Auswahl → `MAIN_CHARACTER` | 75,5 / 85,9 | 11,8 / 13,5 |
+| `ENTERGAME` → im Spiel | 33,6 / 36,3 | 2,7 / 4,6 |
+| Fehler / Verbindungsabbrüche | 0 | 0 |
+
+### Leerlauf (60 s, CPU eines Kerns / Aufwachen des Hauptthreads je s)
+| Prozess | vorher | nachher |
+|---|---|---|
+| `db` | 0,37 % / 60 | 0,30 % / 63 |
+| Auth | 0,32 % / 60 | 0,33 % / 60 |
+| Kern 1 / 2 / 3 | 0,57 / 0,58 / 0,62 % / je 60 | 0,50 / 0,53 / 0,57 % / je 60 |
+
+Kein Kreisen: im Leerlauf wacht jeder Prozess wie vorher einmal je Puls auf (`db` +3/s durch die Pakete der Kerne). Unter Last wacht Kern 1 rund 340-mal je Sekunde auf (je Paket statt je Puls). Nach der Last (30 s) gleiche Werte.
+
+### Server-Innenzeiten
+| Messpunkt | vorher | nachher |
+|---|---|---|
+| `LOGIN_BY_KEY` Kern ↔ `db` ohne Last / 30 Clients (`[5c-08]`) | 83 / 125 ms (p95 164) | 22–32 / 61–66 ms |
+| `PLAYER_LOAD` Kern ↔ `db` ohne Last / 30 Clients | 50 / 58 ms | 0,1–1,3 / 11 ms |
+| Auth-Anmeldung serverseitig (`auth.login_total`) | 49,9 ms | 11,0–12,5 ms |
+| `DirectQuery` `last_play` in der Auth-Hauptschleife (`[5c-07]`) | 1,1–1,3 ms je Anmeldung (einmal 217 ms) | 0 (SQL-Thread: 1,2–1,4 ms) |
+| `REPLACE INTO quest` je 10 s Warp-Test (`[5c-06]`) | 1.751–1.854 | 1 Anweisung je Speicherung (11 bei 11 Wechseln) |
+| Wartezeit in der `db`-SQL-Warteschlange beim Warp-Test | 5,6 ms (p99 14) | 0,3 ms |
+| Ereignis-Warteschlange push+pop bei 7.500 Elementen (`[5c-11]`, Mikrotest) | 0,94 µs | 0,22 µs |
+| `sys_log(1, …)` im Release (verworfen, `[5c-12]`, Mikrotest) | 138–150 ns | 1,5 ns |
+
+### `[5c-02]`/`[5c-03]`: Datenbank mit InnoDB (MariaDB 10.11, Testrechner)
+| Messpunkt | vorher | nachher |
+|---|---|---|
+| Log-Zeile einzeln, eine Verbindung, 5.000 Zeilen (Median aus 3) | MyISAM + `DELAYED` 148 µs | InnoDB + `INSERT` 358 µs (MyISAM ohne `DELAYED` 107, Aria 500) |
+| Log im Server `sql.log.exec` (SQL-Thread) | 0,5–0,6 ms | 0,9–1,0 ms, Warteschlange ≤ 2–3 |
+| `db`-Start bis bereit (intern, 5 Läufe, Median (min–max)), `common`/`player` Aria bzw. InnoDB | Aria 0,21 (0,14–0,29) s | InnoDB 0,18 (0,15–0,23) s |
+| Spieler-Speichern synthetisch, 3.000 `UPDATE player` / `REPLACE INTO item` (Median, zwei Reihen) | Aria 505–555 / 388–395 µs | InnoDB 331–344 / 342–355 µs |
+
+Bewertung: `db`-Start gleich (Streuung), Spieler-Speichern mit InnoDB eher schneller, Log-Schreiben je Zeile langsamer (eigene Transaktion je Zeile). Die Hauptschleife ist davon nicht betroffen (SQL-Thread). Für sehr hohe Log-Last siehe `[5c-14]`. Die Messwerte hängen stark vom Datenträger ab (hier ohne Schreib-Barrieren).
+
+### Verifikation
+- **Builds:** Release, ASan und TSan lokal erfolgreich; keine neue Warnung in den geänderten Dateien (eine alte entfällt: `process_time_count`).
+- **Testreihen Release** (Endstand, InnoDB-`log`; zweimal: vor und nach dem `FlushOutput`-Nachtrag): beide Kartenwechsel von `flow2b` exakt am Ziel (`dist 0,0`), `actions.py` 65 Befehle ohne Framing-Fehler, `q2c` ohne neue `syserr`-Zeilen, `q3c` mit der einen erwarteten Zeile (`wrong QUEST_WAIT request! : 4`), **`t2d` 51/51**, **`t2d16` 15/15**, Fuzzing Handshake/Login/Spiel ohne Prozessende (Spiel-Fuzzing schafft jetzt 19–28 statt 2 Sitzungen in 60 s, daher mehr erwartete `syserr`-Zeilen), Deskriptoren Start = Ende, sauberer Stopp (1,7–2,7 s).
+- **Testreihen ASan/UBSan:** gleiche Reihe (Stand vor und nach dem `FlushOutput`-Nachtrag), gleiche Ergebnisse; keine ASan-/UBSan-Fehler; LeakSanitizer beim Prozessende wie bisher: Kerne je 12.814 B/435, `db` 2.016 B/32 bzw. 2.640 B/56 – dieselben zwei Wurzeln wie seit 4b (`QUERY_AUTH_LOGIN`-Login-Daten aus `t2d`, `InsertLogoutPlayer`), der indirekte Anteil wächst mit den Items im Cache der Testfigur.
+- **ThreadSanitizer** (`/home/claude/build/server-tsan`, Flags nur im CMake-Cache): Leerlauf, `flow2b`, 5 Anmeldungen, 10 Kartenwechsel, 10 Clients 20 s mit Chat-Echo, `actions.py`, Beenden mit Spieler online – **keine Meldung**; Persistenzprüfung OK.
+- **Persistenz und Ausfall (4c-Werkzeuge):** SIGTERM mit Spieler online → Stufe, Yang, Items, Ereignis-Flag vollständig in MariaDB (`persist.py` OK), Kerne 1,7–2,7 s, `db` 2,0 s, `FLUSH SUCCESS`; MariaDB-Ausfall 20 s im Betrieb: CPU aller Prozesse ≤ 0,5 %, `syserr` +4/+2 Zeilen wie in 4c, Ereignis-Flag sofort nach Wiederkehr in der DB, Sitzung lebt.
+- **Quest-Speichern (`[5c-06]`):** 150 Zufallsläufe der alten und neuen Funktion gegen MariaDB (Doppel, Groß/Klein, End-Leerzeichen, Wert 0, 1–600 Flags je Paket) – Tabellen identisch; Quest-Szenarien (`flow2b`, `q2c`, `q3c`) mit alter und neuer `db` vom selben Datenbankstand → `player.quest` identisch.
+- **Rückfallebene:** `MAINLOOP_EVENT_WAIT: 0` / `= 0` → alle Prozesse melden `0`, Anmeldung/Kartenwechsel wieder pulsgebunden (404/307 ms, gemessen während einer parallelen Übersetzung), Leerlauf 60 Aufwachen/s.
+- **`log`-Migration:** frischer Import von `log.sql` (17 Tabellen InnoDB/Dynamic, keine Warnung), `5c_log_innodb.sql` auf einer Kopie der Test-`log`-DB (Zeilenzahlen aller 17 Tabellen gleich), danach auf die Test-DB angewendet; neue Logzeilen kommen an.
+- **CI** (`build`, FreeBSD clang 23 + Windows MSVC): Lauf 51106987862 (`75541d3`) grün, meldete aber zwei neue MSVC-Warnungen C4267 (`EscapeString`-Länge in `[5c-06]`) → behoben in `1c3f730`; Lauf **51108896493** (`1c3f730`, Endstand des Codes) **FreeBSD und Windows grün**. Warnungen gegenüber dem 5b-Lauf 51053950184 (ohne Zeilennummern verglichen): keine neue, drei weniger (`process_time_count`, 5× C4456 aus den entfernten `profiler.h`-Includes); FreeBSD 420 → 419, Windows 846 → 841 Warnzeilen.
+- **Nicht geprüft:** Laufzeit unter FreeBSD (kqueue) und Windows (`select`) – nur gebaut (⚑ Testlauf); mehr als 30 Clients; echte Netzlaufzeiten (Test auf 127.0.0.1).
+
+### Bewusst behalten
+- `[5c-04]` abgebrochene Ereignisse bleiben bis zum Termin in der Warteschlange (mit Heap O(log n), kein messbarer Nutzen).
+- SQL-Ergebnisse bleiben am Puls (Spielkern-Logik) → Vorschlag `[5c-13]`.
+- `[5c-09]` Ausgaben gehen sofort hinaus (mehr, kleinere `send`); bei > 100 Clients neu messen.
+- `CProfiler` bleibt für den Admin-Befehl `PROFILE` → `[1b-05]`.
+- Log-Zeilen weiter einzeln (kein Bündeln) → `[5c-14]`.
+
+### Offene Punkte / Projektinhaber
+- ⚑ `log`-Datenbank bestehender Installationen umstellen (`5c_log_innodb.sql`, **nach** dem Update der `game`-Programme, Backup vorher).
+- ⚑ FreeBSD-/Windows-Laufzeittest der neuen Hauptschleife (Leerlauf-CPU, Anmelden, Kartenwechsel, Beenden); bei Problemen `MAINLOOP_EVENT_WAIT: 0`.
+- Optional: Freigabe `[5c-13]` (SQL-Ergebnisse zwischen den Pulsen), Beobachtung `[5c-14]` (Log-Schreiblast).
+- Neu für andere Schritte: `[1b-05]` (`CProfiler`/`PROFILE` ohne Inhalt). Nicht angefasst: `[4a-17]`, `[2a-14]`, `[2a-15]`, `[2b-*]`, `[4c-11]`, `[F-*]`.
+- **Hinweis:** Messwerkzeuge (`/tmp/5c/tools`: `bench.sh`, `load.py` mit Chat-Echo und `TCP_NODELAY`, `idlecpu.py`, `logbench.py`, `savebench.py`, `engbench.sh`, `po.sh`, `questcmp.sh`, `tsanrun.sh`; Prüfprogramme `pq/pqtest.cpp`, `qsave/qsave.cpp`, `logtest/lt.cpp`) und Rohdaten liegen nur in der Arbeitsumgebung. Die Testkonten `perfload01–30` wurden wieder gelöscht; die Laufzeit-Konfiguration ist wiederhergestellt.
