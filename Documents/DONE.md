@@ -892,3 +892,60 @@ Bewertung: `db`-Start gleich (Streuung), Spieler-Speichern mit InnoDB eher schne
 - ⚑ Strict-Modus zulassen? (`[3d-08]`, Empfehlung: Live weiter `NO_ENGINE_SUBSTITUTION`).
 - ⚑ ⚠️ `[2d-17]`: `CMD` wird nicht geladen – Laden freigeben und Stufen für `mob_aggresive`/`mon_coward`/`mob_map`/`polyitem` festlegen.
 - **Testumgebung:** Test-DB aus der Sicherung vom Beginn zurückgespielt und danach das Migrationsskript angewendet (Spalten 64 wie im Repo), `sql_mode` zurück auf `NO_ENGINE_SUBSTITUTION`, Laufzeit-Protos unverändert, `CMD` der Laufzeitkopie = Repo-Stand, vorübergehende `CMD`-Verknüpfungen entfernt, Hilfsdatenbank gelöscht. Rohdaten und Hilfsskripte (`/tmp/f12a2`: `dbonly.sh`, `reg.sh`, `cmdtest.sh`, `scripts/cmp.py`, Läufe `reg_*`, `cmd_*`, `ci/`) nur in der Arbeitsumgebung.
+
+## `[F-12b]` — Warnungsbestand und Formatprüfung
+
+- **Durchgang / Zeit:** 1 · 22.12.2026, ca. 21:10–22:48 (Europe/Berlin; eine Unterbrechung durch Neustart der Umgebung, danach am Git-Stand fortgesetzt)
+- **Modell / Rolle:** Claude Opus 5.5 (im Plan war Sonnet 5.5 vorgesehen) · Warnungsbestand `[3a-08]`, `[3a-11]` und – vom Projektinhaber freigegeben – Formatprüfung `[2a-16]`
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Client-Repos nicht berührt (kein Client-Gegenstück: Drahtformat, Pakete und Übersetzungsschlüssel unverändert). Kein `git stash`; ein eigener, noch nicht gepushter Commit per `--amend` (nur Commit-Text) korrigiert.
+- **Commits (`src`):** `a3901e0`, `9c12db6` `[2a-16]`; `2951ce1` `[3a-11]`; `e42e0de` (echter Fehler Buff), `1dd3f3e`, `553f26a`, `868d2af`, `cc1b6d7` (inkl. echter Fehler Spezialgruppe), `5ec6139`, `6dc781a`, `7577e33` `[3a-08]`; Doku-Commit in beiden Server-Repos.
+
+### Warnungen vorher/nachher (eindeutige Fundstellen eigener Code, ohne `unused-parameter`)
+| Compiler | vorher | nachher | Quelle |
+|---|---|---|---|
+| clang 18 (Linux, frischer RelWithDebInfo-Build) | 149 | **0** | `/tmp/f12b/build-base.log` → `build-new.log` |
+| clang 23.1.7 (FreeBSD-CI) | 154 | **0** | Lauf 51154977804 → **51171976686** |
+| MSVC `/W4` (Windows-CI) | 483 (+2× C4005 im Connector) | **401** (C4005 weg) | dieselben Läufe |
+| Formatmeldungen mit neuer Annotation (`[2a-16]`, clang 18) | 58 (+716 „kein Literal“ ohne `format_arg`) | **0** | `/tmp/f12b/fmt2.log` |
+
+Nach Kategorie: clang `sign-compare` 60 → 0, `unused-variable`/`-but-set-variable`/`-private-field`/`-const-variable`/`-function` 46 → 0, `logical-op-parentheses` 19 → 0, `missing-field-initializers` 9 → 0, `ignored-qualifiers` 8 → 0, je 2 `reorder-ctor`, `deprecated-copy-with-user-provided-copy`, `char-subscripts`, `misleading-indentation`, `sometimes-uninitialized` → 0, je 1 `delete-non-abstract-non-virtual-dtor`, `bitwise-instead-of-logical` → 0. MSVC: C4189 22, C4101 2, C4505 1, C4146 9, C4018 8, C4389 3, C4245 11, C5054 7, C4701 6, C4458 4, C4457 2, C4459 2, C4060 1, C4554 1 → 0; C4267 255 → 252 (3 durch geänderte Typen weg), C4244 66, C4456 61, C4702 22 unverändert (bewusst behalten, s. u.).
+
+### Echte Fehler (über Warnungen/Formatprüfung gefunden)
+| Fund | Nachweis | Änderung | Stelle (Stand `src@7577e33`) |
+|---|---|---|---|
+| `CBuffOnAttributes::ChangeBuffValue` | `-Wunused-variable` `old_value`/`new_value`: beim Wechsel des Bonuswerts zwischen zwei Werten ≠ 0 (`POINT_ENERGY`, `POINT_COSTUME_ATTR_BONUS` über `BuffOnAttr_ValueChange`, `char.cpp` Z. 3672) wurde nur der alte Anteil abgezogen, der neue nie gutgeschrieben; `Off()` zog später den neuen Anteil erneut ab → Werte dauerhaft zu niedrig | `ApplyPoint(new_value - old_value)` wie in `AddBuffFromItem`/`RemoveBuffFromItem` | `game/buff_on_attributes.cpp:116` |
+| `GiveItemFromSpecialItemGroup` | MSVC C4701: `bSuccess` uninitialisiert zurückgegeben, wenn eine `Pct`-Gruppe nichts zieht (`GetMultiIndex` → 0; in den Daten z. B. Azrael's Chest 50186, Gruppe 53501) | `bSuccess = false`: Kiste bleibt, Meldung „nichts erhalten“ wie bei jedem Fehlschlag (vorher zufällig: Kiste ggf. ohne Inhalt verbraucht) | `game/char_item.cpp:7028` |
+| `LC_TEXT("Attack :name[%s] Vnum[%d] …")` | Format: `%s` bekam `type->type` (`uint8_t`) → Zugriff auf Adresse 0–255, **Absturz** (nur `test_server`, vom Client auslösbar) | Name + Vnum übergeben | `game/input_main.cpp:1766` |
+| Testausgabe „DAM … HP …“ | `-Wformat-extra-args`: drittes `%s` fehlte, „deathblow“ wurde nie angezeigt | `%s` ergänzt (sichtbare Textänderung nur `test_server`) | `game/char_battle.cpp:2357/2367` |
+| Text als Formatstring | 22× `ChatPacket(type, buf)` / `DirectQuery(szQuery)`: ein `%` in Namen, Übersetzungen oder Abfragen wäre als Format gelesen worden | `"%s", buf` – Inhalt sonst byte-gleich | u. a. `pvp.cpp`, `guild_war.cpp`, `char_change_empire.cpp`, `questlua_pc.cpp` |
+| `ChatPacket`/`SendNotice` (Härtung) | `vsnprintf` liefert die ungekürzte Länge: über 512 bzw. 255 Zeichen wurden Bytes hinter dem Puffer gesendet bzw. geschrieben; im aktuellen Code/Daten kein Auslöser gefunden | auf den Puffer gekürzt, negative Länge → nichts senden | `game/char.cpp:3990`, `game/desc.cpp:906`, `db/ClientManager.cpp:3094` |
+
+### Änderungen ohne Verhaltensänderung
+| Eintrag | Änderung | Nachweis |
+|---|---|---|
+| `[2a-16]` | `M2_PRINTF_FORMAT` an 16 Funktionen (Liste TODO `[2a-16]`; Methoden mit `this` als Index 1), `M2_FORMAT_ARG` an `locale_find`; Breiten `long`/`time_t`/`size_t` → `%ld`/`%lld`/`%zu`, bei `LC_TEXT` `(int)` am Argument (Schlüssel der Übersetzung bleibt) | 0 Formatmeldungen; Übersetzungen der genutzten Schlüssel passen (Ausnahme `[2a-17]`) |
+| `[3a-11]` | `OS_*` → `M2_OS_*` (alle vier, 79 Stellen) | Rücktausch byte-gleich; Präprozessor 198/198 identisch; C4005 weg |
+| `[3a-08]` ungenutzt | Variablen/Felder/Konstanten/`FN_cube_print` entfernt; Aufrufe mit Nebenwirkung behalten (`Summon`, `CQuestManager::GetPC`) | – |
+| `[3a-08]` Vorrang | Klammern nach tatsächlichem Vorrang (19 Stellen, Absicht je Stelle geprüft), `|` → `||` | – |
+| `[3a-08]` Vorzeichen | 39 Zählschleifen `size_t`; Bereichsprüfungen `x < 0 ||` ergänzt = bisheriges Verhalten; implizite Umwandlungen ausdrücklich; `-(int) x` statt Minus auf `DWORD` | – |
+| `[3a-08]` Sonstiges | `const`-Rückgaben, Initialisierungsreihenfolge, `= default`-Kopierkonstruktoren, `final`, `INVALID_SOCKET`, `INVALID_MARK_ID` als `constexpr DWORD`, Enum-Casts, verdeckende Namen umbenannt, Einrückung, `switch` ohne `case` (Rumpf lief nie) entfernt, `default: return` in `do_stat_*` | – |
+
+### Verifikation
+- **Builds:** clang 18 Release und ASan/UBSan (Debug) lokal ohne Fehler und **ohne Warnung**; Debug-Build zeigte einen Fehler aus meinem Commit `1dd3f3e` (`count` nur im `assert`) → `5ec6139`. **CI** (`build`): Lauf 51164517438 (`2951ce1`), 51168979406 (`868d2af`) und **51171976686 (`7577e33`, Endstand Code): FreeBSD/clang 23 und Windows/MSVC grün**; gegenüber 51154977804 keine neue Warnung (Vergleich ohne Zeilennummern), Zwischenlauf 51168979406 zeigte 5 neue C4267 aus den `size_t`-Zählern → `6dc781a`.
+- **Daten-Dump (`/tmp/5b/harness`, Kern 1–3):** geladene Daten vorher (`7a3961a`) und nachher (`7577e33`) **byte-identisch** (42.479 / 43.361 / 40.768 Zeilen), `syserr` beim Start gleich.
+- **Testreihen Release** (`/tmp/f12b/reg.sh`, Originalkonfiguration, `db` + Auth + Kern 1–3), vorher (`7a3961a`) und nachher: `flow2b` beide Kartenwechsel am Ziel, `actions.py` 65 Befehle ohne Framing-Fehler, `t2d` 51/51, `t2d16` 15/15, `q2c` ohne neue `syserr`, `q3c` nur die bekannte Zeile `wrong QUEST_WAIT request! : 4`, Fuzzing (Handshake/Login/Spiel, Seed 4) alle Prozesse am Leben, geordnetes Beenden; Dateideskriptoren/Threads vor und nach gleich. Unterschiede nur zufallsbedingt (NPC-Spawns: `CHARACTER_ADD` 141/132, Fuzz-Nutzlasten in `syserr`), Meldungsarten in `syserr` gleich.
+- **Testreihen ASan/UBSan:** nachher dieselbe Reihe, gleiche Ergebnisse, **keine ASan-/UBSan-Meldung**; LeakSanitizer beim Beenden wie bisher (Kerne/Auth je 12.814 B/435, `db` 2.016 B/32 – bekannte Wurzeln `[4a-18]`/Login). Vorher (`7a3961a`, ASan) identisch: gleiche Ergebnisse, keine Meldung, LeakSanitizer exakt gleich.
+- **Nicht geprüft:** Laufzeit unter FreeBSD/Windows (nur CI-Build); `ChangeBuffValue` und Pct-Kiste ohne Treffer nicht zur Laufzeit nachgestellt (kein Testwerkzeug für Kostüm-/Energie-Boni bzw. erzwungene Zufallsziehung; Nachweis per Codeanalyse); MSVC-Formatprüfung (MSVC hat keine).
+
+### Bewusst behalten
+- MSVC C4267 (252) / C4244 (66): Breitenumwandlungen, Werte durch Protokoll/Daten begrenzt; pauschale Casts würden künftige echte Verluste verdecken → je Stelle passende Typen in einem eigenen Durchgang.
+- MSVC C4456 (61): verdeckte lokale Namen in Unterblöcken; die 24 nicht-trivialen (nicht `it`/`buf`/`i`/`iter`) gesichtet, kein Fehler.
+- MSVC C4702 (22): unerreichbarer Code hinter absichtlich abgeschalteten Upstream-Funktionen (Gildenkasse, MR-8 Pferdeskill, `blend_item`) – Entfernen gehört zur Dead-Code-Bereinigung.
+- Eine lokale Abschaltung: `-Wmissing-field-initializers` nur um `stb_image_write.h` (Fremdbibliothek). `[[maybe_unused]]` mit Kommentar: `CDynamicPool::Clear` `count`, Gruppenkennungen in `item_manager.h`, `CHARACTER_MANAGER::dummy1`.
+- Übersetzungsschlüssel unverändert (auch wo Code und `locale_string.txt` sich unterscheiden → `[2b-14]`).
+
+### Offene Punkte / Projektinhaber
+- ⚑ `[2b-14]`: 79 Spielertexte ohne Übersetzung (Texte liefern bzw. Schlüssel angleichen); ⚑ `[2a-17]`: Droprate-Anzeige (`%.1f` mit Ganzzahl, Übersetzung `%. 1f`).
+- Neu (nicht geändert): `[2a-18]` `StringSplit` mit festem 30er-Feld, `[2a-19]` Windows `socket_t < 0` nie wahr, `[2c-14]` `party.check_item` Argumentprüfung verdreht, `[2d-18]` `pc.give_award*` setzt Quest-Texte unmaskiert in SQL.
+- Nicht angefasst (andere Unterschritte): `[2d-17]` (⚑), `[2d-14]`, `[4c-11]`, `[2d-12]`/`[2d-13]`, `[5c-13]` (`[F-12c]`), Lastläufe (`[F-12d]`).
+- **Hinweis:** Prüfwerkzeuge und Rohdaten (`/tmp/f12b`: `reg.sh`, `wx.py`, `lx.py`, `ppcmp.sh`, `syn.sh`, `lcuse.py`, Läufe `reg_*`, `dump_*`, CI-Logs) liegen nur in der Arbeitsumgebung.
