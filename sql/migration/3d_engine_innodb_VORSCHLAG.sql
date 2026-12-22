@@ -6,8 +6,10 @@
 --   Teil A (common + player) ist FREIGEGEBEN und in common.sql/player.sql fuer
 --   neue Installationen bereits umgesetzt. Bestehende Datenbanken: Teil A
 --   dieses Skripts einmal ausfuehren (Backup vorher!).
---   Teil B (log) bleibt auskommentiert, bis "INSERT DELAYED" aus dem Code
---   entfernt ist (vorgemerkt: Documents/TODO.md [5c-03]).
+--   Teil B (log) ist seit Schritt 5c (22.12.2026) umgesetzt: "INSERT DELAYED"
+--   ist aus dem Code entfernt, log.sql ist InnoDB. Fuer bestehende Datenbanken
+--   steht Teil B in der eigenen Datei 5c_log_innodb.sql (damit Teil A nicht
+--   ein zweites Mal laeuft). Unten nur noch als Verweis.
 -- Dateiname enthaelt historisch noch "VORSCHLAG".
 --
 -- Warum: Heute mischen die Dumps drei Engines - InnoDB (18 Tabellen),
@@ -64,29 +66,12 @@ ALTER TABLE `player`.`shop`             ENGINE=InnoDB;
 ALTER TABLE `player`.`shop_item`        ENGINE=InnoDB;
 ALTER TABLE `player`.`skill_proto`      ENGINE=InnoDB;
 
--- ===== Teil B: log (Aria/MyISAM -> InnoDB) - NUR MIT CODE-AENDERUNG =========
--- ACHTUNG: src/game/log.cpp schreibt in log, loginlog, money_log, goldlog,
--- cube, change_name und command_log mit "INSERT DELAYED". MariaDB (10.11 wie
--- 12.3 geprueft) erlaubt DELAYED nur fuer MyISAM/MEMORY/ARCHIVE; auf InnoDB
--- oder Aria endet jede dieser Abfragen mit
---   ERROR 1616: DELAYED option not supported for table '...'
--- und das Log ginge verloren. Erst "DELAYED" aus log.cpp entfernen (eigener
--- Code-Schritt), dann diesen Block freischalten. ROW_FORMAT=FIXED kennt
--- InnoDB nicht, daher DYNAMIC.
---
--- ALTER TABLE `log`.`log`            ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`loginlog`       ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`money_log`      ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`goldlog`        ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`cube`           ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`change_name`    ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`command_log`    ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- Aria-Tabellen ohne DELAYED (koennten auch schon mit Teil A umgestellt werden):
--- ALTER TABLE `log`.`bootlog`        ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`dragon_slay_log` ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`fish_log`       ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`hack_log`       ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
--- ALTER TABLE `log`.`levellog`       ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
+-- ===== Teil B: log (Aria/MyISAM -> InnoDB) -> 5c_log_innodb.sql ===========
+-- Umgesetzt in Schritt 5c (Documents/TODO.md [5c-03]): src/game/log.cpp
+-- schreibt ohne DELAYED (weiter asynchron ueber den SQL-Thread), sql/log.sql
+-- legt alle log-Tabellen als InnoDB an. Bestehende Datenbanken: Datei
+-- 5c_log_innodb.sql einmal ausfuehren - ERST NACH dem Update von game
+-- (alte game-Programme mit INSERT DELAYED verlieren auf InnoDB jedes Log).
 
 -- ===== Teil C: Zeichensaetze - bewusst KEINE Umstellung =====================
 -- Die Tabellen tragen feste Zeichensaetze (account.account ascii, sonst latin1,
