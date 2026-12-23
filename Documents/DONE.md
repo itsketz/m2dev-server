@@ -1038,3 +1038,35 @@ Kurze Werte nur in der Laufzeitkopie (`CONFIG` Auth/Kern 1), danach entfernt (Ve
 - Nicht angefasst: `[2d-17]`, `[2b-14]`, `[2a-17]` (⚑ offen), `[2a-18]`, `[2c-14]`, `[2d-18]` – auf Anweisung nach diesem Schritt; Lastläufe → `[F-12d]`.
 - **Hinweis:** Prüfwerkzeuge und Rohdaten (`/tmp/f12c`: `bench.sh`, `reg.sh`, `t2d14.py`, `tsanrun.sh`, `stoppy/`, Läufe `bench_*`, `reg_*`, `tsan`, CI-Logs) liegen nur in der Arbeitsumgebung.
 
+
+## Einzelauftrag `[2a-17]` — Droprate-Anzeige
+
+- **Durchgang / Zeit:** 1 · 23.12.2026, ca. 09:00–10:00 (Europe/Berlin)
+- **Modell / Rolle:** Claude Sonnet 5.6 · nur `[2a-17]` (Anweisung „2a-17 ausführen“). Nicht angefasst: `[2b-14]`, `[2c-14]`, `[2d-12]`, `[2d-13]`, `[2d-17]`, `[2d-18]`, `[2a-18]`.
+- **Branch-Prüfung:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`). Client-Repos nur gelesen.
+- **Commits:** `src@1b620b1` (Code), `srv@f46c04d` (Texte); Doku-Commit und Spiegel.
+
+### Befund (aus Code und Daten)
+- Werte 117/118 (`POINT_MALL_ITEMBONUS`/`GOLDBONUS`, `APPLY_` 67/68) sind **Prozentboni**, gedeckelt auf 100 (`CHARACTER::PointChange`). Yang: `iGoldPercent += iGoldPercent * Wert / 100` (`char_battle.cpp`, `RewardGold`). Client: `1 + Wert/100`, Tooltip „multiplied with %.1f“ (`cl:assets/root/uiaffectshower.py`). Der Kommentar „x/10배“ passt nicht dazu.
+- Item-Bonus: in der Drop-Berechnung auskommentiert → `[2a-21]`.
+- `item_proto.txt`: kein Item mit Mall-Item-/Gold-Bonus; die Frisur-Quests vergeben diese Boni nicht. Sichtbar wird der Text nur über `/hair` bzw. `/costume` bei anderweitig gesetztem Bonus. Der Client parst den Chat-Text nicht → kein Client-Gegenstück.
+
+### Änderung
+- `src:src/game/cmd_general.cpp` Z. 1603–1613: neue `FN_format_point` – für die beiden Mall-Boni `(100 + Wert) / 100.0` als `double`, sonst unverändert; Aufrufe Z. 1636 (`/hair`) und Z. 1675 (`/costume`). `LC_TEXT`-Schlüssel unverändert.
+- `srv:share/locale/english/locale_string*.txt` Z. 908/911: `%. 1f` bzw. `% 1f` → `%.1f` in `locale_string.txt` (wird geladen) und 12 weiteren Sprachdateien (`de`/`pl` waren schon richtig). Kein weiteres Vorkommen dieses Musters.
+
+### Sichtbarer Text (`/hair`, Linux)
+| Bonus | vorher | nachher |
+|---|---|---|
+| Item 20 | `Chance to find an Item %.0 1f` | `Chance to find an Item 1.2` |
+| Item 5 | `Chance to find an Item %.0 1f` | `Chance to find an Item 1.1` (gerundet von 1,05, eine Nachkommastelle wie im Client) |
+| Yang 50 | `Chance to find Yang %.0 1f` | `Chance to find Yang 1.5` |
+| Gegenprobe Monster 10 | `Strength against monsters + 10%` | unverändert |
+
+(Danach folgt jeweils unverändert das Ablaufdatum.) Ohne Übersetzung (Korea-Pfad) zeigt der Schlüssel `…%.1f배` denselben Faktor.
+
+### Verifikation
+- Lokale Builds Release und ASan/UBSan ohne Warnung. CI `build` Lauf **51287329749** (`1b620b1`): FreeBSD/clang 23 und Windows/MSVC grün; Warnungsmenge gleich wie Lauf 51188411139.
+- Test: GM-Testcharakter mit `AFFECT_HAIR` (Punkt 117/118/53) und Quest-Flag `hair.limit_time` in der Test-DB, `/hair`, Release und ASan/UBSan; Testzeilen danach entfernt.
+- Regression Release und ASan/UBSan (`db`, Auth, Kern 1–3): `flow2b`, `actions.py`, `t2d all` (51/51); **keine UBSan-Meldung**; LeakSanitizer meldet beim Beenden Lecks wie in früheren Läufen.
+- Nicht geprüft: `/costume` mit Mall-Bonus (über Item-Attribute nicht erreichbar: Attribute sind `APPLY_*`-Nummern → `[2a-20]`), Windows-/FreeBSD-Laufzeit.
