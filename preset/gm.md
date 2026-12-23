@@ -1,7 +1,7 @@
 # Vorlage: GM-Gruppen und Rechte
 
-> Vorlage für Feature `[F-02]` (siehe `Documents/TODO.md`). **Noch nicht aktiv** – der Server nutzt weiterhin `common.gmlist.mAuthority` + `share/conf/CMD` (Hinweis 22.12.2026: `CMD` wird im Standardaufbau derzeit nicht geladen, es gelten die Code-Stufen – `[2d-17]`).
-> Stand: 12.12.2026, erzeugt aus `src/game/cmd.cpp` (Befehlstabelle) und `share/conf/CMD` (überschriebene Stufen).
+> Vorlage für Feature `[F-02]` (siehe `Documents/TODO.md`). **Noch nicht aktiv** – der Server nutzt weiterhin `common.gmlist.mAuthority` + `share/conf/CMD`. Seit `[2d-17]` (23.12.2026) lädt `game` die Datei `conf/CMD` tatsächlich (Log `CMD: loaded conf/CMD - 52 lines, 52 privileges set, 0 unknown`); vorher galten die Code-Stufen.
+> Stand: 12.12.2026, erzeugt aus `src/game/cmd.cpp` (Befehlstabelle) und `share/conf/CMD` (überschriebene Stufen); 23.12.2026 (`[2d-17]`): Spalte „Heute“ gegen Code + `CMD` geprüft, `/mob_aggresive`, `/mon_coward`, `/mob_map`, `/polyitem` auf `GOD`.
 > Bitte anpassen: `✓` = darf, `–` = darf nicht. Spalte „Heute“ zeigt die aktuell wirksame Stufe.
 
 ## Gruppen
@@ -73,7 +73,7 @@
 | `/do_clear_affect` | Alle eigenen Effekte entfernen | LOW_WIZARD | ✓ | ✓ | ✓ | ✓ | – | – | TGM bewusst ohne |
 | `/int+` | INT +1 | LOW_WIZARD | ✓ | ✓ | ✓ | ✓ | – | – | TGM bewusst ohne |
 | `/level` | Level setzen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
-| `/polyitem` | Verwandlungs-Item erzeugen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
+| `/polyitem` | Verwandlungs-Item erzeugen | GOD | ✓ | ✓ | – | – | – | – |  |
 | `/polymorph` | In Mob verwandeln | WIZARD | ✓ | ✓ | ✓ | ✓ | – | – |  |
 | `/reset` | HP/SP auffüllen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
 | `/reset_subskill` | Nebenskills zurücksetzen | IMPLEMENTOR | ✓ | – | – | – | – | – |  |
@@ -125,10 +125,10 @@
 | `/group` | Mob-Gruppe spawnen | GOD | ✓ | ✓ | – | – | – | – |  |
 | `/grrandom` | Zufällige Mob-Gruppe | GOD | ✓ | ✓ | – | – | – | – |  |
 | `/mob` | Mob spawnen | GOD | ✓ | ✓ | – | – | – | – |  |
-| `/mob_aggresive` | Aggressiven Mob spawnen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
+| `/mob_aggresive` | Aggressiven Mob spawnen | GOD | ✓ | ✓ | – | – | – | – |  |
 | `/mob_ld` | Mob an Position spawnen | IMPLEMENTOR | ✓ | – | – | – | – | – |  |
-| `/mob_map` | Mob auf ganzer Karte spawnen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
-| `/mon_coward` | Feigen Mob spawnen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
+| `/mob_map` | Mob auf ganzer Karte spawnen | GOD | ✓ | ✓ | – | – | – | – |  |
+| `/mon_coward` | Feigen Mob spawnen | GOD | ✓ | ✓ | – | – | – | – |  |
 | `/pull_monster` | Mobs heranziehen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
 | `/purge` | Mobs/Items im Umkreis entfernen | HIGH_WIZARD | ✓ | ✓ | ✓ | – | – | – |  |
 | `/respawn` | Regen sofort auslösen | WIZARD | ✓ | ✓ | ✓ | ✓ | – | – |  |
@@ -238,7 +238,8 @@ Vollständige Liste: `/angry`, `/attractive`, `/banter`, `/block_chat`, `/block_
 
 ## Hinweise für die Umsetzung (`[F-02]`)
 
-- In `share/conf/CMD` standen Einträge ohne Befehl im Code (`polymorph_item`, `ma`, `mm`, `mc`, `pcbang_check`, `pcbang_update`, `setmonarch`, `rmmonarch`) – entfernt in `[1e-04]` bzw. im Nachtrag zu `[F-12a]` (`[1e-06]`). `ma`/`mc`/`mm` waren die alten Namen von `mob_aggresive`/`mon_coward`/`mob_map` (dort `GOD` gewollt, Code `HIGH_WIZARD`), `polymorph_item` passte nie (`polyitem`); Stufen bei `[2d-17]` entscheiden.
+- In `share/conf/CMD` standen Einträge ohne Befehl im Code (`polymorph_item`, `ma`, `mm`, `mc`, `pcbang_check`, `pcbang_update`, `setmonarch`, `rmmonarch`) – entfernt in `[1e-04]` bzw. im Nachtrag zu `[F-12a]` (`[1e-06]`). `ma`/`mc`/`mm` waren die alten Namen von `mob_aggresive`/`mon_coward`/`mob_map` (dort `GOD` gewollt, Code `HIGH_WIZARD`), `polymorph_item` passte nie (`polyitem`). **Entschieden in `[2d-17]`:** `mob_aggresive`, `mon_coward`, `mob_map`, `polyitem` stehen jetzt mit `GOD` in `CMD` (wie `/mob`, `/item`).
+- `common.gmlist.mAuthority` kennt die Stufe `WIZARD` nicht (Spalte `enum('IMPLEMENTOR','HIGH_WIZARD','GOD','LOW_WIZARD','PLAYER')`, `srv:sql/common.sql`), obwohl `db` sie auswertet. Befehle mit `WIZARD` in `CMD` (`/warp`, `/invisible`, `/polymorph`) sind daher für über `gmlist` vergebene Ränge erst ab `HIGH_WIZARD` nutzbar → `[2d-19]`.
 - Abgekürzte Befehle (`/shutdow`, `/qui`, `/logou`, …) sind Absicherungen gegen versehentliches Ausführen; sie bekommen dieselben Rechte wie der volle Befehl.
 - Befehle können per Präfix aufgerufen werden (`/not` → `notice`). Die Rechteprüfung erfolgt auf dem aufgelösten Befehl.
 - Die Admin-Textschnittstelle (`CG::TEXT`, `[2d-07]`) führt Befehle ohne Charakter aus und ist von den Gruppen unabhängig.
