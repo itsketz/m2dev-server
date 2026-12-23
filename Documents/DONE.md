@@ -1182,3 +1182,58 @@ Summe: **38 strenger** (34 bisherige + 4 neue Zeilen), **3 lockerer** (`notice`,
 ### Testumgebung
 - Test-DB: `common.gmlist` vor dem Test gesichert; Rang des Testcharakters nur vorübergehend geändert, Spalte nur vorübergehend erweitert – danach Tabelle aus der Sicherung zurückgespielt (Dump identisch, Testcharakter wieder `IMPLEMENTOR`). Charakterzustand des Testcharakters durch die GM-Befehle verändert wie bei jedem `actions.py`-Lauf.
 - Laufzeitkopie: `share/conf/CMD` = Repo-Stand (52 Zeilen), keine `CMD` in Kernordnern. Rohdaten und Hilfsskripte (`/tmp/2d17`: `lvl.py`, `core1.sh`, `reg.sh`, `table.py`, Läufe `reg_rel`, `reg_asan`, `levels_*.txt`, `ci/`) nur in der Arbeitsumgebung.
+
+## Einzelauftrag `[2d-12]` — Admin-Port (Variante B)
+
+- **Durchgang / Zeit:** 1 (nach Sitzungsneustart fortgesetzt) · 23.12.2026, ca. 10:10–11:15 (Europe/Berlin)
+- **Auftrag (Projektinhaber):** „2d-12 für die admin-schnittstelle für variante B aus“ – eigener Admin-Port nur lokal, immer mit Passwort; ist er gesetzt, beantwortet der Spielport nur `IS_SERVER_UP`; gleiche `CG::TEXT`-Rahmung (Werkzeuge ändern nur den Port); Fernzugriff per SSH-Tunnel.
+- **Modell / Rolle:** Claude Opus 5.5 · nur `[2d-12]`. Nicht angefasst: `[2d-13]` (zurückgestellt), `[2d-19]`, `[2a-20]`, `[2a-21]`, `[2b-14]`, F-12d.
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Kein `git stash`/`reset`. Client-Repos nur gelesen.
+- **Commits:** `src@6d20c88` (Code), `src@7d15464` (Windows-Korrektur: `inet_addr` statt `inet_pton`, CI-Lauf 51299391158 scheiterte unter MSVC mit C3861), `srv@f0d835c` (`install.py`), Doku-Commits in beiden Repos (Spiegel identisch).
+
+### Ablauf einer Admin-Sitzung (neu)
+1. Werkzeug verbindet sich mit `127.0.0.1:<ADMIN_PORT>` (lokal oder durch einen SSH-Tunnel) und bekommt dieselbe Begrüßung wie auf dem Spielport (`PHASE` + `KEY_CHALLENGE`; kein Schlüsseltausch nötig oder möglich).
+2. `IS_SERVER_UP` geht ohne Passwort. Für alles andere ist die **erste Zeile das Passwort** (Antwort `UNKNOWN` wie bisher), danach beliebig viele Befehle in derselben Verbindung (`USER_COUNT`, `DELETE_AWARDID …`, `NOTICE …` …).
+3. Ohne/mit falschem Passwort: `UNKNOWN`, weitere Zeilen ignoriert, Trennung nach 1 s. Nicht-`TEXT`-Pakete und Frames > 1.024 Byte → Trennung.
+4. Ende durch das Werkzeug oder nach `ADMIN_IDLE_TIMEOUT` (60 s) ohne Zeile; `HANDSHAKE_TIMEOUT` (5 s) gilt auf dem Admin-Port nicht.
+
+### Änderungen
+| Stelle | Änderung |
+|---|---|
+| `src:src/game/config.cpp` Z. 82–93 (Variablen), Z. 202–265 (`AdminPort_ParseConfigToken`), Z. 288–293 (Startlog), Aufrufe Z. 607 (`game.txt`) und Z. 1246 (`CONFIG`); `config.h` Z. 84–91 | neue Schlüssel `ADMIN_PORT` (nur `CONFIG`; in `game.txt` ignoriert + Hinweis auf stdout), `ADMIN_BIND_IP`, `ADMIN_BIND_ALLOW_REMOTE`, `ADMIN_IDLE_TIMEOUT`, `ADMIN_MAX_CONNECTIONS`, `ADMIN_CONNECT_RATE_LIMIT`. `syslog` beim Start: `ADMIN_PAGE: admin port <ip>:<port> (…)` bzw. ohne `ADMIN_PORT` einmalig `ADMIN_PAGE: HINT: admin lines are accepted on the game port (ADMIN_PORT not set); recommended: …`. |
+| `src:src/game/main.cpp` Z. 71, 566–592, 646–651, 787–791 | Listen-Socket `admin_socket` in `start()` nach Spiel-/P2P-Port: Adresse prüfen (`inet_addr`; ungültig, keine `127.x`-Adresse ohne `ADMIN_BIND_ALLOW_REMOTE`, gleich `PORT`/`P2P_PORT`, Port belegt → `syserr` „admin port not opened“, Kern läuft weiter, Spielport bleibt auf `IS_SERVER_UP` beschränkt); im selben `fdwatch` wie Spiel-/P2P-Port (gilt für epoll/kqueue/`select`, ereignisgesteuerte Schleife aus 5c/`[F-12c]` unverändert); `io_loop` nimmt an (`AcceptAdminDesc`); `destroy()` entfernt und schließt. |
+| `src:src/libthecore/socket.cpp` Z. 132–176, 204–207; `socket.h` Z. 13 | `socket_tcp_bind_exact`: bindet genau die Adresse auf allen Plattformen (das bisherige `socket_tcp_bind` nimmt unter Linux/Windows für Nicht-Loopback-Adressen `INADDR_ANY` – Verhalten für Spiel-/P2P-Port unverändert). |
+| `src:src/game/desc_manager.cpp` Z. 162–224 (`AcceptAdminDesc`), Z. 255–256, Z. 307–315; `desc_manager.h` Z. 30–31, 79–84 | Accept auf dem Admin-Port ohne die Grenzen je IP des Spielports, dafür `ADMIN_MAX_CONNECTIONS` und `ADMIN_CONNECT_RATE_LIMIT` (je Prozess, 10-s-Fenster, `syserr` einmal je Fenster); Zähler beim Schließen; `DestroyClosed`: Leerlauf-Zeitlimit statt Handshake-Ablauf. |
+| `src:src/game/desc.cpp` Z. 67–68, 169–171, 230–233, 509–518; `desc.h` Z. 173–179, 230–231 | `DESC::SetAdminPort/IsAdminPort`, `TouchAdminActivity`, `IsAdminIdleExpired`; keine Pings auf dem Admin-Port; `IsInputRateLimited` bleibt für Admin-Port-Sitzungen auch nach dem Passwort wahr (Paket-/Byte-Rate, 1.024-Byte-Grenze, unvollständige Frames). |
+| `src:src/game/input.cpp` Z. 319–325, 387–429, 737–743 | `HandleText`: Admin-Port → Passwort vor jedem Befehl außer `IS_SERVER_UP` (auch `USER_COUNT`, `CHECK_P2P_CONNECTIONS`, `PACKET_INFO`, `DELETE_AWARDID`); Spielport bei gesetztem `ADMIN_PORT` → nur `IS_SERVER_UP`, sonst `UNKNOWN` + Trennung (auch mit richtigem Passwort); `ADMINPAGE_IP` und Passwortvergleich in konstanter Zeit unverändert; Logzeilen mit `(admin port)` bzw. `(game port, ADMIN_PORT set)`. `CInputHandshake::Analyze`: auf dem Admin-Port nur `CG::TEXT`. |
+| `srv:install.py` | `CONFIG` jedes Prozesses mit `ADMIN_PORT` (Auth 13000, Kerne `13000 + Kanal·10 + Kern`) und `ADMIN_BIND_IP: 127.0.0.1` → Variante B im ausgelieferten Aufbau aktiv. Ports ohne Überschneidung mit 11xxx/12xxx/9000/3306 (Tabelle STRUKTUR Kap. 1, geprüft mit einem Probelauf von `install.py` in einer Kopie: 14 Admin-Ports, keine Dopplung). |
+
+**Bewusst so entschieden:** `ADMINPAGE_IP` gilt auch auf dem Admin-Port (Standard `127.0.0.1`; ein SSH-Tunnel liefert `127.0.0.1` als Absender) – ohne Passwort **oder** ohne `ADMINPAGE_IP` bleibt die Schnittstelle wie bisher aus (nur `IS_SERVER_UP`). Gleiche Begrüßung wie auf dem Spielport, damit Werkzeuge nur den Port ändern. `share/conf/game.txt` nicht geändert (Standardwerte im Code, Datei enthält Zugangsdaten). Geprüft, nichts zu ändern: `start.py`/`stop.py`/`clear.py`/`perms.py` senden keine Admin-Zeilen (Signale/PIDs); im Client kommt `CG::TEXT` nur in der Namenstabelle vor (`cl:src/EterLib/NetStream.cpp` Z. 288), er sendet keine Admin-Zeilen.
+
+### Konfiguration
+| Schlüssel | Standard | Wo |
+|---|---|---|
+| `ADMIN_PORT` | 0 = aus (`install.py`: 13000 / 13xxx) | nur `CONFIG` |
+| `ADMIN_BIND_IP` | `127.0.0.1` | `CONFIG`/`game.txt` |
+| `ADMIN_BIND_ALLOW_REMOTE` | 0 | `CONFIG`/`game.txt` |
+| `ADMIN_IDLE_TIMEOUT` | 60 s (5–3600) | `CONFIG`/`game.txt` |
+| `ADMIN_MAX_CONNECTIONS` | 8 (1–64) | `CONFIG`/`game.txt` |
+| `ADMIN_CONNECT_RATE_LIMIT` | 50 je 10 s (0 = aus) | `CONFIG`/`game.txt` |
+
+### Verifikation
+- **Builds:** Release und ASan/UBSan lokal (clang 18) ohne neue Warnung. **CI** `build` Lauf **51304154508** (`7d15464`): FreeBSD/clang 23 und Windows/MSVC **grün**; clang 0 Warnungen, MSVC 399 eindeutige Stellen, ohne Zeilennummern **identisch** mit Lauf 51292919119. (Lauf 51299391158 auf `6d20c88`: FreeBSD grün, Windows C3861 `inet_pton` → behoben in `7d15464`.)
+- **`tadmin.py` (neu, 38 Prüfungen) Release und ASan/UBSan je 38/38** (Testaufbau `db` + Auth + Kanal 1 Kern 1–3 mit `ADMIN_PORT` wie `install.py`; Kern 1 zum Testen mit `ADMIN_IDLE_TIMEOUT: 12`, `ADMIN_MAX_CONNECTIONS: 3`, `ADMIN_CONNECT_RATE_LIMIT: 20`): Admin-Port `IS_SERVER_UP` ohne Passwort → `YES`; `USER_COUNT`, `DELETE_AWARDID`, `NOTICE`, `CHECK_P2P_CONNECTIONS`, `PACKET_INFO` ohne Passwort → `UNKNOWN`, Folgezeile ignoriert, getrennt; falsches Passwort → `UNKNOWN` + Trennung; mit Passwort `USER_COUNT`, `DELETE_AWARDID` („Sent to DB cache …“), `CHECK_P2P_CONNECTIONS`, `EVENT` und Auth-Admin-Port 13000 ausgeführt; **`NOTICE` mit Passwort erscheint beim eingeloggten Testclient** (GC `CHAT`); Sitzung über 14 s mit Pausen von 7 s offen (kein `HANDSHAKE_TIMEOUT`); Leerlauf → Trennung nach 12 s; 4. Verbindung bei Grenze 3 sofort geschlossen, danach wieder erreichbar; Verbindungsrate greift (≥ 5 von 26 abgewiesen); `PONG` und 3.000-Byte-Frame → Trennung; Passwort in keinem Log. Spielport/Auth-Port mit `ADMIN_PORT`: `IS_SERVER_UP` → `YES`, `USER_COUNT`/`DELETE_AWARDID`/`CHECK_P2P_CONNECTIONS`/`PACKET_INFO` und das richtige Passwort → `UNKNOWN` + Trennung; normales Login unverändert.
+- **Bindung:** `ss -ltnp`: `127.0.0.1:13000`, `:13011`, `:13012`, `:13013` (nur Loopback), über `192.0.2.2:13011` nicht erreichbar, Spielport dort erreichbar. Varianten an Kern 1 (Release und ASan): `ADMIN_BIND_IP: 192.0.2.2` → abgewiesen (`syserr`), kein Admin-Port, Spielport weiter nur `IS_SERVER_UP`; dazu `ADMIN_BIND_ALLOW_REMOTE: 1` → `LISTEN 192.0.2.2:13011` (genau diese Adresse, nicht `0.0.0.0`) + Warnung; `ADMIN_PORT: 11011` (= `PORT`) → nicht geöffnet; `ADMIN_PORT` nur in `game.txt` → ignoriert (Hinweis auf stdout), Hinweiszeile im `syslog`, altes Verhalten.
+- **SSH-Tunnel nachgestellt** (kein `ssh` in der Testumgebung): `socat` auf `192.0.2.2:23011` → `127.0.0.1:13011` (wie `ssh -L`, Absender beim Kern `127.0.0.1`): Passwort + `USER_COUNT` → Zahlen; ohne Passwort → `UNKNOWN` + Trennung.
+- **Ohne `ADMIN_PORT`** (bisheriger Aufbau): **`t2d all` 51/51** Release und ASan – t2d unverändert, keine Erwartung angepasst.
+- **Regression mit `ADMIN_PORT`** Release und ASan/UBSan: `flow2b` (beide Kartenwechsel am Ziel), `actions.py` 65 Befehle ohne Framing-Fehler, `t2d16` 15/15, Fuzzing Handshake/Auth/Login/Spiel (Seed 12, je 45–60 s; Spielphase unter ASan einzeln wiederholt, weil im Gesamtlauf die vorangehende Login-Fuzzrunde 127.0.0.1 für 60 s gesperrt hatte – `NETGUARD … blocked for logins`, erwartetes Verhalten) – Server lebt, sauberer Stopp. ASan: keine Speicherfehler; LeakSanitizer beim Beenden wie bisher (Kerne 12.814 B/435; Auth zeitabhängig zusätzlich `CLoginKey` aus `DESC_MANAGER::CreateLoginKey`, wenn kurz vor dem Stopp Logins liefen – auch ohne `ADMIN_PORT`, nicht `[2d-12]`). **UBSan-Fund (nicht `[2d-12]`, nicht geändert):** Fuzzing der Spielphase → `signed integer overflow` in `src:src/game/input_main.cpp` Z. 2909 (`GuildSub_ChargeGSP`, `offer * 100` vor der Bereichsprüfung) → neu `[2a-22]`.
+- **Nicht geprüft:** Laufzeit unter Windows/FreeBSD (nur CI-Build), echtes `ssh -L` (nur mit `socat` nachgestellt).
+
+### Hinweise Betrieb
+- **Werkzeuge umstellen:** Host `127.0.0.1`, Port `ADMIN_PORT` des Kerns (z. B. 13011) bzw. Auth 13000; erste Zeile = `ADMINPAGE_PASSWORD`, dann die Befehle. Reine Statusabfragen (`IS_SERVER_UP`) dürfen auf dem Spielport bleiben.
+- **Fernzugriff (SSH-Tunnel):** `ssh -N -L 13011:127.0.0.1:13011 benutzer@server` (mehrere Ports: mehrere `-L`), dann im Werkzeug `127.0.0.1:13011`. Die Admin-Ports nie in der Firewall öffnen; `ADMIN_BIND_ALLOW_REMOTE` nur für eine interne/VPN-Adresse.
+- **Bestehende Installation:** `install.py` neu ausführen (löscht `channels/` samt Logs) oder `ADMIN_PORT`/`ADMIN_BIND_IP` von Hand in jede `CONFIG`; im `syslog` `ADMIN_PORT: listening on 127.0.0.1:13xxx` prüfen. Rückweg: `ADMIN_PORT` entfernen → altes Verhalten.
+- Ohne `ADMINPAGE_PASSWORD` bleibt die Schnittstelle aus (nur `IS_SERVER_UP`) – Passwort ≥ 16 Zeichen setzen (⚑ TODO).
+
+### Testumgebung
+- Laufzeitkopie: `CONFIG`-Dateien vorher gesichert und nach jedem Lauf zurückgesetzt (`/tmp/2d12/cfg.sh off`, mit Sicherung verglichen); `game.txt` nur für die Variante „`ADMIN_PORT` in `game.txt`“ vorübergehend um eine Zeile ergänzt und aus der Sicherung zurückgespielt. Testpasswort nur in der Laufzeitkopie, nicht im Repo, nicht in Logs. Werkzeuge und Rohdaten (`/tmp/2d12`: `tadmin.py`, `tadmin_probe.py`, `reg.sh`, `extra.sh`, `cfg.sh`, Läufe `reg_rel_on/off`, `reg_asan_on/off`, `extra_server*`, `asan_final`, `ci/`) nur in der Arbeitsumgebung.

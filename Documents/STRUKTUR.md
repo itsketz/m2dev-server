@@ -52,7 +52,16 @@
 ```
 
 - **Ein Binary, zwei Rollen:** Auth ist ein `game`-Prozess mit `AUTH_SERVER: master` in seiner `CONFIG`; es gibt kein eigenes Auth-Projekt.
-- **Ports** (aus `srv:install.py`): Auth 11000 / P2P 12000; Kanal `c`, Core `n`: Spiel `11000 + c·10 + n`, P2P `12000 + c·10 + n`; DB `9000` (`share/conf/db.txt`, `BIND_PORT`). Passt zu `cl:assets/root/serverinfo.py` (11011, 11021, …).
+- **Ports** (aus `srv:install.py`): Auth 11000 / P2P 12000 / Admin 13000; Kanal `c`, Core `n`: Spiel `11000 + c·10 + n`, P2P `12000 + c·10 + n`, **Admin `13000 + c·10 + n`** (seit `[2d-12]`, nur `127.0.0.1`); DB `9000` (`share/conf/db.txt`, `BIND_PORT`). Passt zu `cl:assets/root/serverinfo.py` (11011, 11021, …).
+
+| Prozess (Standard-Aufbau `channels.py`) | Spiel/Auth (öffentlich) | P2P (nur Kerne untereinander) | Admin (`ADMIN_PORT`, nur `127.0.0.1`) |
+|---|---|---|---|
+| Auth | 11000 | 12000 | 13000 |
+| Kanal 1–4, Kern 1–3 | 11011–11013, 11021–11023, 11031–11033, 11041–11043 | 12011 … 12043 | 13011–13013, 13021–13023, 13031–13033, 13041–13043 |
+| Kanal 99, Kern 1 | 11991 | 12991 | 13991 |
+| `db` | – | 9000 (`BIND_IP` 127.0.0.1) | – |
+
+  **Firewall:** von außen nur die Spiel-/Auth-Ports (11xxx) öffnen. P2P (12xxx), DB-Port 9000, MariaDB 3306 und die **Admin-Ports 13xxx nie öffentlich** freigeben (Admin-Ports sind ohnehin nur an `127.0.0.1` gebunden; Fernzugriff per SSH-Tunnel, Kap. 4.7).
 - **Kanal-Layout:** `srv:channels.py` – `MAP_ALLOW_NORMAL` (3 Cores mit je einer Karten-Liste) für Kanal 1–4, `MAP_ALLOW_SPECIAL` (1 Core) für Kanal 99 → **66 aktive Karten**.
 - **Verzeichnisaufbau zur Laufzeit:** `srv:install.py` erzeugt `channels/{db,auth,channelX/coreY}`, legt je Prozess eine `CONFIG` an und verlinkt `share/conf`, `share/data`, `share/locale`, `share/mark` und das Binary aus `share/bin` (Windows: Junctions bzw. Kopie der `.exe`). `start.py`/`stop.py`/`clear.py`/`perms.py` steuern die Prozesse (PIDs in `pids.json`).
 - **Build → Laufzeit:** `game`, `db`, `qc` aus `build/bin` nach `srv:share/bin` kopieren (README); Quests mit `qc` über `share/locale/english/quest/make.py` nach `quest/object/` kompilieren.
@@ -174,7 +183,7 @@ m2dev-server-src/
 ```
 m2dev-server/
 ├── channels.py           Kanal-/Core-Layout und Karten je Core
-├── install.py            erzeugt channels/ mit CONFIGs und Links
+├── install.py            erzeugt channels/ mit CONFIGs (PORT, P2P_PORT, seit `[2d-12]` ADMIN_PORT/ADMIN_BIND_IP) und Links
 ├── start.py / stop.py / clear.py / perms.py
 ├── sql/                  account.sql (5 Tabellen), common.sql (4), log.sql (17), player.sql (31) – Stand 1e; hotbackup, database_create, my.cnf, Readme.txt,
 │                         migration/1e_unused_tables_columns.sql (für bestehende DBs), migration/3d_engine_innodb_VORSCHLAG.sql (Entwurf, nicht angewendet), migration/f12a_proto_namen_64.sql (Proto-Namen 64 Zeichen)
@@ -264,7 +273,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - `qc` gibt Zahlen seit 2c mit `%.14g` aus (vorher 6 Stellen). Seit 3c liest `qc` die Quest-Sprache mit eigenem Lexer und gibt **Standard-Lua** aus; Laufzeit Lua 5.5.1 – Kap. 4.8. Ziel-Pfeile: `target.vid("name", …)` + `when name.target.click` (kompiliert nach `notarget/target`); `when name.click` wäre ein NPC-Klick auf ein NPC namens `name` (`questnpc.txt`).
 
 ### 4.7 Netzwerk-Schutz (seit Schritt 2d)
-Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in `desc_manager.cpp` (Accept, P2P-Accept, `DestroyClosed`), `desc.cpp` (Token-Buckets, unvollständige Frames, Login-Key), `input.cpp` (`Process`, `HandleText`), `input_auth.cpp`/`input_login.cpp`/`input_db.cpp`/`db.cpp` (Login), `questmanager.cpp` (`Select`). Gilt für Verbindungen auf dem Spiel-/Auth-Port; P2P-Peers, DB-Verbindung, ausgehende Verbindungen und Admin-Sitzungen sind von den Raten ausgenommen. Werte je Prozess; Logs einmal je Vorfall (`NETGUARD: …` in `syserr`, Zusammenfassungen in `syslog`).
+Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in `desc_manager.cpp` (Accept, P2P-Accept, `DestroyClosed`), `desc.cpp` (Token-Buckets, unvollständige Frames, Login-Key), `input.cpp` (`Process`, `HandleText`), `input_auth.cpp`/`input_login.cpp`/`input_db.cpp`/`db.cpp` (Login), `questmanager.cpp` (`Select`). Gilt für Verbindungen auf dem Spiel-/Auth-Port; P2P-Peers, DB-Verbindung, ausgehende Verbindungen und Admin-Sitzungen auf dem Spielport (nach dem Passwort) sind von den Raten ausgenommen. Sitzungen auf dem Admin-Port (`[2d-12]`) bleiben auch nach dem Passwort an Paket-/Byte-Rate, 1.024-Byte-Frames und `INCOMPLETE_PACKET_TIMEOUT` gebunden, zählen aber nicht in die Grenzen je IP (eigene Grenzen, unten). Werte je Prozess; Logs einmal je Vorfall (`NETGUARD: …` in `syserr`, Zusammenfassungen in `syslog`).
 
 **Konfiguration:** Schlüssel in `share/conf/game.txt` (für alle Kerne, dort seit `srv@a3ab362` mit den Standardwerten eingetragen); dieselben Schlüssel in der `CONFIG` eines Prozesses überschreiben (wird danach gelesen). `0` schaltet das jeweilige Limit ab.
 
@@ -287,6 +296,22 @@ Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in
 Feste Grenzen: 16 Null-Header in Folge, 1.024 Byte je Frame in Handshake-/Auth-Phase, eine laufende Login-Abfrage je Verbindung.
 **P2P-Port:** angenommen nur von `127.0.0.0/8`, allen IPv4-Adressen des Rechners, `PUBLIC_IP`/`INTERNAL_IP`/`BIND_IP`, `DB_ADDR`, `AUTH_MASTER_IP` und `P2P_ALLOW_IP`. Kerne auf anderen Rechnern müssen in `P2P_ALLOW_IP` stehen.
 **Admin-Textschnittstelle (`CG::TEXT`):** aktiv nur mit `ADMINPAGE_PASSWORD` **und** `ADMINPAGE_IP` (kein eingebautes Standardpasswort mehr); `IS_SERVER_UP` für alle, alles andere nur von `ADMINPAGE_IP`, Admin-Befehle (`NOTICE`, `SHUTDOWN`, `DC`, `RELOAD…`, `EVENT`, `BLOCK_CHAT`, `PRIV_EMPIRE` …) zusätzlich mit Passwort (`PROFILE` seit `[F-12a]` entfernt, `[1b-05]`); ein Versuch je Verbindung, Passwort nie im Log.
+**Admin-Port (seit `[2d-12]`, Variante B):** Code `game/main.cpp` (`start`: zweiter Listen-Socket, `io_loop`: Accept, `destroy`: Schließen), `desc_manager.cpp` (`AcceptAdminDesc`, Leerlauf in `DestroyClosed`), `desc.cpp`/`desc.h` (`IsAdminPort`), `input.cpp` (`HandleText`, `CInputHandshake::Analyze`), `libthecore/socket.cpp` (`socket_tcp_bind_exact`: bindet genau die Adresse, auch unter Linux/Windows). Ist `ADMIN_PORT` gesetzt:
+- **Admin-Port:** gleiche Rahmung (`[TEXT 0x0011][Länge][Zeile\n]`) und gleiche Begrüßung (`PHASE` + `KEY_CHALLENGE`) wie der Spielport – Werkzeuge ändern nur den Port. Nur `CG::TEXT`; jedes andere Paket (auch `KEY_RESPONSE`) → Trennung. **Passwort vor jedem Befehl außer `IS_SERVER_UP`** (auch `USER_COUNT`, `CHECK_P2P_CONNECTIONS`, `PACKET_INFO`, `DELETE_AWARDID`): erste Zeile = Passwort (Antwort `UNKNOWN` wie bisher), danach beliebig viele Befehle in derselben Verbindung. Ohne/mit falschem Passwort → `UNKNOWN`, weitere Zeilen ignoriert, Trennung nach 1 s (ein Versuch je Verbindung). `ADMINPAGE_IP` gilt weiter (Standard `127.0.0.1`; über einen SSH-Tunnel kommt die Verbindung von `127.0.0.1`). Kein `HANDSHAKE_TIMEOUT` (5 s), keine Pings; stattdessen Leerlauf-Zeitlimit.
+- **Spielport/Auth-Port:** beantwortet nur noch `IS_SERVER_UP` (Statusabfragen gehen weiter); jede andere Zeile (auch das richtige Passwort) → `UNKNOWN` + Trennung, `syslog` `SOCKET_CMD: … (game port, ADMIN_PORT set)`.
+- **Ohne `ADMIN_PORT`:** Verhalten wie vor `[2d-12]`; einmaliger Hinweis im `syslog` (`ADMIN_PAGE: HINT: …`).
+
+| Schlüssel | Standard | Wo | Wirkung |
+|---|---|---|---|
+| `ADMIN_PORT` | 0 (aus) | nur `CONFIG` je Prozess (in `game.txt` ignoriert + Hinweis) | eigener Admin-Port; `install.py` setzt 13000 / `13000 + c·10 + n` |
+| `ADMIN_BIND_IP` | `127.0.0.1` | `CONFIG` oder `game.txt` | Bind-Adresse (genau diese, alle Plattformen). Keine `127.x.x.x`-Adresse → **abgewiesen** (`syserr`, Admin-Port bleibt zu), außer mit `ADMIN_BIND_ALLOW_REMOTE: 1` (dann Warnung in `syserr`; nur für eine interne/VPN-Adresse, nie öffentlich) |
+| `ADMIN_BIND_ALLOW_REMOTE` | 0 | `CONFIG` oder `game.txt` | erlaubt eine Nicht-Loopback-Adresse in `ADMIN_BIND_IP` (nicht empfohlen; SSH-Tunnel verwenden) |
+| `ADMIN_IDLE_TIMEOUT` | 60 s (5–3600) | `CONFIG` oder `game.txt` | Trennung nach so vielen Sekunden ohne Zeile; jede Zeile setzt zurück |
+| `ADMIN_MAX_CONNECTIONS` | 8 (1–64) | `CONFIG` oder `game.txt` | gleichzeitig offene Admin-Sitzungen je Prozess; weitere werden sofort geschlossen |
+| `ADMIN_CONNECT_RATE_LIMIT` | 50 je 10 s (0 = aus) | `CONFIG` oder `game.txt` | neue Admin-Verbindungen je Prozess und 10-s-Fenster (abgewiesene zählen mit) |
+
+Fehlerfälle beim Start (Adresse ungültig/abgewiesen, Port belegt, gleich `PORT`/`P2P_PORT`): `syserr` `ADMIN_PORT: … admin port not opened`, der Kern läuft weiter, der Spielport bleibt auf `IS_SERVER_UP` beschränkt (sicherer Ausfall). Logs: `ADMIN_PORT: listening on …`, `ADMIN_PORT: connection from …`, `ADMIN_PORT: refusing connection … (ADMIN_MAX_CONNECTIONS|ADMIN_CONNECT_RATE_LIMIT …)` (einmal je Fenster, `syserr`), `ADMIN_PORT: <ip>: no line for more than N s, closing`, `SOCKET_CMD: … (admin port)`; Passwort und unbekannte Zeilen nie im Log.
+**Fernzugriff:** SSH-Tunnel, z. B. `ssh -N -L 13011:127.0.0.1:13011 benutzer@server` – das Werkzeug verbindet sich dann lokal mit `127.0.0.1:13011`. Die Zeilen gehen weiter im Klartext, aber nur über die verschlüsselte SSH-Verbindung bzw. lokal.
 **Quest-Auswahl:** `SCRIPT_ANSWER` außerhalb der angebotenen `select`-Optionen wird auf die letzte Option abgebildet.
 **DB-Port:** `BIND_IP` (Standard `127.0.0.1`) gilt dank `socket_bind` jetzt auch unter Linux/Windows (vorher dort `INADDR_ANY`).
 
@@ -367,7 +392,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | Dead Code | ~~nie definierte Schalter `M2_USE_POOL`, `DEBUG_ALLOC`, `USE_STACKTRACE`, `TW1X1_TEST`, `LIBPOLY_STANDALONE`~~ entfernt in 1a; 111 unreferenzierte Funktionen entfernt in 1b; verwaiste Header, 42 ungeladene Kartenordner, Backup-/Altdateien entfernt in 1c; 41 Test-/Alt-Quests und 22 tote Lua-Funktionen entfernt in 1d; 12 ungenutzte Tabellen und 9 Spalten entfernt in 1e |
 | Crashs/Bugs | keine Mindestgröße je Paket → Lesen über Paketende `[2a-01]`; `argv[optind]` ohne Prüfung `[2a-02]` |
 | Protokoll | `GC::VIEW_EQUIP` (Server 1.224 / Client 426 Byte) `[2b-03]` und `GC::PLAYER_CREATE_FAILURE` (13 statt 5 Byte, u. a. bei ungültigem Namen) `[2b-04]` brechen den Empfangsstrom des Clients; `CG::STATE_CHECKER` falsch registriert `[2d-06]` |
-| DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); offen: Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`, P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
+| DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); ~~Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`~~ eigener Admin-Port nur `127.0.0.1` mit Passwortpflicht (`[2d-12]`, Kap. 4.7); offen: P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
 | Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; `/reload p` `[4a-17]` behoben in `[F-12a]` |
 | Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; gemessen in 5a: Puls-gebundene Netzwerkschleife `[5c-05]` (**behoben in 5c**), Log-Menge beim Start `[5b-03]`, Karten-/Drop-/Quest-Laden `[5b-04]`–`[5b-07]` (5b); offen: SQL-Ergebnisse am Puls `[5c-13]`, Log-Schreiblast InnoDB `[5c-14]` |
 

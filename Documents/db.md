@@ -33,6 +33,7 @@
 
 - **MariaDB nur lokal:** Das Beispiel `srv:sql/my.cnf` bindet seit 2d an `127.0.0.1` (`[2d-05]`). Wenn Datenbank und Spielserver auf demselben Rechner laufen, so lassen; Port 3306 in der Firewall schließen.
 - **DB-Server-Port 9000** (Prozess `db`, nicht MariaDB): bindet an `BIND_IP` (Standard `127.0.0.1`); unter Linux/Windows wurde das vor 2d ignoriert (`[2d-11]`, behoben). Von außen nie freigeben.
+- **Admin-Ports 13000/13xxx** (`ADMIN_PORT` je Auth/Kern, seit `[2d-12]`, kein DB-Port, gleiche Regel): nur an `127.0.0.1` gebunden, nie in der Firewall öffnen; Fernzugriff für Admin-Werkzeuge per SSH-Tunnel (`STRUKTUR.md` Kap. 4.7). `ADMINPAGE_PASSWORD` ist dort für jeden Befehl außer `IS_SERVER_UP` Pflicht.
 - **Datenbank auf anderem Rechner** (`[3b-02]`): Dann muss die Verbindung verschlüsselt werden.
   - MariaDB mit TLS-Zertifikat betreiben (`require_secure_transport=ON`), DB-Benutzer mit `REQUIRE SSL`.
   - Server mit `DEFAULT_SSL_VERIFY_SERVER_CERT ON` bauen (oder später einen eigenen Konfigurationsschlüssel einführen); heute bewusst `OFF`, weil eine MariaDB ohne TLS sonst nicht erreichbar ist (getestet in 3b).
