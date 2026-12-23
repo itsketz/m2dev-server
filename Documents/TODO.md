@@ -30,7 +30,7 @@
 - [ ] **Mehrere Rechner:** Adressen anderer Kerne/Slave-Auth in `P2P_ALLOW_IP` eintragen (`[2d-02]`).
 - [ ] **Proxy davor:** IP-Grenzen dann im Proxy umsetzen (`[2d-15]`).
 - [ ] **Datenbank auf anderem Rechner:** TLS einrichten (`[3b-02]`, `Documents/db.md` Abschnitt 3).
-- [ ] **Gildenzeichen (`[2d-16]`):** alle Spielkerne gleichzeitig mit dem neuen Binary starten (P2P-Login-Paket geändert, gemischte Versionen verstehen sich nicht). `MARK_MIN_LEVEL` aus einer Live-`CONFIG` entfernen, falls dort gesetzt (wird ignoriert). Damit Gilden ab Stufe 1 auch im Client hochladen können, Client-Anpassung `cl:[2d-16]` (`localeinfo.py`) einspielen.
+- [ ] **Gildenzeichen (`[2d-16]`):** alle Spielkerne gleichzeitig mit dem neuen Binary starten (P2P-Login-Paket geändert, gemischte Versionen verstehen sich nicht). `MARK_MIN_LEVEL` aus einer Live-`CONFIG` entfernen, falls dort gesetzt (wird ignoriert). Damit Gilden ab Stufe 1 auch im Client hochladen können, Client-Anpassung `cl:[2d-16]` (`localeinfo.py`) einspielen. **Client-Gegenstück erledigt 23.12.2026 (`cl@ac64e81`, wirkt nach Neupacken der Client-Packs).**
 - [ ] Grenzwerte (`MAX_CONNECTIONS_PER_IP`, `PACKET_RATE_LIMIT` …) nach den ersten Live-Tagen anhand der Logs prüfen (STRUKTUR Kap. 4.7). Neu seit `[F-12c]`: `AUTH_PHASE_TIMEOUT`/`LOGIN_PHASE_TIMEOUT` (60 s), `SELECT_PHASE_TIMEOUT` (0 = aus) – in `srv:share/conf/game.txt` eingetragen; bestehende Installationen nutzen ohne Eintrag dieselben Standardwerte (Log `NETGUARD: … phase … closing`).
 
 ### Entscheidungen
