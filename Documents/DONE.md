@@ -1336,3 +1336,38 @@ Kein weiterer Fund aus ASan/UBSan/TSan oder Fuzzing.
 - Grenze des Testrechners: Bei 500 Clients begrenzt die Client-Simulation, nicht der Server. Echte Spielerzahlen erst im Live-Betrieb (STRUKTUR 4.7, Grenzwerte prüfen).
 - Weiter offen (nicht Teil von F-12d): `[2a-21]`, `[2a-18]`, `[2c-14]`, `[2d-18]`, `[2d-19]`, `[2b-14]` (→ `[F-04]`), `[2d-13]` (zurückgestellt), Windows-Prüfschritte (⚑).
 - **Hinweis:** Werkzeuge und Rohdaten (`/tmp/f12d`: Läufe `run_*`, `reg_*`, `repro_*`, `tsan2`, `asan_end`, CI-Logs) liegen nur in der Arbeitsumgebung.
+
+## Einzelauftrag `[3b-09]` + Gildensymbol-Prüfung (Client-Audit Punkt 5)
+
+- **Zeit / Modell:** 23.12.2026, ca. 22:00–23:10 (Europe/Berlin; eine Unterbrechung durch Neustart der Arbeitsumgebung, danach fortgesetzt) · Claude Opus 5.5 (Unteragent)
+- **Auftrag (Projektinhaber):** Abarbeitung der Client-Audit-Liste der Reihe nach („Ja mach weiter … bis dahin erledigen wir die anderen dinge“), Punkt 5 `[3b-09]` + `[2d-c2]` **mit Server**. Nicht bearbeitet: `[2d-c4]`, `[2d-c5]`, `[2a-14]`, `[2b-15]`, libsodium/FreeType, Schlüsseltausch.
+- **Branch-Prüfung:** nur `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, Client `cl-src` `1fa22c8`, `cl` `565a4a0`; lokal und `origin`). Kein `git stash`, kein `reset`.
+- **Commits (`src`):** `81c8b80` stb + Warnungsunterdrückung entfernt; `d94f10f` Symbol-Prüfung (3 Dateien, +249/−5); `def45c8` EOI-Regel; Doku separat. **(`srv`):** nur Doku-Spiegel. Client: `cl-src@eeabd1c`, `@d253566`, `@77981ca`.
+
+### `[3b-09]` stb
+- `include/stb_image.h` **v2.30 → v2.34** (2026-11-19), `include/stb_image_write.h` **v1.16 → v1.19** – unverändert aus `github.com/nothings/stb` HEAD `21866938dc8288aec83f31bb02e655a0d3847cd7` (11.12.2026), Versionszeilen geprüft. Alte Kopien byteweise gleich Upstream `013ac3b`/`1ee679c` → keine lokalen Änderungen; weiterhin byteweise gleich mit `cl-src:extern/include`. Keine weiteren Kopien in den Repos.
+- Server nutzt stb nur in `src/game/MarkImage.cpp` (`stbi_load` auf eigene `mark/*.tga`, `stbi_write_tga`); Schalter nur `STB_IMAGE_IMPLEMENTATION`/`STB_IMAGE_WRITE_IMPLEMENTATION`, API passt unverändert. Die F-12b-Unterdrückung `-Wmissing-field-initializers` um `#include "stb_image_write.h"` ist entfallen (mit 1.16 nachgewiesen 2 Warnungen, mit 1.19 keine).
+- Änderungen 2.31–2.34 / 1.17–1.19: Fehlerbehebungen in JPEG (fehlerhafte Marker), GIF, BMP (Abmessungsprüfung), PNG/BMP (uninitialisierte Paletten), TGA/HDR/PNM, PIC entfernt, Writer (JPEG-Absturz, int-Überlauf, Größenprüfung). Neu `stbi_info2*`, `*_strided`; `stride` von `stbi_write_png*` jetzt `ptrdiff_t` (hier nicht genutzt).
+
+### `[2d-c2]` Server-Gegenstück: Gildensymbole
+- **Vorher:** `GuildSymbolUpload` (`src/game/input_login.cpp`) speicherte 1–64 KB beliebiger Daten (nach Leiter- und Landprüfung) und verteilte sie per `SYMBOL_DATA` an jeden Client, der sie als Textur lädt (DDS → stb → D3DX).
+- **Was der Client hochlädt:** `uiuploadmark.SymbolSelectDialog` zeigt nur `upload/*.jpg`, verlangt 64 × 128; `CGuildMarkUploader::__LoadSymbol` sendet den rohen Dateiinhalt. Daher erlaubt: **nur JPEG, 64 × 128**.
+- **Regeln** (`src/game/GuildSymbolCheck.h`, gleiche Datei wie `cl-src:src/UserInterface/GuildSymbolCheck.h`; nur Markerstruktur, **kein Dekodieren**, keine Speicheranforderung): `FF D8 FF` am Anfang; Segmentlängen ≥ 2 und innerhalb der Daten; genau ein SOF, nur **SOF0/SOF1/SOF2**; 8 Bit; 1 oder 3 Komponenten, passende Segmentlänge, Abtastfaktoren 1–4, Tabellen-Nr. ≤ 3; **Breite 64, Höhe 128**; SOS mit 1 ≤ Ns ≤ Komponenten und passender Länge, danach Daten; **letzte zwei Byte EOI `FF D9`**; ≤ 64 KB. Bewusst nicht `stbi_info_from_memory`: das würde stb im Server auf fremde Daten (DQT/DHT) loslassen.
+- **Upload** (`input_login.cpp` Z. 802–815): ungültig → `syserr` „GuildSymbolUpload: guild N: symbol rejected (Grund, Größe, B×H), connection closed“ (keine Daten), Verbindung getrennt, nichts gespeichert. Reihenfolge: Größe → Leiter → Land → Format.
+- **Laden beim Start** (`MarkManager.cpp` Z. 418 ff., `LoadSymbol`): ungültige gespeicherte Symbole werden verworfen („stored symbol dropped“), `fread` und Größenfeld geprüft (vorher `resize` auf jede Zahl aus der Datei, ungeprüfte `fread`).
+- **Gildenzeichen** (`MARK_UPLOAD`): feste 16 × 12 RGBA-Pixel, kein Decoder – unverändert. `SaveBlockFromCompressedData` (`lzo1x_decompress_safe`) im Server nicht von Netzdaten erreicht. Wire-Format unverändert.
+
+### Verifikation
+- **Build:** Release und ASan/UBSan (clang 18) **0 Warnungen**. **CI** `51443953346` (Commit `def45c8`) grün: FreeBSD clang 23 **0 Warnungen**, MSVC **399** (wie vorher, keine neue in `GuildSymbolCheck.h`/geänderten Zeilen); vorher `51440903468` (`d94f10f`) ebenso.
+- **Laufzeit** (Test-MariaDB, `db` + Auth + Kanal 1 Kern 1–3; Ablauf `/tmp/stb5/reg5.sh`, nur Arbeitsumgebung: Land 1 vorübergehend Gilde 2, vorbereitete `guild_symbol.tga`, danach zurückgesetzt):
+  - `t2d16.py` erweitert **26/26** (Release und ASan, Stand `def45c8`): alte 15 Fälle (`c2` geprüft jetzt: Leiterprüfung bestanden, PNG-Daten wegen Format abgelehnt) + abgelehnt, getrennt, Datei unverändert: falsche Magic (PNG), 65535 × 65535, 128 × 64, abgeschnitten im Kopf, Bilddaten abgeschnitten (ohne EOI), DDS, SOF9 (arithmetisch); angenommen und gespeichert: baseline, progressiv; `SYMBOL_CRC` liefert das gespeicherte Symbol Byte für Byte.
+  - Ladeprüfung `tload.py` **6/6** (Release und ASan): gespeichertes PNG (Gilde 1) und 65535 × 65535 (Gilde 6) beim Start verworfen und nicht mehr ausgeliefert, gültige (Gilde 3, 5) unverändert ausgeliefert.
+  - Regression: `tadmin.py` 38/38, `flow2b` (Kernwechsel OK), `actions.py` 65 Befehle ohne Rahmenfehler, Fuzzer handshake/auth/login/game „alive“ (Release und ASan); `t2d.py all` **51/51** (Release, Stand `d94f10f` – die EOI-Regel berührt nur die Symbolprüfung).
+  - ASan/UBSan: **keine Meldung**, LeakSanitizer nur der bekannte Grundbestand (Kerne/Auth 12.814 B/435 bzw. 12.862 B/438, `db` 2.512 B/48 mit denselben Wurzeln `CItemCache`/`CClientManager` wie im Lauf `[2d-12]`); keine Fundstelle in `MarkManager`/`GuildSymbol*`.
+- **Client** (Einzelheiten `cl-src:Documents/DONE.md` „Audit-Punkt 5“): Host-Testgerüst mit echter Prüfung + stb 2.34 unter ASan/UBSan 33/33 und 300.000 Mutationen ohne Meldung; Client-CI `51443907639` grün (2 bekannte Fremdwarnungen).
+- **Zurückgesetzt:** Laufzeit-Binaries aus der Sicherung (Vergleich gleich), `CONFIG` wie vorher, `guild_symbol.tga` entfernt, `land.guild_id` von Land 1 wieder 0.
+
+### Offene Punkte
+- ⚑ Nach dem Update `syserr` auf „stored symbol dropped“ prüfen; betroffene Gilden müssen neu hochladen (Liste oben).
+- Befund, nicht geändert: `GuildSymbolUpload` schreibt in `syslog` 4 Byte des Pakets als Hex (`c_pData[7..10]`, vorzeichenerweitert, z. B. `FFFFFFD8`) – nur Kosmetik.
+- Client-Restpunkt `cl-src:[2d-c6]` (D3DX-Rückfall in der Ladekette, tote Bildcode-Reste).

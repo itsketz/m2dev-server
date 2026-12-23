@@ -85,11 +85,11 @@
 | Krypto | **libsodium 1.0.22** (seit 3b, = Client; Tag `1.0.22-RELEASE`; Schlüsseltausch + XChaCha20/XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`); eigener CMake-Wrapper mit `configure`-Prüfungen (`[3b-06]`) | `vendor/libsodium` |
 | Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`), byteweise = Upstream-LZO 2.10; für `server_attr` und Gildenzeichen-Blöcke; Ausgabe byteweise gleich mit Client-LZO 2.10 (`[3b-08]`) | `src/game/minilzo.h` |
 | Logging | **spdlog 1.17.0** (seit 3b, Tag `v1.17.0`, gebündeltes fmt 12.1.0; + eigene Syslog-Rotation `libthecore/syslog_rotate_sink.h`) | `vendor/spdlog-1.17.0` |
-| Sonstiges | stb_image 2.30 / stb_image_write 1.16 (`include/`, für Gildenlogos; = Client, Upstream 2.34/1.19 → `[3b-09]`), XoshiroCpp (Zufall; = Upstream, keine Releases) | `include/`, `libthecore/XoshiroCpp.hpp` |
+| Sonstiges | stb_image **2.34** / stb_image_write **1.19** (`include/`, für Gildenlogos; = Client, seit 23.12.2026 `[3b-09]`, `nothings/stb` `21866938dc82`), XoshiroCpp (Zufall; = Upstream, keine Releases) | `include/`, `libthecore/XoshiroCpp.hpp` |
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
 | CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard`, Warnungen je Kategorie und (seit 3d) die Laufzeit-Bibliotheken (`NEEDED`) der FreeBSD-Binaries. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
-| Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); offen: stb_image 2.34 (→ `[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
+| Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); stb_image 2.34 / stb_image_write 1.19 seit 23.12.2026 (`[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
 | Datenbank | **MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (11.8 LTS ginge ebenfalls; seit 3d; getestet 12.3.4 und 10.11, `[3d-05]`); `sql_mode=NO_ENGINE_SUBSTITUTION` empfohlen (`[3d-08]`; Strict-Modus seit Nachtrag `[F-12a]` in den Tests fehlerfrei, Entscheidung offen). MySQL 8.x nicht getestet (`PASSWORD()` gibt es dort nicht, `[3b-03]`). Engines: InnoDB 18, Aria 32, MyISAM 7 Tabellen – Vorschlag `[3d-09]` | README, `srv:sql/Readme.txt`, `Documents/db.md` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + Kanal 1 Kern 1–3 gegen MariaDB 10.11, seit 3d auch gegen 12.3.4, auch mit ASan/UBSan; Linux braucht `libssl-dev` (OpenSSL) | `DONE.md` Schritt 2a, 3d |
 | Skripte | **Python ≥ 3.11 empfohlen** (technisches Minimum 3.8; getestet 3.11–3.14 und 3.15-Beta, `[3d-10]`), nur Standardbibliothek: `install.py`, `start.py`, `stop.py`, `clear.py`, `channels.py`, Quest-`make.py`/`pre_qc.py`, `map/find_map.py` (seit 3d Python 3). `perms.py` (seit 15.12.2026 sichere Version: Binaries 0750, Zugangsdaten 0600, nie MariaDB-Datenordner; `[3d-11]`) | `srv:` |
@@ -162,7 +162,7 @@ m2dev-server-src/
 | Entities | `char*.cpp` (`char.cpp` 7.500 Zeilen; Kampf, Items, Skills, Affekte, Pferd, Drachenstein), `char_manager.cpp`, `entity*.cpp`, `mob_manager.cpp`, `motion.cpp`, `vid.h` |
 | Welt | `sectree*.cpp` (Sektoren 6400×6400, Zellen 50), `regen.cpp`, `dungeon.cpp`, `map_location.cpp`, `war_map.cpp`, `threeway_war.cpp`, `start_position.cpp` |
 | Items/Handel | `item*.cpp`, `exchange.cpp`, `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp` |
-| Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos) |
+| Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos; Gildensymbole geprüft über `GuildSymbolCheck.h`, `[2d-c2]`) |
 | Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), `questlua_compat.cpp` + `lua_incl.h` (Lua-5.0-Verhalten, seit 3c), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
 | Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks) |
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
@@ -419,7 +419,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Skriptsprache | Lua 5.5.1 (Quests, seit 3c) | Python 3.14.11 (UI), kein Lua | unabhängig – der Client enthält kein Lua, kein Abgleich nötig |
 | Kompression Assets | – | zstd 1.6.0 | nur Client |
 | Logging | spdlog 1.17.0 | eigenes Logging | – |
-| Bilder | stb_image 2.30 / stb_image_write 1.16 | gleich (`extern/include`) | **gleich**; Update nur gemeinsam `[3b-09]` |
+| Bilder | stb_image 2.34 / stb_image_write 1.19 | gleich (`extern/include`) | **gleich** (gemeinsam aktualisiert 23.12.2026, `[3b-09]`); Gildensymbol-Prüfung `GuildSymbolCheck.h` in beiden gleich (`[2d-c2]`) |
 | Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `cl:[2b-04]`, `cl:[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
 | Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
