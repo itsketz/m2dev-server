@@ -14,25 +14,35 @@ def write_lines_to_files(path, lines):
 			f.write(line)
 			f.write("\n")
 			
-def generate_auth_config(path, port, p2p_port):
+# [2d-12] Local admin port per process (admin text lines for external tools, password required,
+# only on 127.0.0.1; remote use through an SSH tunnel). Never open these ports in the firewall.
+# Auth 13000, cores 13000 + channel * 10 + core (e.g. 13011), next to PORT 11xxx and P2P_PORT 12xxx.
+ADMIN_BIND_IP = "127.0.0.1"
+
+def generate_auth_config(path, port, p2p_port, admin_port):
 	file_content = [
 		"HOSTNAME: auth",
 		"CHANNEL: 1",
 		f"PORT: {port}",
 		f"P2P_PORT: {p2p_port}",
 		"AUTH_SERVER: master",
+		f"ADMIN_PORT: {admin_port}",
+		f"ADMIN_BIND_IP: {ADMIN_BIND_IP}",
 	]
 	write_lines_to_files(os.path.join(path, "CONFIG"), file_content)
 
 def generate_game_config(path, channel, core, map_allow):
 	port = 11000 + (channel * 10 + core)
 	p2p_port = 12000 + (channel * 10 + core)
+	admin_port = 13000 + (channel * 10 + core)
 	file_content = [
 		f"HOSTNAME: channel{channel}_{core}",
 		f"CHANNEL: {channel}",
 		f"PORT: {port}",
 		f"P2P_PORT: {p2p_port}",
 		f"MAP_ALLOW: {map_allow}",
+		f"ADMIN_PORT: {admin_port}",
+		f"ADMIN_BIND_IP: {ADMIN_BIND_IP}",
 	]
 	write_lines_to_files(os.path.join(path, "CONFIG"), file_content)
 
@@ -98,7 +108,7 @@ print_green("> Setting up environment for AUTH...")
 auth_dir = os.path.join(GAMEDIR, "channels", "auth")
 os.makedirs(auth_dir)
 setup_links_game(auth_dir, "game_auth")
-generate_auth_config(auth_dir, 11000, 12000)
+generate_auth_config(auth_dir, 11000, 12000, 13000)
 
 ## Game Channel Setup
 
