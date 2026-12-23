@@ -29,6 +29,10 @@ priv_guild GOD
 horse_level GOD
 setskillother GOD
 advance GOD
+mob_aggresive GOD
+mon_coward GOD
+mob_map GOD
+polyitem GOD
 shutdown IMPLEMENTOR
 private IMPLEMENTOR
 use_item IMPLEMENTOR
