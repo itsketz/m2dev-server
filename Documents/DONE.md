@@ -1070,3 +1070,115 @@ Kurze Werte nur in der Laufzeitkopie (`CONFIG` Auth/Kern 1), danach entfernt (Ve
 - Test: GM-Testcharakter mit `AFFECT_HAIR` (Punkt 117/118/53) und Quest-Flag `hair.limit_time` in der Test-DB, `/hair`, Release und ASan/UBSan; Testzeilen danach entfernt.
 - Regression Release und ASan/UBSan (`db`, Auth, Kern 1–3): `flow2b`, `actions.py`, `t2d all` (51/51); **keine UBSan-Meldung**; LeakSanitizer meldet beim Beenden Lecks wie in früheren Läufen.
 - Nicht geprüft: `/costume` mit Mall-Bonus (über Item-Attribute nicht erreichbar: Attribute sind `APPLY_*`-Nummern → `[2a-20]`), Windows-/FreeBSD-Laufzeit.
+
+## Einzelauftrag `[2d-17]` — GM-Rechtedatei `CMD` wird geladen
+
+- **Durchgang / Zeit:** 1 · 23.12.2026, ca. 09:35–10:30 (Europe/Berlin)
+- **Auftrag (Projektinhaber):** „2d-17 lasse CMD aktiv gelten, passe an wir bauen ja später noch genau an unsere bedürfnissse um“ – `CMD` muss geladen werden; die vier Befehle ohne `CMD`-Zeile `mob_aggresive`, `mon_coward`, `mob_map`, `polyitem` bekommen `GOD` (wie `/mob`, `/item`); Feinanpassung später mit `[F-02]`.
+- **Modell / Rolle:** Claude Opus 5.5 · nur `[2d-17]`. Nicht angefasst: `[2d-12]`, `[2d-13]`, `[2a-20]`, `[2a-21]`, `[2b-14]`, F-12d.
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Kein `git stash`/`reset`. Client-Repos nicht berührt (kein Client-Gegenstück: Befehle und Pakete unverändert).
+- **Commits:** `src@f808435` (Code), `srv@3f9a5d3` (`CMD`), `srv` Vorlage `preset/gm.md` und Doku-Commits in beiden Repos (Spiegel identisch).
+
+### Änderungen
+| Stelle | Änderung |
+|---|---|
+| `src:src/game/config.cpp` Z. 362–440 (neu `LoadCommandPrivileges`), Aufruf Z. 1236 | liest zuerst `conf/CMD` (Pfad wie `conf/game.txt`, relativ zum Kern-/Auth-Ordner, in dem `install.py` `conf` → `share/conf` verknüpft), sonst `CMD` im Arbeitsordner (Rückfall für bestehende Einrichtungen). `syslog`: `CMD: loaded <datei> - N lines, M privileges set, K unknown` (auch auf stdout); liegt zusätzlich eine `CMD` im Arbeitsordner: `CMD: CMD in working directory ignored, conf/CMD is used`; keine Datei: `syserr` `CMD: neither conf/CMD nor CMD found - command privileges from code (cmd_info) apply` (nicht fatal). Syntax und Zeilenverhalten unverändert (Syntaxfehler → `exit(1)` wie bisher). |
+| `src:src/game/cmd.cpp` Z. 516–534, `cmd.h` Z. 19 | `interpreter_set_privilege` liefert `bool` (gesetzt/unbekannt) für die Zählung; Meldung `CMD: unknown command …` aus `[1e-06]` unverändert. |
+| `srv:share/conf/CMD` Z. 32–35 | `mob_aggresive GOD`, `mon_coward GOD`, `mob_map GOD`, `polyitem GOD` (nach `advance GOD`, Reihenfolge nach Rang wie in der Datei); übrige 48 Zeilen unverändert → 52 Zeilen. |
+| `srv:preset/gm.md` | Hinweis „wird nicht geladen“ ersetzt; Spalte „Heute“ geprüft (alle Befehlszeilen = Code + `CMD`), die vier Befehle auf `GOD` (Vorschlagsspalte SGM entsprechend „–“); Hinweis zu `WIZARD` (`[2d-19]`). |
+| `install.py` | **bewusst unverändert**: eine Lösung (Code liest `conf/CMD`); `conf/` ist in jedem Kern-/Auth-Ordner schon verknüpft (Windows: Junction), bestehende Installationen brauchen keinen neuen Lauf. |
+
+**Auth:** `game_auth` durchläuft dieselbe `config_init` und lädt `CMD` ebenfalls (Log 52/0); dort gibt es keine Charaktere und keine Chat-Befehle – ohne Wirkung, aber harmlos und einheitlich.
+
+### Rechtetabelle vorher / nachher
+„vorher“ = Stufe aus `cmd_info` (galt, weil `CMD` nie geladen wurde; Nachweis F-12a: 0 Zeilen „Setting command privilege“). „nachher gemessen“ = Zeilen „Setting command privilege: … -> N“ im `syslog` von Kern 1 (Release; ASan/UBSan, Auth und Kern 2/3 identisch: je 52, 0 unbekannt). Alle anderen 156 Befehle behalten ihre Code-Stufe.
+
+| Befehl | vorher wirksam (Code `cmd_info`) | `CMD` | nachher wirksam (gemessen) | Änderung für GMs |
+|---|---|---|---|---|
+| `notice` | HIGH_WIZARD | LOW_WIZARD | LOW_WIZARD | lockerer |
+| `invisible` | LOW_WIZARD | WIZARD | WIZARD | strenger |
+| `warp` | LOW_WIZARD | WIZARD | WIZARD | strenger |
+| `polymorph` | LOW_WIZARD | WIZARD | WIZARD | strenger |
+| `transfer` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `priv_empire` | HIGH_WIZARD | HIGH_WIZARD | HIGH_WIZARD | – |
+| `purge` | WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `kill` | HIGH_WIZARD | HIGH_WIZARD | HIGH_WIZARD | – |
+| `ipurge` | HIGH_WIZARD | HIGH_WIZARD | HIGH_WIZARD | – |
+| `dc` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `who` | IMPLEMENTOR | HIGH_WIZARD | HIGH_WIZARD | lockerer |
+| `user` | HIGH_WIZARD | HIGH_WIZARD | HIGH_WIZARD | – |
+| `setskill` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `level` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `stun` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `slow` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `pull_monster` | LOW_WIZARD | HIGH_WIZARD | HIGH_WIZARD | strenger |
+| `item` | GOD | GOD | GOD | – |
+| `mob` | HIGH_WIZARD | GOD | GOD | strenger |
+| `set` | IMPLEMENTOR | GOD | GOD | lockerer |
+| `weaken` | GOD | GOD | GOD | – |
+| `full_set` | LOW_WIZARD | GOD | GOD | strenger |
+| `item_full_set` | LOW_WIZARD | GOD | GOD | strenger |
+| `attr_full_set` | LOW_WIZARD | GOD | GOD | strenger |
+| `all_skill_master` | LOW_WIZARD | GOD | GOD | strenger |
+| `group` | HIGH_WIZARD | GOD | GOD | strenger |
+| `grrandom` | HIGH_WIZARD | GOD | GOD | strenger |
+| `priv_guild` | HIGH_WIZARD | GOD | GOD | strenger |
+| `horse_level` | HIGH_WIZARD | GOD | GOD | strenger |
+| `setskillother` | HIGH_WIZARD | GOD | GOD | strenger |
+| `advance` | GOD | GOD | GOD | – |
+| `mob_aggresive` | HIGH_WIZARD | GOD | GOD | strenger (neu in CMD) |
+| `mon_coward` | HIGH_WIZARD | GOD | GOD | strenger (neu in CMD) |
+| `mob_map` | HIGH_WIZARD | GOD | GOD | strenger (neu in CMD) |
+| `polyitem` | HIGH_WIZARD | GOD | GOD | strenger (neu in CMD) |
+| `shutdown` | HIGH_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `private` | IMPLEMENTOR | IMPLEMENTOR | IMPLEMENTOR | – |
+| `use_item` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `tdex` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `tstr` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `tint` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `tcon` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `mob_ld` | HIGH_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `setqf` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `delqf` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `effect` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `getqf` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `affect_remove` | LOW_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `reset_subskill` | HIGH_WIZARD | IMPLEMENTOR | IMPLEMENTOR | strenger |
+| `reload` | IMPLEMENTOR | IMPLEMENTOR | IMPLEMENTOR | – |
+| `saveati` | IMPLEMENTOR | IMPLEMENTOR | IMPLEMENTOR | – |
+| `flush` | IMPLEMENTOR | IMPLEMENTOR | IMPLEMENTOR | – |
+Summe: **38 strenger** (34 bisherige + 4 neue Zeilen), **3 lockerer** (`notice`, `who`, `set`), **11 gleich**.
+
+**Je Rang (Code → `CMD`):** `LOW_WIZARD` verliert 24 Befehle (`invisible`, `warp`, `polymorph`, `transfer`, `dc`, `setskill`, `level`, `stun`, `slow`, `pull_monster`, `full_set`, `item_full_set`, `attr_full_set`, `all_skill_master`, `use_item`, `tdex`, `tstr`, `tint`, `tcon`, `setqf`, `delqf`, `effect`, `getqf`, `affect_remove`), gewinnt `notice`; `WIZARD` verliert 22 (wie `LOW_WIZARD` ohne `invisible`/`warp`/`polymorph`, dazu `purge`), gewinnt `notice`; `HIGH_WIZARD` verliert 27 (`mob`, `full_set`, `item_full_set`, `attr_full_set`, `all_skill_master`, `group`, `grrandom`, `priv_guild`, `horse_level`, `setskillother`, `mob_aggresive`, `mon_coward`, `mob_map`, `polyitem`, `shutdown`, `use_item`, `tdex`, `tstr`, `tint`, `tcon`, `mob_ld`, `setqf`, `delqf`, `effect`, `getqf`, `affect_remove`, `reset_subskill`), gewinnt `who`; `GOD` verliert 13 (`shutdown`, `use_item`, `tdex`, `tstr`, `tint`, `tcon`, `mob_ld`, `setqf`, `delqf`, `effect`, `getqf`, `affect_remove`, `reset_subskill`), gewinnt `who`, `set`; `IMPLEMENTOR` unverändert.
+
+### Verifikation
+- **Builds:** Release und ASan/UBSan lokal (clang 18) ohne Warnung. **CI** `build` Lauf **51292919119** (`f808435`): FreeBSD/clang 23 und Windows/MSVC **grün**; Warnungen gegenüber Lauf 51287329749 (ohne Zeilennummern verglichen) **identisch** (clang 0; MSVC 399 eindeutige Stellen in beiden Läufen; die 9 Meldungen in `config.cpp` sind die bekannten C4456 aus `config_init`, nur um 86 Zeilen verschoben).
+- **Laden (Laufzeitkopie wie `install.py`, `conf` → `share/conf`):** Auth, Kern 1–3 je `CMD: loaded conf/CMD - 52 lines, 52 privileges set, 0 unknown`, 0 Meldungen „CMD: unknown“ (Release und ASan). Fallunterscheidung (Kern 1, Release): beide Dateien → `conf/CMD` + Hinweis „ignored“; nur `CMD` im Kernordner → `CMD: loaded CMD - 52 …`; keine → `syserr`-Warnung, 0 gesetzte Stufen, Kern läuft.
+- **Wirksame Stufen gemessen** (GM-Testcharakter, Rang über `common.gmlist` der Test-DB, Kern 1 je Rang neu gestartet; „erlaubt“ = Zeile `COMMAND: …` im `syslog`, sonst abgelehnt):
+
+| Befehl | `LOW_WIZARD` | `WIZARD`¹ | `HIGH_WIZARD` | `GOD` | `IMPLEMENTOR` |
+|---|---|---|---|---|---|
+| `/notice` | ja | ja | ja | ja | ja |
+| `/warp` | **nein** | **ja** | ja | ja | ja |
+| `/invisible` | – | ja | – | – | – |
+| `/who` | nein | nein | ja | ja | ja |
+| `/setqf` | **nein** | nein | nein | nein | ja |
+| `/full_set` | nein | nein | nein | ja | ja |
+| `/mob_map` | nein | nein | **nein** | **ja** | ja |
+| `/polyitem`, `/mob_aggresive`, `/mon_coward` | nein | nein | nein | ja | ja |
+| `/shutdown` | nein | nein | **nein** | nein | **ja** (am Ende ausgeführt: „Accept shutdown command“, Kern beendet) |
+
+¹ `WIZARD` nur mit vorübergehend erweiterter Spalte `gmlist.mAuthority` (Test-DB, danach zurückgesetzt) prüfbar → `[2d-19]`.
+  Gegenprobe **vorher** (ohne `CMD`, entspricht dem alten Stand): `LOW_WIZARD` → `/setqf`, `/warp`, `/full_set` erlaubt, `/notice` abgelehnt; `HIGH_WIZARD` → `/shutdown` (ausgeführt), `/mob_map`, `/polyitem`, `/setqf`, `/full_set` erlaubt, `/who` abgelehnt.
+- **Regression** Release und ASan/UBSan (`db`, Auth, Kern 1–3): `flow2b` (beide Kartenwechsel am Ziel), `actions.py` 65 Befehle ohne Framing-Fehler – **keiner abgelehnt** (alle 56 verschiedenen Befehlsnamen mit `COMMAND`-Zeile; der Testcharakter ist `IMPLEMENTOR`, Rang nicht geändert), **`t2d all` 51/51**, **`t2d16` 15/15**, sauberer Stopp; `syserr` Release = ASan (bis auf Prozessnummer und Zufallsadresse des P2P-Abweisungstests). ASan/UBSan: keine Laufzeitmeldung; LeakSanitizer beim Beenden wie bisher (Kerne/Auth je 12.814 B/435, `db` 1.984 B/30).
+- **Nicht geprüft:** Laufzeit unter Windows/FreeBSD (nur CI-Build; Windows nutzt für `conf` eine Junction, `fopen("conf/CMD")` gleich).
+
+### Hinweise für den Live-Server
+- Nach dem Tausch von `game` gelten die `CMD`-Stufen sofort; im `syslog` jedes Kerns `CMD: loaded conf/CMD - 52 lines, 52 privileges set, 0 unknown` prüfen. GMs verlieren Rechte (Liste oben, ⚑).
+- Eine früher von Hand in einen Kernordner gelegte `CMD` wird ignoriert, solange `conf/CMD` existiert (Hinweis im `syslog`).
+- `CMD` darf keine Leerzeile und nur die Ränge `LOW_WIZARD`, `WIZARD`, `HIGH_WIZARD`, `GOD`, `IMPLEMENTOR`, `DISABLE` enthalten – sonst beendet sich `game` beim Start (Verhalten unverändert, wirkte bisher nur nicht).
+- Rang `WIZARD` ist über `gmlist` nicht vergebbar (`[2d-19]`) – `/warp`, `/invisible`, `/polymorph` damit praktisch ab `HIGH_WIZARD`.
+
+### Testumgebung
+- Test-DB: `common.gmlist` vor dem Test gesichert; Rang des Testcharakters nur vorübergehend geändert, Spalte nur vorübergehend erweitert – danach Tabelle aus der Sicherung zurückgespielt (Dump identisch, Testcharakter wieder `IMPLEMENTOR`). Charakterzustand des Testcharakters durch die GM-Befehle verändert wie bei jedem `actions.py`-Lauf.
+- Laufzeitkopie: `share/conf/CMD` = Repo-Stand (52 Zeilen), keine `CMD` in Kernordnern. Rohdaten und Hilfsskripte (`/tmp/2d17`: `lvl.py`, `core1.sh`, `reg.sh`, `table.py`, Läufe `reg_rel`, `reg_asan`, `levels_*.txt`, `ci/`) nur in der Arbeitsumgebung.

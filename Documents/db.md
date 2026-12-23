@@ -92,5 +92,6 @@
 | `[3d-09]` / `[5c-03]` | Engines vereinheitlichen (InnoDB): Teil A (`common`/`player`) 3d, Teil B (`log`) 5c | umgesetzt; bestehende DBs: Migrationsskripte ausführen – Projektinhaber |
 | `[5c-14]` | Log-Schreiblast auf InnoDB bei sehr vielen Logzeilen | beobachten, bei Bedarf Einstellung/Code |
 | `[2b-12]` | `loginlog2.is_gm` immer 0, Proto-Spiegel abgeschnitten | erledigt (F-12a + Nachtrag); bestehende DBs: Migration `f12a_proto_namen_64.sql` – Projektinhaber |
-| `[2d-17]` | GM-Rechtedatei `CMD` wird nicht geladen | offen, Freigabe Projektinhaber |
+| `[2d-17]` | GM-Rechtedatei `CMD` wird nicht geladen | erledigt (23.12.2026), `conf/CMD` wird gelesen |
+| `[2d-19]` | `gmlist.mAuthority` ohne Rang `WIZARD` | offen, Entscheidung Projektinhaber (mit `[F-02]`) |
 | – | Backup-Konzept, Log-Aufbewahrung | vor dem Live-Betrieb einrichten |

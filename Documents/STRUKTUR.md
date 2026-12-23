@@ -180,7 +180,7 @@ m2dev-server/
 │                         migration/1e_unused_tables_columns.sql (für bestehende DBs), migration/3d_engine_innodb_VORSCHLAG.sql (Entwurf, nicht angewendet), migration/f12a_proto_namen_64.sql (Proto-Namen 64 Zeichen)
 └── share/
     ├── bin/              (leer im Repo) Ziel für game, db, qc
-    ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang; wird nur als `CMD` im Kernordner gelesen, dort derzeit nicht verknüpft → `[2d-17]`), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)
+    ├── conf/             game.txt, db.txt, CMD (GM-Befehle → Rang; `game` liest `conf/CMD`, Rückfall `CMD` im Kernordner, Log „CMD: loaded …“ – `[2d-17]`), item_proto.txt, mob_proto.txt, *_names[_xx].txt (14 Sprachen)
     ├── data/             Server-seitige Bewegungs-/Animationsdaten (pc, pc2, monster, dungeon, mob_spawn, DTA, easterevent) – 27 MB
     ├── mark/             default_mark.jpg (Gildenlogo)
     └── locale/english/
