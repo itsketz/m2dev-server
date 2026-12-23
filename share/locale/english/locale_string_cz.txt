@@ -905,10 +905,10 @@
 "Zku쉋nost %d%%";
 
 "아이템 드롭율 %.1f배";
-"Šance nalézt předmět %. 1f";
+"Šance nalézt předmět %.1f";
 
 "돈 드롭율 %.1f배";
-"Šance nalézt Yangy %. 1f";
+"Šance nalézt Yangy %.1f";
 
 "최대 생명력 +%d%%";
 "Horní limit životní energie +%d%%";

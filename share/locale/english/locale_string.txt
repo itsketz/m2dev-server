@@ -905,10 +905,10 @@
 "Experience %d%%";
 
 "아이템 드롭율 %.1f배";
-"Chance to find an Item %. 1f";
+"Chance to find an Item %.1f";
 
 "돈 드롭율 %.1f배";
-"Chance to find Yang %. 1f";
+"Chance to find Yang %.1f";
 
 "최대 생명력 +%d%%";
 "Maximum Energy +%d%%";

@@ -905,10 +905,10 @@
 "Tecrübe %%%d";
 
 "아이템 드롭율 %.1f배";
-"Nesne bulma oranı %. 1f";
+"Nesne bulma oranı %.1f";
 
 "돈 드롭율 %.1f배";
-"Yang bulma şansı %. 1f";
+"Yang bulma şansı %.1f";
 
 "최대 생명력 +%d%%";
 "Enerji üst sınırı +%%%d";

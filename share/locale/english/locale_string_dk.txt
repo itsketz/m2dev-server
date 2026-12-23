@@ -905,10 +905,10 @@
 "Erfaring %d%%";
 
 "아이템 드롭율 %.1f배";
-"Sandsynlighed for at finde en genstand %. 1f";
+"Sandsynlighed for at finde en genstand %.1f";
 
 "돈 드롭율 %.1f배";
-"Sandsynlighed for at finde Yang %. 1f";
+"Sandsynlighed for at finde Yang %.1f";
 
 "최대 생명력 +%d%%";
 "Maksimalt liv +%d%%";

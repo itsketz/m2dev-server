@@ -905,10 +905,10 @@
 "Tapasztalat %d%%";
 
 "아이템 드롭율 %.1f배";
-"Esély egy tárgy találására %. 1f";
+"Esély egy tárgy találására %.1f";
 
 "돈 드롭율 %.1f배";
-"Esély Yang találására %. 1f";
+"Esély Yang találására %.1f";
 
 "최대 생명력 +%d%%";
 "Maximális élet +%d%%";
