@@ -11,6 +11,7 @@
 > Ergänzt 22.12.2026 (Schritt 5c): ereignisgesteuerte Hauptschleife (`MAINLOOP_EVENT_WAIT`), `fdwatch`-Regeln, Quest-Speichern, `log`-Datenbank auf InnoDB → Kap. 4.2, 4.4, 4.9, 5; Datenbank-Details in `db.md`.
 > Ergänzt 22.12.2026 (`[F-12a]`): tote Dateien entfernt (`buildtool/`, `db/Lock.*`, `libsql/Semaphore.*`, `game/profiler.h`), Admin-Befehl `PROFILE` entfernt, Proto-Neuladen (`/reload p`) → Kap. 3.1, 4.2, 4.5, 4.7, 5.
 > Ergänzt 22./23.12.2026 (`[F-12c]`): geordnetes Beenden unter Windows (Konsolen-Handler, `start.py`/`stop.py`) → Kap. 4.1; SQL-Ergebnisse zwischen den Pulsen (`libthecore/wakeup.*`, `MAINLOOP_SQL_WAKE`) → Kap. 4.2; Phasen-Zeitlimits (`AUTH_PHASE_TIMEOUT`, `LOGIN_PHASE_TIMEOUT`, `SELECT_PHASE_TIMEOUT`) → Kap. 4.7.
+> Ergänzt 23.12.2026 (`[F-12d]`): Lastverhalten (Belastungsläufe bis 500 Clients, Speicher/Ereignisse/Warteschlangen stabil) und Kosten von `/reload q`/`/reload p` im Betrieb → Kap. 4.5, 5.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -263,6 +264,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - Karten werden aus `locale/<land>/map/index` + `MAP_ALLOW` geladen (`SECTREE_MANAGER`); Begehbarkeit aus `server_attr` (LZO, je Sektor 128×128 Zellen à 4 Byte, Bits: Block 1, Wasser 2, Kein-PvP 4, Objekt 128).
 - Monster/NPCs: `regen.txt`/`npc.txt` je Karte, Gruppen aus `group*.txt`, Werte aus `mob_proto` (über DB-Boot).
 - **Proto-Neuladen `/reload p`** (seit `[F-12a]`, `[4a-17]`): `db` liest Skill-/Item-/Mob-Protos neu und schickt sie an alle Kerne (`DG::RELOAD_PROTO`). Ein `CMob` wird nie freigegeben oder ersetzt, solange der Kern läuft (`CMobManager::m_map_pkMobStorage`): vorhandene Vnums werden an Ort und Stelle aktualisiert (lebende NPCs sehen die neuen Werte sofort, Stufe/HP erst beim Neuerscheinen), neue Vnums kommen dazu, entfernte bleiben nur für lebende NPCs erhalten (kein neues Erscheinen). Items werden wie bisher neu gebunden; Items, deren Vnum entfernt wurde, behalten ihre alten Daten (`ITEM_MANAGER::m_map_retiredProto`, `syserr` je Vnum). Bewegungsdaten (`CMotionManager::Build`) und Gruppen (`group*.txt`) werden ohne Leck neu geladen. Speicher gemessen (Kern 1, Release): vorher +5,2 MB je Neuladen, nachher ab dem ersten Neuladen gleichbleibend.
+- **Kosten im Betrieb** (gemessen in `[F-12d]`, `[5c-15]`): `/reload q` hält den Kern, auf dem es läuft, ~1,4 s an (alle Spieler dieses Kerns stehen); `/reload p` ~0,24 s je Kern, in der `db` ~6.900 Spiegel-`REPLACE` über die Spieler-Verbindung (Speichern wartet bis 0,6 s).
 - Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern.
 
 ### 4.6 Quest-System
@@ -395,6 +397,7 @@ Kurzfassung – alle Punkte mit Fundstelle in `Documents/TODO.md`.
 | DDoS/Sicherheit | ~~P2P-Port ohne Absender-Prüfung `[2d-02]`, kein Limit je IP/Paket-Rate `[2d-01]`/`[2d-03]`, offene Frames `[2d-08]`, Admin-Schnittstelle offen/Standardpasswort `[2d-07]`~~ behoben in 2d (Kap. 4.7); ~~Admin-Zeilen unverschlüsselt, `DELETE_AWARDID` nur per IP `[2d-12]`~~ eigener Admin-Port nur `127.0.0.1` mit Passwortpflicht (`[2d-12]`, Kap. 4.7); offen: P2P nur adressbasiert `[2d-13]`, Klartext-Zugangsdaten setzen `[2d-05]` (Projektinhaber); Passwort-Hash MySQL-`PASSWORD()` `[3b-03]` |
 | Leaks | ~~wachsende Tabellen/Ereignisse je Login, Spam-Liste alle 10 min, `/reload q` mit offenem Dialog~~ behoben in 4a (`[4a-07]`–`[4a-16]`); Exit-Rest beim Beenden nur noch ~13 KB je Kern; `/reload p` `[4a-17]` behoben in `[F-12a]` |
 | Start/Performance | Text-Protos bei jedem DB-Start `[5b-01]`; Single-Thread-Loop, Windows `select` mit 64 Sockets `[5b-02]`; gemessen in 5a: Puls-gebundene Netzwerkschleife `[5c-05]` (**behoben in 5c**), Log-Menge beim Start `[5b-03]`, Karten-/Drop-/Quest-Laden `[5b-04]`–`[5b-07]` (5b); offen: SQL-Ergebnisse am Puls `[5c-13]`, Log-Schreiblast InnoDB `[5c-14]` |
+| Last (seit `[F-12d]`) | Release 63,6 min mit 250 Clients: RSS je Kern +1,7…3,1 MB/h (Caches/Monster-Zustände, begrenzt), `event.queue_size`, SQL-Warteschlangen, fds, Threads konstant, Puls-Verzug p95 = 1; 500 Clients gleichzeitig ohne Fehler (Grenze war die Client-Simulation). Abstürze `[2a-20]` (`/costume`), `[2a-23]` (`/weaken` nach `GC::WARP`) und UB `[2a-22]` behoben; Hinweise `/reload` `[5c-15]` |
 
 ---
 

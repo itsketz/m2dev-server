@@ -1237,3 +1237,102 @@ Summe: **38 strenger** (34 bisherige + 4 neue Zeilen), **3 lockerer** (`notice`,
 
 ### Testumgebung
 - Laufzeitkopie: `CONFIG`-Dateien vorher gesichert und nach jedem Lauf zurückgesetzt (`/tmp/2d12/cfg.sh off`, mit Sicherung verglichen); `game.txt` nur für die Variante „`ADMIN_PORT` in `game.txt`“ vorübergehend um eine Zeile ergänzt und aus der Sicherung zurückgespielt. Testpasswort nur in der Laufzeitkopie, nicht im Repo, nicht in Logs. Werkzeuge und Rohdaten (`/tmp/2d12`: `tadmin.py`, `tadmin_probe.py`, `reg.sh`, `extra.sh`, `cfg.sh`, Läufe `reg_rel_on/off`, `reg_asan_on/off`, `extra_server*`, `asan_final`, `ci/`) nur in der Arbeitsumgebung.
+
+## `[F-12d]` — Lange Belastungsläufe
+
+- **Durchgang / Zeit:** 1 (nach einem Neustart der Arbeitsumgebung um ca. 15:40 fortgesetzt) · 23.12.2026, ca. 11:10–16:47 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (wie im Plan) · Lastläufe Release/ASan+UBSan/TSan, Fuzzing aller Phasen und des Admin-Ports, dazu die freigegebenen Einträge `[2a-22]` und `[2a-20]`. Nicht angefasst (Entscheidung Projektinhaber/später): `[2a-21]`, `[2a-18]`, `[2c-14]`, `[2d-18]`, `[2d-19]`, `[2b-14]`, `[2d-13]`, Features.
+- **Branch-Prüfung vorher/nachher:** beide Server-Repos auf `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, lokal und auf `origin`). Kein `git stash`, kein `reset`. Client-Repos nicht benötigt (kein Client-Gegenstück: Drahtformat unverändert).
+- **Commits (`src`):** `45b5a61` `[2a-22]`; `b5c0d80` `[2a-20]`; `e40ccba` `[2a-23]` (`/weaken`, neu); `76dda0b` `[2a-22]` Nachtrag (ohne zusätzliches `return`, MSVC-Warnung); Doku-Commit. **(`srv`):** nur Doku-Spiegel.
+
+### Testaufbau
+- **Rechner:** Linux, 2 CPU-Kerne, 8 GB RAM, kein Swap; MariaDB 10.11 lokal; `db` + Auth + Kanal 1 Kern 1–3 (Reich 1/2/3), 60 Pulse/s; Release-, ASan/UBSan- und TSan-Build (clang 18, Flags nur im CMake-Cache).
+- **Laufzeitkopie** (nur Arbeitsumgebung, danach aus der Sicherung zurückgespielt, Vergleich gleich): `ADMIN_PORT` wie `install.py` (13000 / 13011–13013, `127.0.0.1`), `CONNECT_LIMIT_EXEMPT_IP: 127.0.0.1` (Lastclients), `PERF_LOG: 60` (Kerne/Auth) bzw. `PERF_LOG = 60` (`db`). Fuzzer kommen von `127.0.0.2`/`127.0.0.3` und unterliegen damit allen NETGUARD-Grenzen.
+- **Testkonten:** 500 Konten `f12d001`–`f12d500` + 3 Fuzz-Konten, Charaktere beim ersten Login vom Client angelegt (Reich = Nummer mod 3 + 1 → gleichmäßig auf Kern 1–3), `f12d001`–`f12d024` als `HIGH_WIZARD` in `common.gmlist` (für `/warp`). Zufallspasswort nur in der Arbeitsumgebung (Datei mit Rechten 600), nie ausgegeben. Test-DB vorher gesichert (`mysqldump`) und am Ende vollständig zurückgespielt.
+- **Werkzeuge** (Arbeitsumgebung `/tmp/f12d`, nicht im Repo; aufgebaut auf `m2client.py`, `load.py`, `flow2b.py`, `fuzz.py`, `tadmin.py`):
+  - `bots.py` – je Prozess 40 Clients (Threads, `TCP_NODELAY` wie der Client): Auth → Kern-Login → Charakter anlegen/auswählen (Port aus `LOGIN_SUCCESS4` wie der Client) → im Spiel 20–240 s gemischte Aktionen (Bewegung, Chat, Flüstern, Angriff auf Mobs in Sicht, Party-Einladung/-Antwort/-Austritt, Handel starten/annehmen/abbrechen, NPC-Laden öffnen + Kauf, Quest-Dialoge mit zufälligen Antworten, Item-Benutzung, `CHARGE_GSP`), GM-Bots `/warp` zwischen Kern 1–3 mit Neuverbindung; Abbrüche in **jeder** Phase (vor dem Handshake, nach `LOGIN3`, nach `LOGIN2`, nach Auswahl, nach `ENTERGAME`, im Spiel per RST, nach `GC::WARP` ohne Neuverbindung), Abmelden zu 30 % per RST. Statistik je Minute (Zähler, Fehler, Latenzen Auth/Anmeldung/Kartenwechsel).
+  - `gm.py` – KiTest (IMPLEMENTOR) im Dauerbetrieb: 37 GM-Befehle zufällig (`/mob`, `/purge`, `/item`, `/costume`, `/state`, `/notice`, `/weaken`, `/polymorph`, `/horse_*`, `/eventflag` …), Gildenpakete in `KiGuild` (`CHARGE_GSP` auch mit Überlaufwerten, Kommentare), Kartenwechsel wie der Client, teils mit Befehlen im Fenster nach `GC::WARP`; **`/reload q` und `/reload p` alle 5 min** (TSan-Teil C alle 100 s).
+  - `adm.py` – Admin-Port 13000/13011–13013: `IS_SERVER_UP`, Passwort + `USER_COUNT`, `CHECK_P2P_CONNECTIONS`, falsches Passwort, Befehl ohne Passwort, Spielport nur `IS_SERVER_UP`; jede Antwort wird gegen das erwartete Verhalten aus `[2d-12]` geprüft.
+  - `fuzz2.py` – Fuzzer für Handshake, Auth, Login, Charakterauswahl, Spiel und Admin-Port: gültiger Header + Zufallsinhalt (teils mit Überhang bis 900 Byte), Länge < 4, zu kurz für die Struktur, zu lang/unvollständig/65535, unbekannte Header, mehrere Frames je Sendung, reiner Müll, Admin-Port mit Text bis 1.100 Byte und Nicht-`TEXT`-Paketen; 30 % der Sitzungen enden per RST; nach jeder Sitzung Lebendprüfung aller 5 Prozesse, das letzte Sitzungsprotokoll wird bei Ausfall gesichert.
+  - `mon.py` (alle 10 s RSS, fds, CPU, Threads je Prozess + Verbindungen), `soak.sh`/`fzcamp.sh`/`stopload.sh`/`tsan.sh` (Abläufe), `eval.py`/`trend.py`/`perf.py` (Auswertung), `repro.py` (Nachstellen der Funde), `reg.sh` (Regression).
+
+### Wie viele Clients trägt der Rechner? (Release, je 4–5 min, alle Aktionen + GM + Admin + Fuzzer)
+| Clients gleichzeitig | Server + MariaDB CPU (von 200 %) | Auth Ø | Anmeldung Ø / max | Kartenwechsel Ø | Fehler | Puls-Verzug (p95) |
+|---|---|---|---|---|---|---|
+| 150 | ca. 22 % | 1,7 ms | 48 ms / 88 ms | – ¹ | 0 | 1 |
+| 300 | ca. 45 % | 2,7 ms | 62 ms / 574 ms | 56 ms | 0 | 1 |
+| 496 (500 gestartet) | ca. 67 % | 45 ms | 565 ms / 4,4 s | 343 ms | 0 | 1 |
+
+¹ Messfehler im Werkzeug (Wartezeit 0,2 s mitgezählt), danach behoben.
+Bewertung: Bei 500 Clients ist der Rechner ausgelastet – die simulierten Clients (Python, Load 60+) brauchen den Rest der zwei Kerne, die Latenzen steigen deshalb; die Server selbst bleiben im Takt (`tick.pulses_per_loop` p95 = 1). **Für die Dauerläufe gewählt: 250 Clients (Release), 150/100 (ASan), 30 (TSan, Speichergrenze).** 300 Clients liefen ohne Einbußen.
+
+### Lauf 1 – Release, 63,6 min, 250 Clients (2 Abschnitte à 30 min ohne Neustart)
+| Prozess | RSS Start → Ende (MB) | Steigung (ab 5. min) | fds | CPU (eines Kerns) | Threads |
+|---|---|---|---|---|---|
+| `db` | 42,8 → 50,6 | 2,6 MB/h (Cache füllt sich: `item_entries` 1.302 → 1.525, `player_entries` 172 → 253, ab ca. 15 min konstant) | 24 | 0,9 % | 11 |
+| Auth | 21,1 → 21,4 | 0,2 MB/h | 15–16 | 1,3 % | 5 |
+| Kern 1 | 545,5 → 551,0 | 3,1 MB/h | 39–111 (je nach Verbindungen) | 10,4 % | 6 |
+| Kern 2 | 527,7 → 531,7 | 1,7 MB/h | 39–111 | 10,1 % | 6 |
+| Kern 3 | 428,8 → 434,7 | 3,0 MB/h | 44–107 | 10,5 % | 6 |
+| MariaDB | 136,2 → 145,2 | 8,3 MB/h (Pufferpool) | 134 | 2,3 % | 43 |
+
+- **Durchsatz:** 6.950 Sitzungen ohne Abbruch durch den Server bis auf 6 („closed by server“ bei gezielten Abbruchtests), 5.469 Kartenwechsel (alle 9 Kern-Kombinationen), 1.457 Abbrüche in allen Phasen, 2.059 RST-Abmeldungen; ~844.000 Bewegungen, 187.000 Chat, 94.000 Flüstern, 126.000 Angriffe, 54.000 Handel- und 54.000 Party-Anfragen, 6.300 Ladenkäufe, 43.000 Quest-Klicks; GM 2.622 Befehle, 234 Kartenwechsel, je 10× `/reload q` und `/reload p`; Admin-Port 1.130 Prüfungen **alle wie erwartet**; Fuzzer 276.594 Frames in 14.290 Sitzungen.
+- **Latenzen** (Mittel, je Abschnitt): Auth 2,2–2,3 ms, Anmeldung bis im Spiel 51,5–51,8 ms, Kartenwechsel 49,1–49,5 ms. Höchstwerte (Anmeldung 0,57/1,05 s, Kartenwechsel 1,4/1,7 s) fallen in die Minuten mit `/reload q` bzw. `/reload p` (siehe Beobachtungen).
+- **Server-Innenwerte** (`PERF`, erstes → letztes Viertel): `tick.pulses_per_loop` Mittel 1 durchgehend; `event.queue_size` Kern 1 9.095 → 9.104, Kern 2 8.099 → 8.107, Kern 3 6.533 → 6.484, Auth 808 → 869 (**kein Wachstum**); `sql.player`/`sql.log.queue_depth` der Kerne Mittel 1, Maximum 3–9; `login.db_login_by_key` Mittel 1,5–1,7 ms. `tick.work` steigt von 0,6 auf 0,8–0,9 ms je Puls (Anteil `CHARACTER_MANAGER::Update`): die Clients laufen per Zufallsweg vom Dorf weg (nach 1 h Ø 60–80 m, bis 330 m) und wecken dabei mehr Monster-Zustandsmaschinen; die Zahl der Monster bleibt gleich (`/get_mob_count` nach dem Lauf 2.911/2.841/2.874, frisch gestartet 2.925/2.842/2.861) → begrenzt, kein Leck.
+- **`syserr`:** nur erwartete Meldungen (Fuzzer: unbekannte Header/Längen, NETGUARD; Clients: Quest-Antworten außerhalb des Bereichs, `PARTY Remove - Cannot find [0]` in der `db` durch `PARTY_REMOVE` mit PID 0, fehlende Übersetzungen `[2b-14]`). **Kein Absturz, kein Hänger.**
+- **Beenden mit 250 Spielern online** (`stopt.sh`, SIGTERM): Kerne 2,6–2,8 s, Auth 1,8 s, `db` 2,0 s; `persist.py` (Stufe, Yang, 9 neue Items, Ereignis-Flag kurz vor dem Stopp) **vollständig in MariaDB**. (Erster Versuch: Item fehlte, weil KiTests Inventar nach den GM-Läufen voll war – Testartefakt, Inventar geleert, Wiederholung OK.)
+
+### Lauf 2 – ASan + UBSan, 51,3 min (26,4 min mit 150 Clients + 24,9 min mit 100 Clients und 4 Fuzzern)
+- Gleiche Mischung wie Release, dazu im zweiten Abschnitt 3 zusätzliche Fuzzer (je eigener Seed) – **ASan-Fuzzing gesamt 461.492 Frames in 18.548 Sitzungen**; Clients: 2.923 Sitzungen, 4.563 Kartenwechsel, 661 Abbrüche; GM 2.179 Befehle, je 8× `/reload q`/`p`; Admin-Port 929 Prüfungen alle wie erwartet.
+- **Keine ASan- und keine UBSan-Meldung** (nach den Fixes unten). Puls-Verzug p95 = 1; RSS unter ASan nicht aussagekräftig (Quarantäne), fds/Threads konstant.
+- **LeakSanitizer beim Beenden:** Kerne und Auth je **12.814 B / 435** (= bekannter Grundstock, unverändert gegenüber F-12c), `db` 120.928 B / 972: Wurzeln nur `QUERY_AUTH_LOGIN` (`CLoginData`, 161 Objekte) und `InsertLogoutPlayer` (`TLogoutPlayer`, 104) – Einträge der Login-/Logout-Tabellen, die beim Beenden nicht freigegeben werden; **je Konto ein Eintrag** (161 ≈ Zahl der benutzten Konten bei > 3.000 Anmeldungen), also begrenzt und kein Laufzeitleck (bisher 2.032 B / 33 bei 33 Konten). `[4a-20]` (`CreateLoginKey`) trat diesmal nicht auf (Stopp > 2 min nach der letzten Anmeldung).
+
+### Lauf 3 – ThreadSanitizer (`db`, Auth, Kern 1–3), 25,5 min in 4 Teilen + 11 min Erstversuch
+| Teil | Dauer | Clients | Inhalt | TSan |
+|---|---|---|---|---|
+| Erstversuch | 11 min | 80 | Last ohne GM + MariaDB-Ausfall 18 s | keine Meldung; danach Kern 1 ohne Meldung beendet (14:43), Speicher des Rechners mit 3 TSan-Kernen (je ~2 GB) erschöpft – vermutlich OOM (Protokoll durch Neustart der Arbeitsumgebung verloren), Abschnitt verworfen |
+| A | 7 min | 30 | Last + Fuzzer + Admin, **MariaDB-Ausfall 18 s** (`outage.py`) | keine |
+| B | 7 min | 30 | Last + GM-Client + Fuzzer + Admin | keine |
+| C | 5,5 min | 30 | wie B, `/reload q`/`p` alle 100 s (3×/2×) | keine |
+| D | 3,5 min | 30 | Last, dann **geordnetes Beenden mit 30 Spielern online** + `persist.py` | keine |
+
+- Ausfall unter TSan: CPU im Ausfall 0,8–3,8 %, Ereignis-Flag sofort nach Wiederkehr in der DB, Sitzung lebt; Anmeldungen warten während des Ausfalls (max. 14,8 s), 4 Client-Zeitüberschreitungen, danach normal.
+- Beenden (Teil D): Kerne 2,8–3,8 s, Auth 1,8 s, `db` 1,9 s, Persistenz **OK**.
+
+### Funde und Fixes
+| Eintrag | Befund (Beleg) | Fix | Vorher → nachher |
+|---|---|---|---|
+| `[2a-22]` | UBSan: `input_main.cpp:2909:25: runtime error: signed integer overflow: 30000000 * 100 cannot be represented in type 'int'` in `CInputMain::GuildSub_ChargeGSP` (nachgestellt: Gildenmeister KiTest sendet `CHARGE_GSP` mit 30.000.000 / `INT_MAX`) | `offer` wird vor der Multiplikation auf `0 … INT_MAX/100` geprüft, ungültig → gleiche Meldung „zu wenig Geld“ wie bisher (`src:src/game/input_main.cpp` Z. 2910–2914); gültige Werte unverändert (`CGuild::ChargeSP` rechnet danach ohne Überlauf). Nachtrag `76dda0b`: ohne zusätzliches `return` (sonst MSVC C4267 +1) | UBSan-Meldung → keine (`repro.py gsp`; der GM-Client sendet in allen ASan-Läufen Überlaufwerte) |
+| `[2a-20]` | **Absturz durch Spielerbefehl** nachgestellt: Frisur-Kostüm 45002 mit Attributen `APPLY_STR` 7 / `APPLY_MAX_HP` 500 (nur Test-DB) → `/costume` → ASan `SEGV on unknown address 0x000000000000 … snprintf … FN_format_point<short> cmd_general.cpp:1611 … do_costume :1675`; Release: Kern 1 sofort beendet. Ursache: `APPLY_STR` (5) als `POINT_HP` gelesen → kein Text → `NULL`-Format | `do_costume` schlägt über `aApplyInfo[bType].bPointType` nach (wie `CHARACTER::ApplyPoint`, mit Grenze `MAX_APPLY_NUM`); `FN_format_point` liefert ohne Text eine leere Zeichenkette, solche Zeilen entfallen (`src:src/game/cmd_general.cpp` Z. 1605–1623, 1684–1689). `FN_hair_affect_string` (`/hair`, Affekt speichert schon `POINT_*`) ist damit ebenfalls gegen `NULL` geschützt | Absturz → Ausgabe „Strength +7“, „Hit Points +500“; Attribute ohne Text (`APPLY_IMMUNE_STUN`, `APPLY_CURSE_PCT`) werden ausgelassen, kein Absturz (ASan) |
+| `[2a-23]` **neu** | **Absturz im Lasttest** (ASan, Kern 1): `cmd_gm.cpp:2205:20: runtime error: member call on null pointer of type 'SECTREE'` → `SEGV … SECTREE::ForEachAround<FuncWeaken> … do_weaken`. Ursache: nach `CHARACTER::WarpSet` (GC::WARP) ist der Charakter bis zum Verbindungsende ohne Sektor; ein GM, der in diesem Fenster `/weaken` schickt (verzögerter/veränderter Client), bringt den Kern zum Absturz (Release-Rauchtest: Kern 1 nach ~1 min weg). Nur GM-Stufe `GOD`; unter den Befehlen der einzige ungeprüfte `ch->GetSectree()->` (grep `cmd*.cpp`) | `do_weaken` bricht ohne Sektor ab (`src:src/game/cmd_gm.cpp` Z. 2205–2211) | Absturz → `repro.py weaken`: `/weaken`, `/weaken all`, `/state`, `/purge`, `/mob` nach `GC::WARP` ohne Absturz; danach über 5.300 GM-Befehle (davon ~430 im Fenster nach `GC::WARP`) in allen Läufen ohne Meldung |
+
+Kein weiterer Fund aus ASan/UBSan/TSan oder Fuzzing.
+
+### Beobachtungen (nicht geändert, `[5c-15]`)
+- **`/reload q` blockiert den Kern ~1,4 s** (Release; ASan 1,5–1,7 s): `pkt.main.Chat` max 1,43 s, `boot.quest.NPC_Set` 0,6 s – alle Spieler dieses Kerns stehen so lange (Puls-Verzug bis 87). Erwartet für ein vollständiges Neuladen; im Betrieb nur bei Bedarf und möglichst in ruhigen Zeiten.
+- **`/reload p`**: die `db` spiegelt dabei alle Protos erneut (`MirrorMobTableIntoDB`/`MirrorItemTableIntoDB`, ~6.900 `REPLACE`) über die Spieler-Verbindung – `sql.player.queue_depth` kurz bis 6.908, Speichervorgänge warten bis 0,6 s, nach < 1 min abgebaut; auf den Kernen ~0,24 s zum Einlesen der neuen Tabellen.
+- **Massen-Abmeldung** (alle 250–500 Clients in derselben Sekunde): ein Durchlauf `io.destroy_closed` bis 0,12 s (250) bzw. 0,39 s (500) – Speichern/Abbauen der Charaktere im Hauptthread, danach normal.
+
+### Verifikation
+- **Builds:** clang 18 Release, ASan/UBSan, TSan ohne neue Warnung (Debug-Builds weiter nur die bekannte `-Wsign-compare` in `db/ProtoReader.cpp:204`). **CI `build`:** Lauf 51310040645 (`b5c0d80`) grün, FreeBSD 0, MSVC 400 (eine neue C4267 durch das zusätzliche `return` in `[2a-22]`) → behoben in `76dda0b`; Lauf **51319514243** (`76dda0b`, Endstand Code): **FreeBSD/clang 23 und Windows/MSVC grün, clang 0 Warnungen, MSVC 399** eindeutige Stellen, ohne Zeilennummern **identisch** mit Lauf 51304154508 (`[2d-12]`).
+- **Regression** (Endstand Code, `reg.sh`; Teil A Originalkonfiguration ohne `ADMIN_PORT`, Teil B mit `ADMIN_PORT` wie in `[2d-12]`): 
+| Prüfung | Release | ASan/UBSan |
+|---|---|---|
+| `flow2b` (beide Kartenwechsel am Ziel) | OK | OK |
+| `actions.py` 65 Befehle, Framing-Fehler | 0 | 0 |
+| `t2d.py all` | **51/51** | **51/51** |
+| `t2d16.py` | **15/15** | **15/15** |
+| `q2c` / `q3c` | keine neue `syserr` / nur bekanntes `wrong QUEST_WAIT request! : 4` | gleich |
+| Fuzzing `fuzz.py` Handshake/Login/Spiel (Seed 4, je 60 s) | alle Prozesse am Leben | gleich |
+| MariaDB-Ausfall 18 s (`outage.py`) | CPU 0,3–0,8 %, Ereignis-Flag sofort nach Wiederkehr in der DB, Sitzung lebt | CPU 0,5–1,9 %, gleich |
+| SIGTERM mit Spieler online (`persist.py`) | **OK**, Kerne 2,0 s, `db` 2,1 s | **OK**, Kerne 2,2–3,2 s, `db` 2,1 s |
+| `tadmin.py` (mit `ADMIN_PORT`) | **38/38** | **38/38** |
+| ASan/UBSan-Meldungen | – | **keine**; LeakSanitizer Kerne/Auth 12.814 B/435, `db` 2.064 B/35 bzw. 848 B/10 (bekannte Wurzeln) |
+
+
+### Offene Punkte / Projektinhaber
+- Keine neue Entscheidung nötig. `[2a-23]` ist behoben; Beobachtungen `[5c-15]` ohne Handlungsbedarf (Hinweis Betrieb zu `/reload`).
+- TSan lief mit 30 Clients (3 TSan-Kerne brauchen je ~1,5–2 GB; mit 80 Clients reichte der Speicher des Testrechners nicht). Für längere TSan-Läufe mehr RAM oder nur einen Kern unter TSan.
+- Grenze des Testrechners: Bei 500 Clients begrenzt die Client-Simulation, nicht der Server. Echte Spielerzahlen erst im Live-Betrieb (STRUKTUR 4.7, Grenzwerte prüfen).
+- Weiter offen (nicht Teil von F-12d): `[2a-21]`, `[2a-18]`, `[2c-14]`, `[2d-18]`, `[2d-19]`, `[2b-14]` (→ `[F-04]`), `[2d-13]` (zurückgestellt), Windows-Prüfschritte (⚑).
+- **Hinweis:** Werkzeuge und Rohdaten (`/tmp/f12d`: Läufe `run_*`, `reg_*`, `repro_*`, `tsan2`, `asan_end`, CI-Logs) liegen nur in der Arbeitsumgebung.
