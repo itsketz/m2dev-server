@@ -1439,3 +1439,84 @@ Kein weiterer Fund aus ASan/UBSan/TSan oder Fuzzing.
 ### Offene Punkte
 - Neu `[2a-24]` (`db/Cache.cpp`, `sizeof(long)`-Vergleich und `%lu`-Ausgabe der Sockel) – Befund, nicht geändert.
 - Laufzeitnachweis des `WAR_SCORE`-Pfads bei Punkteänderung (Kill im Feldkrieg) steht aus; beim nächsten Client-Test mit zwei Spielern in verfeindeten Gilden mitprüfen.
+
+## Nachtrag — SQL-Maskierung (`DetailLoginLog`, `[2d-18]`, Durchsicht) und `[2a-24]`
+
+**Auftrag (Projektinhaber, Nachtlauf 24.12.2026, „prüfe und passe alles an was notwendig ist an Client und Server“):** neuer Fund `DetailLoginLog` (Client-Versionstext ungeschützt in SQL), vollständige Durchsicht aller SQL-Formatstrings mit `%s` in `game`/`db`, `[2d-18]` (`pc.give_award`), `[2a-24]` (`CItemCache::OnFlush`). Nicht bearbeitet: `[2a-21]`, `[2c-14]`, `[2d-19]`, `[5c-15]`, `[2d-13]`, Features. Client: nur Doku (`cl:[A-02]`-Hinweis).
+
+**Commits (`ki`):** `src@82be99f` (`[2d-20]`), `src@1e5ec05` (`[2d-18]` give_award), `src@f12a2ac` (`[2a-24]`), `src@8b9e6f9` (`[2d-18]` Durchsicht); Client-Doku `cl-src@774ff44`, `cl@02b378b`.
+
+### 1. `[2d-20]` (neu) — `DetailLoginLog`: Client-Versionstext in SQL
+- **Befund:** `LogManager::DetailLoginLog` (`src:src/game/log.cpp`) setzte `ch->GetDesc()->GetClientVersion()` als `'%s'` in `INSERT INTO loginlog2 … client_version` ein. Der Text kommt unverändert aus `CG::CLIENT_VERSION` (`CInputProcessor::Version`, `src:src/game/input.cpp`; Handler in `input_login.cpp` `HandleVersion` und `input_main.cpp` `HandleClientVersion`, nur mit Charakter) und wird im `DESC` gespeichert. Aufruf aus `CInputDB::DetailLog` (`input_db.cpp` Z. ~2260) bei `DG::NEED_LOGIN_LOG`, nur Locale Europa/YMIR/Korea (Testumgebung: ja). Zusätzlich: `timestamp[33]` wurde ohne erzwungenes NUL in einen `std::string` kopiert (Lesen über das Feld-/Paketende hinaus).
+- **Erreichbarkeit:** `NEED_LOGIN_LOG` kommt direkt nach `PLAYER_LOAD_SUCCESS` (gleicher DB-Puffer), also bevor der Client nach der Charakterwahl eine Version senden kann. Ein präparierter Text greift beim **nächsten** Laden in derselben Verbindung: Version im Spiel senden → `/phase_select` → anderen Charakter wählen. Dieser Wechsel scheitert derzeit an `db` (`PLAYER_LOAD_ERROR … IsPlay 1`, neu `[2b-17]`, auf `main` gleich). Für die Reproduktion wurde `CLoginData::IsPlay` im laufenden Test-`db` per `gdb` (Haltepunkt, Rückgabe 0, danach gelöst; `/tmp/n5/isplay.gdb`) nur für diesen Ladevorgang übersprungen – der verwundbare `game`-Pfad blieb unverändert. Sobald `[2b-17]` behoben ist, ist der Weg ohne Hilfsmittel offen.
+- **Reproduziert (vorher, Release `72cfcb9`):** Testskript `/tmp/n5/inj.py` (Konto 3, zweiter Testcharakter in Slot 1), Version im Spiel `x'),('INJ',1,NOW(),9,9,9,9,'x` (29 Zeichen):
+  `5524 INVALID … pid 238 client_version 'x'` **und zusätzlich** `5525 INJ is_gm 1 channel 9 account_id 9 pid 9` – eine vom Client bestimmte zweite Zeile in `log.loginlog2`.
+- **Fix:** `DetailLoginLog` maskiert mit `m_sql.EscapeString` (Log-Verbindung, seit `[4c-05]` threadsicher; Puffer `__escape_hint`, Hauptthread) – `src:src/game/log.cpp` Z. 284–296. `CInputProcessor::Version` – `src:src/game/input.cpp` Z. 268–298: beide Felder nur bis zur Feldgröße (`strnlen`, höchstens 32 Zeichen), Versionstext nur `[0-9A-Za-z._-]` (sonst `syserr` „VERSION: invalid characters …, ignored“, gespeicherter Wert bleibt), Dateiname (frei umbenennbare `.exe`) nur fürs Log, Sonderzeichen dort als `?`.
+- **Nachher:** (a) gleicher Ablauf → `syserr` „invalid characters“, Zeile `5527 … client_version 1215955205` (vorheriger gültiger Wert), keine zweite Zeile; (b) Prüfbuild **ohne** Zeichenfilter (nur lokal, nicht committet, danach zurückgebaut) → `5529 … client_version` = `x'),('INJ',1,NOW(),9,9,9,9,'x` wörtlich, keine zweite Zeile (Maskierung allein wirkt); (c) 33 Byte `A` ohne NUL → 32 Zeichen gespeichert; (d) `1215955205-42-abcdef0` (Format `cl:[A-02]`) mit Dateiname `Metin2 Client (2).exe`: `VERSION CHECK 1215955205 1215955205 … 1215955205-42-abcdef0`, Verbindung nach 14 s noch offen (keine Versionsabweichung), Log `Metin2?Client??2?.exe`.
+
+### 2. `[2d-18]` — `pc.give_award` / `pc.give_award_socket`
+- **Reproduziert (vorher):** Testquest `n5award` (nur Laufzeitkopie, `when login`, per `/setqf` ausgelöst; `/tmp/n5/q/`, `/tmp/n5/award.py`): `why` = `n5a', 1 from DUAL union select 'n5inj', 27001, 9, now(), 'n5b', 1 from DUAL #` → **zwei** Zeilen in `item_award`, eine davon für das fremde Login `n5inj` (Item 27001 ×9); Sockel `"(select count(*) from account.account)"` → `socket0 = 4` (Unterabfrage ausgeführt).
+- **Fix** (`src:src/game/questlua_pc.cpp` Z. 2650–2668 und 2673–2720): `why` (auf 128 Zeichen = `varchar(128)` begrenzt) und `login` mit `DBManager::EscapeString`; bei `_socket` Argumente 4–6 `lua_isnumber` (Zahl oder Zahl als Text, wie bisher in Quests üblich), Wert auf den `int`-Bereich begrenzt (NaN → 0), als `%d` (Spalten `int(11)`); `vnum` jetzt `%u` (war `DWORD` mit `%d`).
+- **Nachher:** `why` wörtlich gespeichert, keine Fremdzeile; Sockel-Unterabfrage → `syserr` „QUEST give award call error : wrong argument“, keine Zeile; `"11", 22, "-33"` → 11/22/−33; `1e20, -1e20, "7.9"` → 2147483647/−2147483648/7. Keine Quest im Bestand ruft die Funktionen auf.
+
+### 3. Durchsicht aller SQL-Formatstrings mit `%s` (`src/game`, `src/db`)
+Vorgehen: Skript (`/tmp/n5/sweep/extract.py`) sammelt jede Anweisung, deren Zeichenkettenliterale ein SQL-Schlüsselwort, `INTO`/`FROM`/`SET` und `%s` enthalten (170 Stellen, auch mehrzeilig und `snprintf` in Puffer); dazu jede weitere Zeile mit `'%s'`/`=%s`/`(%s` (22 Stellen außerhalb davon: Logtexte, `HackLog`-Hinweise, Quest-Flag-Stapel `ClientManager.cpp` Z. 566, Spieler-Speichern `ClientManagerPlayer.cpp` Z. 108/166/919, Wettbeteiligung `GuildManager.cpp` Z. 1355/1467). Zusätzlich nach per `+`/`<<` zusammengesetztem SQL gesucht (keins außer Z. 566). **107** der 170 Stellen haben als `%s` nur `GetTablePostfix()`/`get_table_postfix()` (Konfiguration) neben Zahlen – unkritisch. Die übrigen:
+
+| Stelle (Stand nach Fix) | `%s`-Argument | Herkunft | Bewertung |
+|---|---|---|---|
+| `game/log.cpp` Z. 289 `DetailLoginLog` | `client_version` | **Client** | **gefixt** `[2d-20]` |
+| `game/questlua_pc.cpp` Z. 2658/2710 `give_award(_socket)` | `why`, Sockel | **Quest** | **gefixt** `[2d-18]` |
+| `game/log.cpp` Z. 58 `ItemLog`, Z. 87 `CharLog` | `how` | Konstanten, aber **Quest** `item_log`/`char_log` (`questlua_global.cpp` Z. 312/332) | **gefixt** (2. Puffer `__escape_text`) |
+| `game/log.cpp` Z. 176 `GoldBarLog` | `hint` | Itemname (Datei; `item_names_fr.txt` „Lingot d'or“ → Abfrage brach) + Spieler-IDs | **gefixt** |
+| `game/questlua.cpp` Z. 222/244, `game/db.cpp` Z. 514 | Tafelname | **Quest** `highscore.show/register` | **gefixt** |
+| `db/ClientManagerPlayer.cpp` Z. 1241/1272/1294/1301 | Tafelname | Datei (`LC_TEXT` „Fishing Event 'Carp'“, Apostroph) | **gefixt** |
+| `db/ClientManagerEventFlag.cpp` Z. 57 | Ereignisflag-Name | **GM** `/eventflag`, **Admin** `EVENT`, **Quest** `game.set_event_flag` | **gefixt** |
+| `game/log.cpp` Z. 58/87/120/196/205, `ip` | IP-Text | Adresse der Verbindung (`DESC::GetHostName`, numerisch vom Server) | unkritisch |
+| `game/log.cpp` Z. 120 `HackLog` | Login, Name, Host, Grund | Login per `FN_IS_VALID_LOGIN_STRING` (nur Buchstaben/Ziffern), Name `check_name`, Grund maskiert | geprüft |
+| `game/log.cpp` Z. 101 `LoginLog`, Z. 176 `szHow` | `'LOGIN'`/`'LOGOUT'`, Art | Konstanten | unkritisch |
+| `game/log.cpp` Z. 196 `ChangeNameLog`, 237/242 `LevelLog` | Namen | `check_name` | geprüft |
+| `game/log.cpp` Z. 205 `GMCommandLog`, 214 `RefineLog`, 223 `ShoutLog` | Befehl/Itemname/Text; GM-Name; `how` | bereits maskiert; Name `check_name`; `how` Konstanten | geprüft |
+| `game/log.cpp` Z. 249 `BootLog` | Hostname | Konfiguration | unkritisch |
+| `game/log.cpp` Z. 268 `QuestRewardLog` | Questname | Dateiname der Quest | unkritisch |
+| `game/input_auth.cpp` Z. 224/241 | Login, Passwort | Client, **bereits maskiert** (+ Login-Zeichenprüfung) | geprüft |
+| `game/guild.cpp` Z. 77, `guild_manager.cpp` Z. 84 | Gildenname | Client, `check_name` | geprüft |
+| `game/guild.cpp` Z. 87 | Rangnamen | `LC_TEXT` „Leader“/„Member“ (Datei; in allen 15 Sprachen ohne Apostroph) | Datei, unverändert |
+| `game/guild.cpp` Z. 682/831/1048 | Fähigkeiten, Rangname, Kommentar | maskiert; Name `check_name` | geprüft |
+| `game/guild.cpp` Z. 1059 | Charaktername | `check_name` | geprüft |
+| `game/messenger_manager.cpp` Z. 54/502/570/602 | Namen | Client (`MESSENGER` REMOVE, `/messenger_auth`): Abbruch, wenn maskiert ≠ Original | geprüft |
+| `game/questlua_pc.cpp` Z. 2042/2071 `pc.change_name` | neuer Name | Quest-Eingabe, `check_name` | geprüft |
+| `db/ClientManager.cpp` Z. 566/572 Quest-Flags | Quest-/Flagname | maskiert | geprüft |
+| `db/ClientManager.cpp` Z. 678/876 | `'SAFEBOX'`/`'MALL'` | Konstanten | unkritisch |
+| `db/ClientManager.cpp` Z. 986 | Lager-Passwort | Client, maskiert | geprüft |
+| `db/ClientManager.cpp` Z. 1991/1993 `BlockChat` | Name | GM/Admin, maskiert | geprüft |
+| `db/ClientManager.cpp` Z. 3577 | Server-IP | Kern-Anmeldung (`GG`/DB-Peer) | unkritisch |
+| `db/Cache.cpp` Z. 146 | Spalten/Werte | intern aus Zahlen gebaut | unkritisch |
+| `db/ClientManagerBoot.cpp` Z. 1318/1370/1439/1467 | Proto-Namen | Datei, maskiert (`EscapeProtoText`); Spaltenname Konfiguration | geprüft |
+| `db/ClientManagerHorseName.cpp` Z. 9 | Pferdename | Quest-Eingabe, `check_name` (`questlua_horse.cpp` Z. 231) | geprüft |
+| `db/ClientManagerLogin.cpp` Z. 469/473/501 | neuer Name | Client `CHANGE_NAME`, `check_name` (`input_login.cpp` Z. 181) | geprüft |
+| `db/ClientManagerPlayer.cpp` Z. 78/108 | `ip` | Server | unkritisch |
+| `db/ClientManagerPlayer.cpp` Z. 166/919 | Fertigkeiten/Schnellleiste | maskiert | geprüft |
+| `db/ClientManagerPlayer.cpp` Z. 860/863/893 | Charaktername | Client, `check_name` (`input_login.cpp` Z. 372) | geprüft |
+| `db/ClientManagerPlayer.cpp` Z. 1170 | Charaktername | aus der DB | unkritisch |
+| `db/GuildManager.cpp` Z. 1156/1165/1290/1355/1467 | Login | Kontotabelle (Login-Zeichenprüfung) | geprüft |
+| `db/HB.cpp` Z. 82 | Tabellen-/DB-Name | Konfiguration | unkritisch |
+
+Hinweis: Mit den Mehrbyte-Locales `sjis`/`big5`/`gb2312` (nicht im Einsatz) ließe `check_name` zweite Bytes `0x5C` (`\`) zu; maskierte Stellen sind davon nicht betroffen, nur über `check_name` geprüfte. **Reproduziert (vorher, ASan-Build vom Stand vor diesem Auftrag) und nachher (Release mit allen Fixes)** mit Testquest `n5sweep` (`/tmp/n5/sweep.py`): `char_log(0, "n5inj', 'n5hint2', '9.9.9.9') #", "n5hint")` → vorher Zeile mit `hint` `n5hint2`, `ip` `9.9.9.9` (vom Aufrufer bestimmt), nachher `how` wörtlich, `hint` `n5hint`, `ip` `127.0.0.1`; `game.set_event_flag("n5ev', 'x', 77) #", 1)` → vorher Zeile `szName n5ev, szState x, lValue 77`, nachher Name wörtlich, Wert 1; `highscore.register/show("n5' OR '1'='1")` → vorher `board='n5' OR '1'='1'`, nachher `board='n5\' OR \'1\'=\'1'` (Tabelle fehlt → `[2b-16]`).
+
+### 4. `[2a-24]` — `CItemCache::OnFlush`
+- **Fix** (`src:src/db/Cache.cpp` Z. 70–79, 101–109): leerer Vergleichspuffer `decltype(p->alSockets)` + `static_assert` (12 Byte statt `sizeof(long)*3` = 24); Ausgabe `%u` mit `uint32_t`. **Negative Sockel:** als Zweierkomplement gespeichert (−1 → 4294967295), wie das 32-Bit-Original mit `long`/`%lu`; `CreateItemTableFromRes` liest mit `str_to_number(int32_t)` (`strtol` → `int`) wieder den negativen Wert.
+- **Gemessen** (`/tmp/n5/sock.py`, `/set_socket` auf Item 10001737, danach `db` beendet): vorher (ASan-Build vom Stand vor diesem Auftrag) `1234/-5/-1` → `REPLACE … 1234, 18446744073709551611, 18446744073709551615` → gespeichert `1234/4294967295/4294967295` (−5 wird nach dem Laden −1); mit `sql_mode=STRICT_TRANS_TABLES` `999/-7/-1` → „Out of range value for column 'socket1'“, **Item nicht gespeichert** (Wert blieb 1234). Nachher: `1234/4294967291/4294967295` (ohne Strict) bzw. `999/4294967289/2147483647` (Strict, ohne Fehler); Rundlauf: nur `socket0` geändert → `REPLACE … 5, 4294967289, 2147483647` (−7 korrekt geladen und wieder geschrieben). Test-DB danach `NO_ENGINE_SUBSTITUTION`, Sockel 0/0/0.
+- Gleiches Muster mit `%ld` in `QUERY_ITEM_SAVE` (Lager/Itemshop) → neu `[2a-25]` (nur gelesen).
+
+### Prüfung
+- **Builds:** clang 18 Release (`/home/claude/build/server`) und ASan/UBSan (`/home/claude/build/server-asan`) ohne Warnung.
+- **Laufzeit-Regression** (`/tmp/stb5/reg5.sh`, Ergebnisse `/tmp/stb5/reg_n5_{rel,asan}_{on,off}/`), jeweils Release **und** ASan/UBSan: `tadmin.py` 38/38, `flow2b` (Kernwechsel hin und zurück OK), `actions.py` 65 Befehle ohne Rahmenfehler, `t2d16.py` 26/26, `tload.py` 6/6, Fuzzer handshake/auth/login/game „alive“, `t2d.py all` **51/51**. In allen `syserr`: 0 „query failed“, 0 „VERSION: invalid“. ASan/UBSan: keine `runtime error`-/AddressSanitizer-Fehlermeldung; LeakSanitizer genau der bekannte Grundbestand (Kerne 12.814 B/435, Auth 12.862 B/438 bzw. 13.022 B/448, `db` 1.968 B/29 bzw. 1.216 B/25).
+- **Speicherpfad Items** (`/tmp/4c/persist.py`, Stufe/Yang/Item/Ereignisflag ändern, Server bei offener Sitzung beenden): Release und ASan/UBSan **OK**; `QUERY_FLUSH` schreibt ein neues Item ohne Sockel/Boni ohne Sockelspalten (Vergleich jetzt über 12 Byte).
+- **CI `build`** Lauf **51500290155** (`8b9e6f9`): FreeBSD/clang 23 und Windows/MSVC **grün**; clang 0 Warnungen; MSVC je Datei und Warnungscode und Anzahl je Datei/Code **identisch** mit Lauf 51484026374 (dort 399 dokumentiert).
+- **Zurückgesetzt:** Testquests `n5award`/`n5sweep` aus der Laufzeitkopie entfernt; Testcharakter `KiInj` (pid 238, Slot 1 von Konto 3) samt Logzeilen gelöscht; `log.loginlog2` ohne die Injektions-/Testzeilen von pid 238; `item_award` leer wie vorher; Quest-/Ereignisflags `n5*` und die `log.log`-Testzeilen gelöscht; Sockel des Testitems 0/0/0; `sql_mode` wieder `NO_ENGINE_SUBSTITUTION`; Konto 3 nach `persist.py` aus der Sicherung (Stufe 30, Yang, Items, Flag `kitest4c`); Laufzeit-Binaries = Release-Build `8b9e6f9`; `CONFIG` ohne `ADMIN_PORT` (wie vorher).
+- `main` unverändert: `srv-src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`.
+
+### Offene Punkte
+- Neu `[2a-25]` (`QUERY_ITEM_SAVE`, Sockel `%ld` in `unsigned`-Spalten), `[2b-16]` (Tabelle `highscore` fehlt), `[2b-17]` (Charakterwechsel per `/phase_select` scheitert an `IsPlay`) – Befunde, nicht geändert.
+- `[2b-02]` (Escaping-Prüfung aus Schritt 2b) war unvollständig – mit dieser Durchsicht ersetzt.
+- Mehrbyte-Locales mit `check_name` (siehe Hinweis unter 3.) – nur relevant, falls `sjis`/`big5`/`gb2312` je genutzt werden.
