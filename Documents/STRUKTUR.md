@@ -12,6 +12,7 @@
 > Ergänzt 22.12.2026 (`[F-12a]`): tote Dateien entfernt (`buildtool/`, `db/Lock.*`, `libsql/Semaphore.*`, `game/profiler.h`), Admin-Befehl `PROFILE` entfernt, Proto-Neuladen (`/reload p`) → Kap. 3.1, 4.2, 4.5, 4.7, 5.
 > Ergänzt 22./23.12.2026 (`[F-12c]`): geordnetes Beenden unter Windows (Konsolen-Handler, `start.py`/`stop.py`) → Kap. 4.1; SQL-Ergebnisse zwischen den Pulsen (`libthecore/wakeup.*`, `MAINLOOP_SQL_WAKE`) → Kap. 4.2; Phasen-Zeitlimits (`AUTH_PHASE_TIMEOUT`, `LOGIN_PHASE_TIMEOUT`, `SELECT_PHASE_TIMEOUT`) → Kap. 4.7.
 > Ergänzt 23.12.2026 (`[F-12d]`): Lastverhalten (Belastungsläufe bis 500 Clients, Speicher/Ereignisse/Warteschlangen stabil) und Kosten von `/reload q`/`/reload p` im Betrieb → Kap. 4.5, 5.
+> Ergänzt 24.12.2026 (`[2a-21]`): Grundbonus `BONUS_EXP_PCT`/`BONUS_GOLD_PCT`/`BONUS_DROP_PCT`, additive Raten-Summe mit priv/Event-Flags, Server-Befehl `BonusInfo` → Kap. 4.10, 6.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -385,6 +386,29 @@ Ausgeschaltet kostet ein Messpunkt eine Atomic-Lesung; die Start-Phasen (einige 
 **Ladeverhalten (seit 5b):** `ITEM_MANAGER::GetVnumByOriginalName` nutzt einen in `Initialize` aufgebauten sortierten Namensindex (`m_vec_nameIndex`) – wer `m_vec_prototype` ändert, muss `BuildNameIndex()` aufrufen. `NPC::Set` listet jeden Skriptordner einmal auf und prüft nur vorhandene Ereignisordner.
 | `event.queue_size`, `event.executed_per_pulse`, `event.cancelled_dequeued_per_pulse` | Ereignis-Warteschlange |
 
+### 4.10 Grundbonus und Raten EXP/Yang/Drop (seit `[2a-21]`)
+
+**Code:** `src/game/base_bonus.h/.cpp` (Konfiguration, Summe, Anzeige), angewendet in `char_battle.cpp` (`GiveExp`, `CHARACTER::RewardGold`) und `item_manager.cpp` (`ITEM_MANAGER::GetDropPct`).
+
+| Schlüssel | Standard | Wo | Wirkung |
+|---|---|---|---|
+| `BONUS_EXP_PCT` | 50 | `share/conf/game.txt` (eingetragen), `CONFIG` je Kern überschreibt | EXP aus Monstern +n % für alle Spieler |
+| `BONUS_GOLD_PCT` | 50 | wie oben | Yang-Dropchance +n % |
+| `BONUS_DROP_PCT` | 50 | wie oben | Item-Dropchance +n % |
+
+Gültig 0–1000 (wie priv), `0` = aus; Werte außerhalb werden begrenzt (Meldung auf `stderr`). Beim Start steht `BONUS_<X>_PCT: n` auf `stderr` (nur wenn der Schlüssel gesetzt ist). Kein Neuladen zur Laufzeit (Änderung = Kern neu starten).
+
+**Rechnung je Rate** (`BaseBonus_GetSum`, 100 = unverändert):
+`Summe = 100 + Grundbonus + priv + (Event-Flag − 100)`; Event-Flag `≤ 0` → Summe 0 (Abschalten wie bisher).
+- **priv** = `CPrivManager::GetPriv` (größter Wert aus Spieler-, Alle-Reiche-, Reichs- und Gilden-priv; `/priv_empire`, Gildenbonus). Typen: EXP `PRIV_EXP_PCT`, Yang `PRIV_GOLD_DROP` (nur Spieler, wie bisher), Drop `PRIV_ITEM_DROP`.
+- **Event-Flag** = `mob_exp` / `mob_gold_pct` / `mob_item` (Standard 100; Premium-Spieler `…_buyer`, über `CHARACTER_MANAGER::GetMob*Rate`).
+- Grundbonus nur für Spieler (`IsPC`).
+- **Weiter als Faktor** auf das Ergebnis (unverändert): EXP – Stufenabstand, Ringe/Medaillen/Reittier, Premium, Hochzeit, Mall-/Ramadan-Punkte, `POINT_EXP`, Deckel `NextExp/10`, `AdjustExpByLevel`, Gruppenverteilung; Yang – `POINT_MALL_GOLDBONUS`, Premium ×2, Deckel 100 %, Stufenabstand, **Yang-Menge** `mob_gold` (Menge, keine Chance), Yang-Explosion `PRIV_GOLD10_DROP`; Drop – Stufenabstand, Premium ×2, Unique-Item „doppelte Items“ (+100 in derselben Summe wie vorher).
+- **Vorher** (bis `[2a-21]`) waren priv und Event-Flag zwei getrennte Faktoren: EXP `× (100 + priv)/100 × mob_exp/100`, Yang `× (100 + priv)/100 × mob_gold_pct/100`, Drop `iDeltaPercent × mob_item/100` und priv im Nenner von `iRandRange`.
+
+**Anzeige im Client:** Server-Befehl (`CHAT_TYPE_COMMAND`, kein neues Paket) `BonusInfo <exp> <gold> <drop> <events>`; `<events>` = `-` oder `<rate>:<quelle>:<wert>:<restsekunden>` durch Komma getrennt (rate `exp|gold|drop|goldamt|gold10`, quelle `all|empire|guild|char|flag`, wert in Prozent mit Vorzeichen, Restsekunden 0 = kein Ende bekannt; höchstens 8 Einträge, < 300 Zeichen). Gesendet bei `ENTERGAME` (auch nach jedem Kartenwechsel), bei jeder priv-Änderung (`GiveEmpirePriv`/`GiveGuildPriv`: alle Spieler des Kerns, `GiveCharacterPriv`: nur dieser Spieler; Ablauf kommt vom `db` als Wert 0) und bei Änderung von `mob_exp`/`mob_item`/`mob_gold`/`mob_gold_pct` (+ `_buyer`). Gilden-Ein-/Austritt aktualisiert erst beim nächsten Kartenwechsel. Client: `cl:assets/root/game.py` (`__BonusInfo`), `cl:assets/root/uiaffectshower.py` (`BonusInfoImage`).
+**`/state`:** Zeile `MALL:` zeigt `ITEM`/`GOLD` als Prozent (vorher `ITEMx`/`GOLDx` mit Wert/10), neue Zeile `RATES: EXP n% (base +b%) GOLD … DROP …` = Summe oben für den Zielspieler.
+
 ---
 
 ## 5. Hotspots
@@ -425,5 +449,6 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `cl:[2b-04]`, `cl:[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
 | Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
+| Bonus-Anzeige (`[2a-21]`) | Server-Befehl `BonusInfo` (`base_bonus.cpp`) | `game.py` `__BonusInfo`, `uiaffectshower.py` `BonusInfoImage` | Text über `CHAT_TYPE_COMMAND`, keine Paketänderung; alter Client: `Unknown Server Command` in `syserr.txt`, sonst ohne Folgen |
 
 **Client-Schnittstellen (Fundstellen):** Paket-IDs `cl-src:src/UserInterface/Packet.h` (+ `EterLib/ControlPackets.h`), Empfangstabellen `cl-src:src/UserInterface/PythonNetworkStream.cpp` (`h[GC::…]`), Rahmung/Dispatch `PythonNetworkStream.cpp` (`DispatchPacket`), Verschlüsselung `cl-src:src/EterBase/SecureCipher.*`, LZO `cl-src:src/EterBase/lzo.cpp`, Server-Adressen `cl:assets/root/serverinfo.py`, Karten `cl:assets/root/atlasinfo.txt`.
