@@ -10,6 +10,8 @@ recommended for live servers, because not every code path is tested and in stric
 unexpected value is lost completely instead of being truncated (decision of the project owner pending).
 Existing databases: run sql/migration/f12a_proto_namen_64.sql once (longer name columns in mob_proto/
 item_proto, see the script header). New installations already have them in player.sql.
+Existing databases: also run sql/migration/2b16_highscore.sql once (creates the missing table player.highscore
+for highscore.register/show and the fishing event board, safe to run while the server is up).
 Target MariaDB version (project decision 15.12.2026): 12.3 LTS (tested: 12.3.4; also works with 11.8 LTS and 10.11).
 MariaDB 10.6 is end-of-life since July 2026. Upgrading an existing database: stop db/game, backup,
 install the new MariaDB, start it and run mariadb-upgrade once (tested 10.11 -> 12.3.4: all tables OK).

@@ -273,6 +273,35 @@ LOCK TABLES `guild_war_reservation` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `highscore`
+--
+-- [2b-16] (24.12.2026): fehlte bisher. Genutzt von highscore.register/highscore.show (Quest) und der
+-- Angel-Event-Bestenliste (db QUERY_HIGHSCORE_REGISTER). Tafelname board max. 20 Zeichen
+-- (TPacketGDHighscore.szBoard[21]); REPLACE INTO highscore VALUES(board, pid, value) braucht den
+-- Schluessel (board, pid). Bestehende Datenbanken: sql/migration/2b16_highscore.sql
+--
+
+DROP TABLE IF EXISTS `highscore`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `highscore` (
+  `board` varchar(20) NOT NULL DEFAULT '',
+  `pid` int(10) unsigned NOT NULL DEFAULT 0,
+  `value` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`board`,`pid`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `highscore`
+--
+
+LOCK TABLES `highscore` WRITE;
+/*!40000 ALTER TABLE `highscore` DISABLE KEYS */;
+/*!40000 ALTER TABLE `highscore` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `horse_name`
 --
 
