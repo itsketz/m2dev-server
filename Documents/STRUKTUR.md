@@ -186,7 +186,7 @@ m2dev-server/
 ├── channels.py           Kanal-/Core-Layout und Karten je Core
 ├── install.py            erzeugt channels/ mit CONFIGs (PORT, P2P_PORT, seit `[2d-12]` ADMIN_PORT/ADMIN_BIND_IP) und Links
 ├── start.py / stop.py / clear.py / perms.py
-├── sql/                  account.sql (5 Tabellen), common.sql (4), log.sql (17), player.sql (31) – Stand 1e; hotbackup, database_create, my.cnf, Readme.txt,
+├── sql/                  account.sql (5 Tabellen), common.sql (4), log.sql (17), player.sql (32; `highscore` seit `[2b-16]`, bestehende DBs `sql/migration/2b16_highscore.sql`) – Stand 1e; hotbackup, database_create, my.cnf, Readme.txt,
 │                         migration/1e_unused_tables_columns.sql (für bestehende DBs), migration/3d_engine_innodb_VORSCHLAG.sql (Entwurf, nicht angewendet), migration/f12a_proto_namen_64.sql (Proto-Namen 64 Zeichen)
 └── share/
     ├── bin/              (leer im Repo) Ziel für game, db, qc
@@ -229,6 +229,8 @@ idle():  thecore_idle() → heart_idle() → Anzahl fälliger Pulse
                      WRITE → DESC::ProcessOutput
 ```
 Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Queue).
+
+**`db`: drei Verbindungen je Datenbank, Reihenfolge nur innerhalb einer (`[2b-18]`, `[2b-19]`):** `m_mainSQL` (`ReturnQuery` mit Ergebnis-Handler in `CClientManager::AnalyzeQueryResult`, dazu `OrderedQuery` = Schreiben ohne Ergebnis in **derselben** FIFO), `m_asyncSQL` (`AsyncQuery`, eigene FIFO, keine Reihenfolge gegenüber `m_mainSQL`) und `m_directSQL` (`DirectQuery`, synchron im Hauptthread). Daten, die später über `ReturnQuery` gelesen oder auf Eindeutigkeit geprüft werden, nicht per `AsyncQuery` schreiben: Affekte (`QUERY_ADD_AFFECT`/`QUERY_REMOVE_AFFECT`) und Gildenmitglieder (`GuildAddMember` → `INSERT` per `ReturnQuery`, Antwort `DG::GUILD_ADD_MEMBER` erst nach Erfolg im Handler `RESULT_GUILD_ADD_MEMBER_DATA`; `GuildRemoveMember`/`GuildDisband` per `OrderedQuery`) laufen deshalb auf `m_mainSQL`. Rückstau oder Sperre auf `m_mainSQL` verzögert damit auch Logins/Ladevorgänge – Abfragen dort kurz halten.
 
 **Zeitverhalten (seit 5c, `[5c-05]`):** `heart_idle` (`libthecore/heart.cpp`) rechnet die Pulse wie bisher (gleiche `last_time`, gleiche Zahl Pulse je Sekunde, `thecore_pulse` unverändert). Statt bis zum nächsten Puls zu schlafen, ruft es die Wartefunktion des Prozesses mit der Restzeit auf (`heart_set_wait_func`): Spielkern/Auth `io_wait` → `io_loop` (`game/main.cpp`), `db` `DBIoWait` → `CClientManager::ProcessIO` (`db/ClientManager.cpp`). Eintreffende Pakete werden sofort gelesen und verarbeitet, die Antwort geht beim nächsten `fdwatch` (sofort, weil der Socket schreibbar ist) hinaus. **Am Puls bleiben:** `heartbeat` (Ereignisse, Speichern), `CHARACTER_MANAGER::Update`, Cache-Flush der `db`. SQL-Ergebnisse werden seit `[F-12c]` zusätzlich zwischen den Pulsen verarbeitet (Weck-Socket, unten). Signale (EINTR) beenden das Warten wie früher den Schlaf; ein `fdwatch`-Fehler beendet das Warten (Rest wird geschlafen; Spielkern: Hauptschleife endet wie bisher). Leerlauf: weiterhin etwa ein Aufwachen je Puls (gemessen 60/s, CPU unverändert), kein Kreisen.
 - **Schalter `MAINLOOP_EVENT_WAIT`:** Spielkern/Auth `conf/game.txt` oder `CONFIG` (`MAINLOOP_EVENT_WAIT: 0`), `db` `conf/db.txt` (`MAINLOOP_EVENT_WAIT = 0`). Standard `1`; `0` = Verhalten vor 5c (Schlaf bis zum Puls). Beim Start steht `MAINLOOP_EVENT_WAIT: <0|1>` in `syslog.log`.

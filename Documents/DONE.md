@@ -1664,3 +1664,81 @@ Neue Ergebniswerte `RESULT_BAD_CRC` („bad chunk CRC“), `RESULT_TRAILING_DATA
 ### Offene Punkte
 - ⚑ **Projektinhaber:** neuer Client-Build nötig (Server nimmt PNG/TGA an; ein **alter Client** würde ein PNG/TGA-Symbol anderer Gilden beim Empfang verwerfen und zeigt dann kein Symbol – kein Absturz). Siehe Client-TODO zum Sichttest.
 - Restrisiko (Client, nicht Server): ein strukturell gültiges PNG kann Deflate-Daten enthalten, die beim Laden bis ≈ 64 MB auspacken (stb begrenzt die Ausgabe nicht); im Test 138 ms (ASan), Bild danach leer/transparent. Eintrag im Client-TODO.
+
+## Einzelauftrag — `[2b-19]` (B), `[2b-16]` (A), `[2c-14]`
+
+- **Zeit / Modell:** 24.12.2026, ca. 14:10–15:45 (Europe/Berlin) · Claude Opus 5.5 (Unteragent)
+- **Auftrag (Projektinhaber, 24.12.2026 14:08):** „2b-19 Variante B / 2b-16 Variante A / 2c-14 Korrigiere“ – je ein eigener Commit. `[2a-21]` (Raten-Funktion) folgt in einem eigenen Lauf und ist hier **nicht** angefasst.
+- **Branch-Prüfung:** nur `ki` in `m2dev-server-src` (Code, Doku) und `m2dev-server` (SQL, Doku-Spiegel); `main` unverändert (`ff37302` / `baece27`, lokal und `origin`; Client-Repos `1fa22c8` / `565a4a0` nicht berührt). Kein Client-Gegenstück nötig (Paketformate unverändert).
+- **Commits:** `src@d932293` `[2b-19]` (4 Dateien, +66/−13) · `src@18b3fac` `[2c-14]` (1 Datei, +33/−8) · `srv@ffa32b6` `[2b-16]` (3 Dateien, +66) · Doku `src`/`srv` (dieser Abschnitt).
+
+### `[2b-19]` Variante B – Gildenmitglied: Einfügen und Löschen in einer Warteschlange
+**Vorher:** `GuildAddMember` fügte per `DirectQuery` (`m_directSQL`, synchron) ein, `GuildRemoveMember`/`GuildDisband` löschten per `AsyncQuery` (`m_asyncSQL`) – zwei Verbindungen ohne gegenseitige Reihenfolge, `guild_member.pid` ist `UNIQUE`.
+
+**Geändert** (`src/db/ClientManagerGuild.cpp`):
+- `GuildAddMember` (Z. 25–44): `INSERT` per `ReturnQuery(…, QID_GUILD_ADD_MEMBER, 0, Kopie des Pakets)` auf `m_mainSQL`.
+- `RESULT_GUILD_ADD_MEMBER` (Z. 46–65): bei `uiSQLErrno != 0` (z. B. Duplicate entry) `syserr` „GuildAddMember failed: guild G pid P (errno N)“ und **keine** Weiterleitung; sonst der bisherige `SELECT` der Mitgliedsdaten per `ReturnQuery(QID_GUILD_ADD_MEMBER_DATA)` – gleiche Warteschlange, sieht also den `INSERT` und jeden davor eingereihten Austritt.
+- `RESULT_GUILD_ADD_MEMBER_DATA` (Z. 67–99): wie bisher Zeile lesen und `DG::GUILD_ADD_MEMBER` an alle Kerne weiterleiten; ohne Zeile die bisherige Meldung „Query failed when getting guild member data“.
+- `GuildRemoveMember` (Z. 101–116) und `GuildDisband` (Z. 136–160): alle Abfragen per `OrderedQuery` (`[2b-18]`) statt `AsyncQuery`; die Abfragen eines Vorgangs bleiben untereinander in Reihenfolge (beim Auflösen `REPLACE INTO quest … SELECT … FROM guild_member` vor dem `DELETE FROM guild_member`).
+- `src/db/QID.h` Z. 37–38 `QID_GUILD_ADD_MEMBER`, `QID_GUILD_ADD_MEMBER_DATA`; `src/db/ClientManager.cpp` Z. 2676–2685 (`AnalyzeQueryResult`, vor der Peer-Prüfung: die Antwort geht an alle Kerne, nicht nur an den anfragenden); `ClientManager.h` Z. 219–220.
+
+**Spielseite:** keine Änderung nötig. `CGuild::RequestAddMember` (`src/game/guild.cpp` Z. 147) schickt nur `GD::GUILD_ADD_MEMBER` und wartet schon immer auf `DG::GUILD_ADD_MEMBER` (`CInputDB::GuildAddMember` → `CGuild::AddMember`); Gründung (`CGuild::CGuild` → `RequestAddMember(master)`) ebenso. Gemessen (ASan-Build): `db` empfängt → Kern meldet `GUILD: AddMember` nach **1–2 ms**, auch während die Async-Verbindung hängt. Doppelte Annahme einer Einladung: zweiter `INSERT` scheitert wie bisher, jetzt ohne Weiterleitung.
+
+**Übrige Schreiber/Leser von `guild_member` geprüft:**
+
+| Stelle | Verbindung | Bewertung |
+|---|---|---|
+| `game` `CGuild::SaveMember` (`guild.cpp` Z. 1601–1612: Rang, Beitrag, General) | eigene Verbindung des Kerns | erst nachdem der Kern das Mitglied über `DG::GUILD_ADD_MEMBER` kennt, also nach dem `INSERT`; ein `UPDATE` nach dem Austritt trifft 0 Zeilen – unkritisch |
+| `game` `CGuild::Load` (`guild.cpp` Z. 657, beim Start bzw. `DG::GUILD_LOAD`) | eigene Verbindung | neue Gilde: der Leiter kommt zusätzlich per `DG::GUILD_ADD_MEMBER`, `AddMember` behandelt doppelte Einträge – wie vorher |
+| `db` `CGuildManager::ChangeMaster` (`GuildManager.cpp` Z. 1192/1195) | `DirectQuery` | nur für Mitglieder, die der Kern kennt (nach dem `INSERT`) |
+| `db` `GetGuildMemberCount`/`GetAverageGuildMemberLevel` (Z. 957–988, Gildenkrieg) | `DirectQuery`, lesend | höchstens kurz veralteter Wert, kein Schreibkonflikt |
+| `db` Charakter löschen (`ClientManagerPlayer.cpp` Z. 1162) | `AsyncQuery` | `pid` wird nie wiederverwendet (AUTO_INCREMENT) – kein Wiedereintritt möglich, unverändert |
+| `game` `char_change_empire.cpp` Z. 61 | lesend | unverändert |
+
+**Kosten:** Gilden-Ein-/Austritte und Auflösungen sind selten (Spieleraktion); die Hauptwarteschlange bekommt je Eintritt 2 kurze Abfragen, je Austritt 2, je Auflösung 5 – nicht messbar gegenüber `[2b-18]`. Kehrseite wie bei `[2b-18]`: hängt `m_mainSQL` (Sperre, langsame Platte), warten Eintritte mit allen anderen Ladevorgängen.
+
+**Nachgestellt** (`/tmp/d1/race19.py`, Arbeitsumgebung; Testaufbau `/tmp/d1/setup.sh`: KiEmp2 vorübergehend Reich 1 neben KiTest, als GM eingetragen, `guild_withdraw_delay` während `rm` 0 – Test-DB hat 1 = 1 Tag Sperre). Rückstau der Async-Verbindung wie im Betrieb: dritte MariaDB-Sitzung hält alle Zeilen von `player.mob_proto` per `SELECT … FOR UPDATE` (8 s), dann `/reload p` (≈ 1.100 `REPLACE` per `AsyncQuery`). Szenarien: `rm` = KiTest lädt KiEmp2 in Gilde 2 ein, wirft ihn hinaus und lädt ihn sofort wieder ein; `dis` = KiEmp2 `/makeguild`, `/deleteguild`, sofort `/makeguild`; `gl` = wie `dis`, Sperre auf der `guild`-Zeile der aufgelösten Gilde (hält nachher die Hauptwarteschlange auf).
+
+| Fall | vorher (`ki@0a792f8`) | nachher |
+|---|---|---|
+| `rm` ohne Rückstau | OK | OK |
+| `rm` mit Rückstau | `INSERT` scheitert (Duplicate), `SELECT` findet noch die **alte** Zeile → Spiel meldet Mitglied; nach dem verspäteten `DELETE` **fehlt die Zeile** – Spiel und DB uneinig, nach Neustart ist der Spieler nicht mehr in der Gilde | Zeile da, Spiel meldet Mitglied, kein `syserr` |
+| `dis` ohne Rückstau | OK | OK |
+| `dis` mit Rückstau | Leiter der neuen Gilde **nicht** in `guild_member`, Spiel kennt ihn nicht, `syserr` „Query failed when getting guild member data“ | sofort (1,6 s Testraster) Leiter, alte Gilde vollständig gelöscht |
+| `gl` (Sperre auf `guild`-Zeile) | wie `dis` mit Rückstau | Einfügen wartet hinter dem Löschen (≈ Sperrdauer), danach Leiter, kein `syserr` |
+| **Summe** | **23 PASS / 9 FAIL** | **32 / 32 PASS** (Release, ASan/UBSan, TSan) |
+
+### `[2b-16]` Variante A – Tabelle `highscore`
+- `srv:sql/player.sql` Z. 275–303 (zwischen `guild_war_reservation` und `horse_name`, im Stil des Dumps): `board varchar(20) NOT NULL DEFAULT ''`, `pid int(10) unsigned NOT NULL DEFAULT 0`, `value int(11) NOT NULL DEFAULT 0`, **`PRIMARY KEY (board, pid)`**, InnoDB, latin1.
+- Herleitung aus allen Abfragen: `db` `QUERY_HIGHSCORE_REGISTER`/`RESULT_HIGHSCORE_REGISTER` (`src/db/ClientManagerPlayer.cpp` Z. 1237–1311: `SELECT value … WHERE board=… AND pid=…`, `INSERT`/`REPLACE INTO highscore VALUES('%s', %u, %d)`), `game` `highscore.register` (`questlua.cpp` Z. 228–247 + `db.cpp` Z. 514 `REPLACE`) und `highscore.show` (Z. 209–226: `ORDER BY h.value … LIMIT 10`, Verbund mit `player.id`). `board` max. 20 Zeichen (`TPacketGDHighscore.szBoard[21]`, Quest-Seite begrenzt auf 20), `value` vorzeichenbehaftet (`%d`), `pid` wie `player.id`. Ohne den Schlüssel `(board, pid)` würde `REPLACE` jede Verbesserung als neue Zeile anlegen.
+- Bestehende Datenbanken: **`srv:sql/migration/2b16_highscore.sql`** (`CREATE TABLE IF NOT EXISTS`, ändert keine Daten, bei laufendem Server und mehrfach möglich; Kopf im Stil der übrigen Migrationen); `srv:sql/Readme.txt` nennt das Skript. Frischer Import von `player.sql` in eine leere Datenbank: 32 Tabellen, `highscore` wie oben.
+- **Test** (Release; Test-Quest `ki_d1_party` nur in der Laufzeitkopie, danach entfernt; `/tmp/d1/hs16.py`): **vorher** (Test-DB ohne Tabelle) 19 × „Table 'player.highscore' doesn't exist“ (`db` 12, Kern 7), keine Zeile. **Nachher** (Migration 2× bei laufendem Server): `highscore.register("KiD1'Brett", v, 1)` mit 100 → 50 → 150: Zeile 100, bleibt 100, wird 150 (Tafelname mit Apostroph, maskiert); Angel-Event-Bestenliste: dasselbe Paket wie `fishing.cpp` (`GD::HIGHSCORE_REGISTER`, Tafel = LC_TEXT „Fishing Event 'Great Zander'“ auf 20 Zeichen „Fishing Event 'Great“) über eine Testverbindung zum `db`-Port – höher-besser 3100/2900/3300 → 3300, niedriger-besser 2500/2700/2400 → 2400; `highscore.show` führt den `SELECT … ORDER BY h.value DESC LIMIT 10` aus (MariaDB-General-Log); **0 Zeilen in `syserr`**. Das Angeln selbst wurde nicht gespielt (Fisch 5/6 ist zufallsabhängig) – geprüft ist der `db`-Pfad mit genau diesem Paket.
+- Dabei gefunden: `[2a-26]` (`fishing.cpp` setzt `cDir` nicht – Sortierrichtung der Angel-Bestenliste zufällig), `[2c-15]` (`highscore.show` verwirft das Ergebnis, der Spieler sieht nichts).
+
+### `[2c-14]` – `party.check_item` / `party.remove_item`
+- **Absicht:** Beide Funktionen stehen nicht im koreanischen Original, sie kamen im Wurzel-Commit `main@ff37302` neu hinzu (Lambdas, `std::all_of`). Der Rumpf prüft bzw. entfernt bei **jedem** Gruppenmitglied `count` Stück (ohne Gruppe beim Aufrufer); `quest_functions` nennt sie, keine Quest nutzt sie. Die Bedingung `!lua_isnumber(L, 1) || lua_isnumber(L, 2)` war verdreht (fehlendes `!`).
+- **Geändert** (`src/game/questlua_party.cpp`): gemeinsame Prüfung `party_item_args` (Z. 391–416) für `party_check_item` (Z. 418) und `party_remove_item` (Z. 449): `vnum` muss eine Zahl ≥ 1 sein; `count` **optional, Standard 1** (wie `pc.remove_item(vnum)` bzw. `CHARACTER::RemoveSpecifyItem(vnum, count = 1)`); angegeben muss es eine Zahl ≥ 1 sein – `0`, negativ, Text oder über 2³²−1 → `false` (vorher wurde z. B. −1 ungeprüft in `uint32_t` umgewandelt). `nil` als zweites Argument gilt als „nicht angegeben“.
+- **Test** (Test-Quest `ki_d1_party`, nur Laufzeitkopie, danach entfernt; `/tmp/d1/party14.py`; KiTest 5 Stück Trank 27003, KiEmp2 2 Stück, Gruppe per `PARTY_INVITE`):
+
+| Aufruf | vorher | nachher allein (5) | nachher Gruppe (5 + 2) |
+|---|---|---|---|
+| `check_item(v)` | true (Anzahl 0) | true | true |
+| `check_item(v, 1/2)` | **false** | true | true |
+| `check_item(v, 3)` | **false** | true | false (KiEmp2 zu wenig) |
+| `check_item(v, 5)` / `(v, 6)` | false / false | true / false | false / false |
+| `check_item(v, nil)` | true | true | true |
+| `check_item(v, "x")` | **true** | false | false |
+| `check_item("x")`, `(v, 0)`, `(v, -1)` | false | false | false |
+| `remove_item(v, 1)`, danach `remove_item(v)`, `remove_item(v, 0)` | false, false, false – nichts entfernt | – | true, true, false: KiTest 5 → 4 → 3, KiEmp2 2 → 1 → 0, danach `check_item(v)` false |
+
+- Dabei gefunden: `[2c-16]` – `party.remove_item` ist nicht „alles oder nichts“ (bricht beim ersten Mitglied mit zu wenig ab, frühere haben schon abgegeben).
+
+### Verifikation
+- **Build:** Release, ASan/UBSan und TSan (clang 18) ohne Warnung. **CI `51597037758`** (Commit `18b3fac`) **grün**: FreeBSD clang 23 **0 Warnungen**, MSVC **396** verschiedene Warnstellen – dieselben wie im Lauf zu `[2b-18]` (Vergleich ohne Zeilennummern identisch; keine neue in `ClientManagerGuild.cpp`/`questlua_party.cpp`).
+- **Eigene Tests** Release, ASan/UBSan und TSan je gleich: `race19.py` 32/32, `party14.py` wie Tabelle, `hs16.py` wie oben. **TSan:** keine Meldung (db/Auth/Kern 1, inkl. Beenden). **ASan/UBSan:** keine Laufzeitfehler; LeakSanitizer nur der bekannte Grundbestand (Kern/Auth 12.814 B/435, `db` Anmelde-/Abmelde-Reste beim Beenden), keine Fundstelle in Gilden-/Highscore-/Party-Code.
+- **Regression** (Test-DB zurückgesetzt + Migration `2b16`, `db` + Auth + Kanal 1 Kern 1–3; `/tmp/d1/regall.sh`), **Release und ASan/UBSan gleich:** `reg5.sh` an: `tload.py` 11/11, `tadmin.py` 38/38, `flow2b.py` (Kernwechsel hin/zurück OK), `actions.py` „alive after 65 commands“, `t2d16.py` 51/51, Fuzzer handshake/auth/login/game „alive“; `reg5.sh` aus: `t2d.py all` 51/51; `/tmp/n7/race.py` (`[2b-18]`, Affekte) 8/8; `/tmp/n6/sw.py` 15/15; `/tmp/4c/outage.py` (MariaDB-Ausfall 20 s: Sitzung lebt, Event-Flag nach 0,5 s in der DB, `syserr` +3/+0/+2/+0/+0 wie `[2b-18]`); `/tmp/4c/persist.py` OK. SQL-Fehler in `syserr` nur während des absichtlichen Ausfalls. LeakSanitizer byte- und zahlgleich mit dem Lauf zu `[2b-18]` (z. B. `reg5` an: `db` 2.080 B/36, Kerne/Auth 12.814 B/435 bzw. 12.862 B/438).
+- **Zurückgesetzt:** Test-DB `player`/`common`/`account`/`log` aus dem Stand vor dem Auftrag (`/tmp/d1/db_before.sql`) zurückgespielt und danach **`2b16_highscore.sql` angewendet** (die Test-DB entspricht damit einer migrierten bestehenden Datenbank); Test-Quest aus der Laufzeitkopie entfernt; Laufzeit-Binaries = Release-Build `18b3fac`; Test-MariaDB danach beendet (lief vorher nicht).
+
+### Offene Punkte
+- ⚑ **Projektinhaber:** bestehende Datenbank einmal `srv:sql/migration/2b16_highscore.sql` ausführen (Pflichtliste TODO). `[2b-19]`/`[2c-14]`: nur `db` bzw. `game` tauschen, kein Protokoll- oder Datenbankwechsel.
+- Neu (nicht geändert): `[2a-26]`, `[2c-15]`, `[2c-16]` (TODO).
