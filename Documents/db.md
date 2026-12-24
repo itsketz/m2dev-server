@@ -23,12 +23,19 @@
 ## 2. Zugangsdaten und Rechte
 
 - **Standard-Zugangsdaten ersetzen** (`[2d-05]`): Die mitgelieferten SQL-Zugangsdaten in `srv:share/conf/game.txt` und `db.txt` sind öffentlich bekannt (stehen im Repo). Vor dem Live-Betrieb eigene, lange Passwörter setzen – in MariaDB **und** in beiden Dateien.
+- **Startwarnung (seit 24.12.2026, Block B):** `game` und `db` prüfen beim Start jeden SQL-Eintrag (`ACCOUNT_SQL`/`PLAYER_SQL`/`COMMON_SQL`/`LOG_SQL` bzw. `SQL_ACCOUNT`/`SQL_PLAYER`/`SQL_COMMON`/`SQL_HOTBACKUP`) und schreiben nach `syserr` und `syslog`:
+  - `SECURITY WARNING: <Eintrag>: SQL password is <Grund> - set your own password (Documents/db.md, section 2)`, Gründe: `empty`, `shorter than 12 characters`, `equal to the user name`, `equal to the example value shipped in share/conf`;
+  - `SECURITY WARNING: <Eintrag>: SQL user is root - use a user with rights on the game databases only …`;
+  - `SECURITY WARNING: ADMINPAGE_PASSWORD is the example value shipped in share/conf/game.txt …` (nur `game`).
+
+  Mit den ausgelieferten Dateien erscheint die erste Warnung (Gründe „kürzer als 12“ und „Beispielwert“) für alle acht Einträge – **erst eigene Zugangsdaten beseitigen sie**. Der Vergleich mit dem Beispielwert läuft über einen SHA-256-Hash (`src/common/credential_check.h`); kein Passwort und keine Passwortlänge erscheint im Log. Der Server startet trotz Warnung (Testumgebungen); im Live-Betrieb darf keine dieser Zeilen im `syserr` stehen. Prüfen: `grep "SECURITY WARNING" channels/*/syserr.log channels/*/*/syserr.log`.
 - **Eigene DB-Benutzer statt „alle Rechte“:** `sql/Readme.txt` empfahl früher einen Benutzer mit allen Server-Rechten. Besser:
   - ein Benutzer für `db`/`game` mit `SELECT, INSERT, UPDATE, DELETE` auf `account`, `common`, `log`, `player` **und `SELECT` auf `hotbackup`** (kein `GRANT`, kein `FILE`, kein `SUPER`, kein `DROP`). **In 3d getestet** (MariaDB 12.3.4): Login, Charakter, Warp, 65 GM-Befehle, 51 Härtungsprüfungen fehlerfrei. Ohne Recht auf `hotbackup` wartet `db` beim Start endlos („Access denied … to database 'hotbackup'“) – die Datenbank wird nur für die Verbindung gebraucht, Hotbackup ist im Code abgeschaltet. Beispiel-Befehle (ohne Passwort): `srv:sql/Readme.txt`;
   - ein getrennter Admin-Benutzer nur für Wartung/Migrationen, nur von `localhost`;
   - ein Nur-Lese-Benutzer für die spätere Homepage-Statistik bzw. ein Benutzer mit genau den Rechten, die Registrierung/Login der Homepage brauchen.
 - **Zugangsdaten nicht in Git:** Die echten `game.txt`/`db.txt` der Live-Server gehören nicht ins öffentliche Repo (z. B. eigene, nicht eingecheckte Kopie oder Umgebungs-spezifische Datei). Passwörter regelmäßig und bei jedem Personalwechsel im Team erneuern.
-- **`ADMINPAGE_PASSWORD`** (kein DB-Passwort, aber gleiche Datei): mindestens 16 Zeichen, der Server warnt sonst beim Start (`[2d-05]`, `[2d-07]`, `[2d-12]`).
+- **`ADMINPAGE_PASSWORD`** (kein DB-Passwort, aber gleiche Datei): mindestens 16 Zeichen, der Server warnt sonst beim Start (`syslog` und seit Block B auch `syserr`; zusätzlich Warnung, wenn es der ausgelieferte Beispielwert ist; `[2d-05]`, `[2d-07]`, `[2d-12]`).
+- **Server nicht als `root`, DB-Benutzer nicht `root`:** `game`/`db` warnen beim Start, wenn ein SQL-Eintrag den MariaDB-Benutzer `root` verwendet. Seit Block B (`[4b-12]`) erben Kindprozesse keine MySQL-Verbindungen mehr (close-on-exec), und Quests können keine Prozesse/Dateien mehr öffnen (`[3c-06]`) – beides ersetzt keine eingeschränkten Rechte.
 
 ## 3. Netzwerk
 
@@ -85,7 +92,7 @@
 
 | ID | Thema | Status |
 |---|---|---|
-| `[2d-05]` | Eigene Zugangsdaten setzen, Rechte einschränken | offen – Projektinhaber |
+| `[2d-05]` | Eigene Zugangsdaten setzen, Rechte einschränken | offen – Projektinhaber (seit 24.12.2026 Startwarnung in `syserr`/`syslog`, solange Beispielwerte, kurze Passwörter oder `root` verwendet werden) |
 | `[3b-02]` | TLS, falls DB auf anderem Rechner | bewertet, bei Bedarf |
 | `[3b-03]` / `[F-05]` | Passwort-Hashing Argon2id (Website, Client, DB) | geplant |
 | `[1e-01a]` | `gametime*`-Tabellen | Entscheidung bei Homepage |
