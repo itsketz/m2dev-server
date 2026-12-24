@@ -1563,3 +1563,66 @@ Hinweis: Mit den Mehrbyte-Locales `sjis`/`big5`/`gb2312` (nicht im Einsatz) lie�
 
 ### Offene Punkte
 - Neu `[2b-18]` (Affekte: Speichern über `AsyncQuery`, Laden über `ReturnQuery` – Reihenfolge nicht garantiert).
+
+## Nachtrag — Reihenfolge Affekte speichern/laden (`[2b-18]`)
+
+**Auftrag (Projektinhaber, Nachtlauf 24.12.2026, „prüfe und passe alles an was notwendig ist an Client und Server“):** `[2b-18]` – Affekte werden in `db` über eine andere SQL-Verbindung gespeichert als geladen. Nachstellen, kleinstmöglicher Fix, alle weiteren `AsyncQuery`-Schreib-/Lesepaare prüfen. DB-Schema und Drahtformat unverändert. Nicht bearbeitet: `[2b-16]`, `[2a-21]`, `[2c-14]`, `[2d-19]`, `[5c-15]`. Client: keine Änderung nötig (nur `db`).
+
+**Commit (`ki`):** `src@f41090c`.
+
+### 1. Ursache
+- `CDBManager` hat je Slot drei Verbindungen mit eigenem Thread bzw. synchron: `m_mainSQL` (`ReturnQuery`, Ergebnis an den Hauptthread), `m_asyncSQL` (`AsyncQuery`, ohne Ergebnis), `m_directSQL` (`DirectQuery`, synchron). Jede Warteschlange arbeitet strikt der Reihe nach (`CAsyncSQL::ChildLoop`/`ExecuteFrontQuery`), **zwischen** den Verbindungen gibt es keine Reihenfolge.
+- Affekte: `QUERY_ADD_AFFECT` (`REPLACE INTO affect`) und `QUERY_REMOVE_AFFECT` (`DELETE FROM affect …`) liefen über `AsyncQuery`; geladen wird über `ReturnQuery` `QID_AFFECT` (`src:src/db/ClientManagerPlayer.cpp` Z. 315, 344, 399). `game` schickt die Affekt-Pakete beim Ändern (`char_affect.cpp` Z. 37/625) und beim Abmelden alle (`SaveAffect`, Z. 347–371) **vor** dem nächsten `PLAYER_LOAD` (bei `/phase_select` auf derselben Verbindung; beim Kernwechsel/Neu-Login nimmt `db` das Laden erst nach dem `LOGOUT` des alten Kerns an, siehe `[2b-17]` Abschnitt 2) – `db` reiht sie in dieser Reihenfolge ein, aber in zwei verschiedene Warteschlangen.
+- Folge: Ist die Async-Verbindung im Rückstand (Last, gesperrte Zeilen, nach einem DB-Ausfall verbinden sich beide Threads unabhängig neu), liest das Laden den alten Stand. Ein entfernter Affekt kommt zurück und wird beim nächsten `SaveAffect` **wieder** geschrieben (dauerhaft); ein neuer fehlt.
+
+### 2. Nachgestellt (`/tmp/n7/race.py`, Release, Konto 3 / Charakter in Slot 0)
+- Verzögerung der Schreibverbindung realistisch nachgebildet: eine dritte MariaDB-Sitzung hält die `affect`-Zeilen des Charakters per `BEGIN; SELECT … FOR UPDATE; SLEEP(12)` – schreibende Abfragen warten, lesende ohne Sperre (`QID_AFFECT`) lesen den letzten bestätigten Stand. Kein Eingriff in den Code.
+- Ablauf: Affekt 200/0 (`AFFECT_MOV_SPEED` auf `POINT_NONE`, ohne Wirkung) in die DB → Charakter laden (Affekt da) → Sperre → `/affect_remove 200 0` → `/phase_select` → **derselbe** Charakter → Affekte beim Laden (`GC::AFFECT_ADD`) sammeln → nach Sperre und nach erneutem Abmelden DB prüfen. Kontrolle ohne Sperre.
+- **Vorher** (Release `cccd42a`, `/tmp/n7/race_before12.txt`): ohne Sperre 4/4 PASS; **mit Sperre FAIL** – geladen `[(215, 0), (200, 0), (515, 6)]` (entfernter Affekt wieder da), DB nach der Sperre 0 Zeilen, **nach dem nächsten Abmelden wieder 1 Zeile**.
+- **Nachher** (`/tmp/n7/race_after12.txt`): mit Sperre geladen `[(215, 0), (515, 6)]`, DB 0/0 → 4/4 PASS. `MAIN_CHARACTER` kommt unverändert nach 6,5 s (Spieler aus dem Cache); die Affekte kommen erst, nachdem die Sperre gelöst ist – das Laden wartet jetzt korrekt hinter dem Schreiben.
+
+### 3. Fix (`src@f41090c`)
+- Neu `CDBManager::OrderedQuery(query, slot)` (`src:src/db/DBManager.h` Z. 46–49, `src:src/db/DBManager.cpp` Z. 189–196): `m_mainSQL[slot]->AsyncQuery(query)` – Schreiben **ohne** Ergebnis in **derselben** FIFO wie `ReturnQuery` (bei `bReturn == false` wird kein Ergebnis in die Ergebnis-Warteschlange gestellt, `AsyncSQL.cpp` `ExecuteFrontQuery`).
+- `QUERY_ADD_AFFECT`/`QUERY_REMOVE_AFFECT` verwenden `OrderedQuery` (`src:src/db/ClientManagerPlayer.cpp` Z. 1218–1222 und 1233). Damit auch die Chat-Sperre für Offline-Spieler (`CClientManager::BlockChat`, `ClientManager.cpp` Z. 1983–2019, ruft `QUERY_ADD_AFFECT`).
+- Abfragetexte, Schema und Pakete unverändert. Verhalten bei DB-Ausfall wie bisher: die Abfrage bleibt vorn in der Warteschlange und wird wiederholt (im TSan-Ausfalltest beobachtet: `DELETE FROM affect …` wartete auf `m_mainSQL`, nach Wiederkehr geschrieben).
+- Verworfen: Sperre/Barriere „Async-Warteschlange leeren vor `QID_AFFECT`“ – bräuchte Zähler je PID über zwei Threads und verzögerte das Laden ohnehin um dieselbe Zeit; Affekte im Spieler-Cache – größerer Umbau.
+
+### 4. Kosten für die Hauptwarteschlange (aus der `[F-12d]`-Messung, Release, 250 Clients, 32 min, `PERF_LOG`, `/tmp/f12d/run_rel_s1/perf_db.log`)
+| Größe (je Minute, Mittel) | Wert |
+|---|---|
+| `REPLACE INTO affect` | 222,7 Abfragen, Ø 896 µs |
+| `DELETE FROM affect …` | 225,4 Abfragen, Ø 713 µs |
+| zusammen | ≈ 448 Abfragen (≈ 7,5/s), ≈ 0,36 s Arbeit |
+| alle Abfragen `player` (Haupt + Async) | ≈ 3.184 Abfragen, 1,46 s Arbeit |
+| davon Hauptwarteschlange vorher (ohne Affekt-Schreiben und Proto-`replace` aus `/reload p`) | ≈ 1,0 s (≈ 1,7 % eines Threads) |
+| Hauptwarteschlange nachher | ≈ 1,35 s (≈ 2,3 % eines Threads) |
+- `sql.player.queue_depth` in diesem Lauf p95 2–4, max 7. Bei ≈ 2,3 % Auslastung verlängert sich die mittlere Wartezeit einer Ladeabfrage rechnerisch um ≈ 0,02 ms – nicht messbar gegenüber 50 ms Anmeldung. (Die Werte für Haupt- und Async-Verbindung tragen in `PERF` denselben Namen; die Aufteilung ist aus den Abfragearten gerechnet.)
+- Einziger echter Unterschied: Hängt ein Affekt-Schreibvorgang (Zeilensperre, Ausfall), wartet jetzt auch das Laden – genau das ist die gewünschte Reihenfolge.
+
+### 5. Weitere `AsyncQuery`-Schreibvorgänge in `db` (alle geprüft)
+| Schreiben (`m_asyncSQL`) | Gelesen von | Bewertung |
+|---|---|---|
+| Affekte `QUERY_ADD_AFFECT`/`QUERY_REMOVE_AFFECT`, `BlockChat` | `QID_AFFECT` (`m_mainSQL`) | **behoben** (oben) |
+| `QUERY_PLAYER_DELETE`: `quest`, `affect`, `guild_member`, `myshop_pricelist`, `messenger_list` (`ClientManagerPlayer.cpp` Z. 1157–1171) | – | Spieler vorher synchron gelöscht, PID wird nicht wieder geladen; `messenger_list` liest `game` selbst. Nicht relevant |
+| `QUERY_ITEM_DESTROY` mit PID 0 (`ClientManager.cpp` Z. 1687) | Item-/Lager-Laden (`m_mainSQL`) | Nur Items ohne letzten Besitzer (nie aufgehobene Boden-Items, Lager-/Itemshop-Items); beim Schließen des Lagers werden Items mit `SetSkipSave` zerstört (`safebox.cpp` Z. 40–43, kein `ITEM_DESTROY`). Kein Ablauf gefunden, der ein so gelöschtes Item später per PID wieder lädt. Nicht nachverfolgt: ob ein zeitbegrenztes Item **im geöffneten Lager** abläuft und dabei `ITEM_DESTROY` mit PID 0 sendet (dann könnte es beim sofortigen Wiederöffnen noch einmal erscheinen) – offener Punkt, niedrig. Unverändert |
+| `GuildRemoveMember`/`GuildDisband`: `REPLACE INTO quest … 'guild_manage','withdraw_time'` (`ClientManagerGuild.cpp` Z. 76/112) | `QID_QUEST` (`m_mainSQL`) | Das Flag liest kein Code (`game` nutzt `guild_manage.new_withdraw_time`, `guild.cpp` Z. 1009/2085, `input_main.cpp` Z. 2489/2786). Nicht relevant |
+| `GuildRemoveMember`/`GuildDisband`: `DELETE FROM guild_member …` (`ClientManagerGuild.cpp` Z. 74/116), dazu `guild`, `guild_grade`, `guild_comment` | `GuildAddMember` per **`DirectQuery`** (`m_directSQL`), Gilden lädt `game` selbst | **Gleiches Muster, andere Verbindung** (async gegen synchron, nicht gegen `m_mainSQL`): sofortiger Wiedereintritt kann am `UNIQUE`-Schlüssel `pid` scheitern → neu **`[2b-19]` ⚑** (Optionen dort). Nicht geändert: der saubere Fix braucht den Umbau von `GuildAddMember` |
+| `SetEventFlag` (`ClientManagerEventFlag.cpp` Z. 63) | nur beim Start (`DirectQuery`, Z. 13); laufend gilt die Tabelle im Speicher | Nicht relevant |
+| `UpdateLand` (`ClientManager.cpp` Z. 1971) | nur beim Start; laufend `m_vec_kLandTable` | Nicht relevant |
+| Proto-Spiegel `mob_proto`/`item_proto` (`ClientManagerBoot.cpp` Z. 1421/1461/1489) | nicht gelesen | Nicht relevant |
+| `RequestChargeCash` (`account`, `SQL_ACCOUNT`, `ClientManager.cpp` Z. 3873) | `game` (eigene Verbindung) | Nicht `db`-intern, unverändert |
+| `highscore` (`ClientManagerPlayer.cpp` Z. ~1273–1302) | – | `[2b-16]` (nicht Teil dieses Auftrags) |
+
+### Prüfung
+- **Nachstellung** `/tmp/n7/race.py` (mit/ohne Sperre): Release vorher 6/8 (2 FAIL = Befund), nachher **8/8**; ASan/UBSan **8/8**; TSan **8/8**.
+- **TSan** (`db`, Auth, Kern 1–3, `/tmp/n7/tsanrun.sh`): `race.py` 8/8, `sw.py` 14/14, `load.py warp 5` (10 Kartenwechsel, Ø 26,9 ms), `actions.py` (keine Rahmenfehler), `outage.py` (MariaDB 15 s gestoppt: Affekt-`DELETE` wartete auf `m_mainSQL` und wurde nach der Wiederkehr geschrieben, Sitzung lebt), geordnetes Beenden + `persist.py` OK – **keine TSan-Meldung**.
+- **Regression** (`/tmp/n7/regall.sh`, `/tmp/stb5/reg_n7_{rel,asan}_{on,off}/`), Release **und** ASan/UBSan: `tadmin.py` 38/38, `tload.py` 6/6, `flow2b` ohne Fehler, `actions.py` 65 Befehle ohne Rahmenfehler, `t2d16.py` 26/26, Fuzzer handshake/auth/login/game „alive“, `t2d.py all` **51/51**, `sw.py` **15/15**, `race.py` 8/8, `outage.py` (20 s, Sitzung lebt), `persist.py` OK. ASan/UBSan: keine Laufzeitmeldung; LeakSanitizer beim Beenden je Prozess byte-gleich mit dem Stand vor dem Auftrag (`reg_n6_asan_*`: `db` 2.080 B/36 bzw. 1.328 B/32, Kerne 12.814 B/435).
+- **Builds:** Release und ASan ohne neue Warnung; TSan-Build: einzige Warnung `ProtoReader.cpp:207` `-Wsign-compare` (Datei unverändert, bekannt).
+- **CI `build`** Lauf **51516217141** (`f41090c`): FreeBSD/clang 23 und Windows/MSVC **grün**; clang 0 Warnungen; MSVC 396 verschiedene Warnstellen, je Datei und Warnungscode **identisch** mit Lauf 51508168166.
+- **Zurückgesetzt:** Test-DB `player`/`account` aus `/tmp/n6/db_before.sql` (Stand vor `[2b-17]`/diesem Auftrag), `sql_mode` `NO_ENGINE_SUBSTITUTION`; Laufzeit-Binaries = Release-Build `f41090c`; Server gestoppt.
+- `main` unverändert: `srv-src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`.
+
+### Offene Punkte
+- Neu `[2b-19]` ⚑ (Gildenmitglied: `DELETE` asynchron, `INSERT` synchron – Entscheidung Projektinhaber, Optionen im Eintrag).
+- Niedrig: `ITEM_DESTROY` mit PID 0 für ein im geöffneten Lager ablaufendes Item nicht nachverfolgt (siehe Tabelle).
+- `game` liest `affect` für `/block_chat_list` direkt aus der DB (`cmd_gm.cpp` Z. 2635, eigene Verbindung) – reine Anzeige, unverändert.
