@@ -1371,3 +1371,31 @@ Kein weiterer Fund aus ASan/UBSan/TSan oder Fuzzing.
 - ⚑ Nach dem Update `syserr` auf „stored symbol dropped“ prüfen; betroffene Gilden müssen neu hochladen (Liste oben).
 - Befund, nicht geändert: `GuildSymbolUpload` schreibt in `syslog` 4 Byte des Pakets als Hex (`c_pData[7..10]`, vorzeichenerweitert, z. B. `FFFFFFD8`) – nur Kosmetik.
 - Client-Restpunkt `cl-src:[2d-c6]` (D3DX-Rückfall in der Ladekette, tote Bildcode-Reste).
+
+---
+
+## Einzelauftrag libsodium 1.0.23 (Client-Audit Punkt 6)
+
+**Auftrag (Projektinhaber):** Client-Audit-Liste der Reihe nach, Punkt 6 (`[3b-10]` + `[3b-11]`). Hier der Server-Anteil: libsodium gemeinsam mit dem Client. Nicht bearbeitet: `[2d-c1]`, `[2d-c4]`–`[2d-c6]`, `[2a-14]`, `[2b-15]`, Punkt 8.
+
+| | vorher | nachher |
+|---|---|---|
+| libsodium (`vendor/libsodium`) | 1.0.22 (`77e1ce5`) | **1.0.23** (`b31e160`) |
+
+### Quellen und Echtheitsprüfung
+- **libsodium 1.0.23:** `github.com/jedisct1/libsodium`, Tag `1.0.23-RELEASE` (Commit `b31e16007ab367999aa20228e6e47bb069dd0693`). Release-Tarball `libsodium-1.0.23.tar.gz` (SHA-256 `7a43b975…7adf4`): Minisign-Signatur gültig (Schlüssel `RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3`; dieser Schlüssel stammt aus dem Wissensstand des Bearbeiters, nicht aus einem heute abgerufenen Dokument – die Upstream-Seite nennt inzwischen einen Post-Quantum-Schlüssel, dessen Signaturdatei auf dem gesperrten `download.libsodium.org` liegt), `src/` des Tarballs deckt sich mit dem Tag (nur ggf. zusätzliche `Makefile.in`). GPG-Signaturen (Tag, `.sig`) nicht prüfbar (öffentlicher Schlüssel nicht beschaffbar).
+### Änderungen 1.0.22 → 1.0.23 (ChangeLog und Quell-Diff gelesen)
+- Enthält 1.0.22-stable: AVX-512 für ChaCha20/Salsa20, schnellere Curve25519-/Ed25519-Inversion und `sodium_memcmp`, zusätzliche Schutzmaßnahmen gegen vom Compiler erzeugte bedingte Sprünge, `sodium_misuse()` ruft den Handler nicht mehr unter der Sperre. 1.0.23: ML-DSA-44 und SLH-DSA (neues Verzeichnis `crypto_pqsign`), SHA-256 mit SHA-NI/ARM-SHA. Keine Sicherheitsmeldung genannt.
+- **API/ABI:** nur Ergänzungen (Bibliotheksversion 26.4 → 26.5, statisch gelinkt). `crypto_kx`, `crypto_auth`, `crypto_generichash`, XChaCha20(-Poly1305) unverändert – **keine Wire- und keine Pack-Formatänderung**.
+- Lokale Patches: **keine** (alter Baum = Tag `1.0.22-RELEASE` plus erzeugtes `version.h`), `src/` in beiden Repos unverändert aus dem Tag, Client = Server byteweise.
+
+### Änderungen (`srv-src@809be3f`)
+- `vendor/libsodium/src/` neu aus dem Tag; `include/sodium/version.h` = 1.0.23 / 26.5.
+- `vendor/libsodium/CMakeLists.txt`: Version, `crypto_pqsign` in der Quellliste, zwei neue `configure.ac`-Prüfungen nachgebildet: `HAVE_SHAINTRIN_H` (`-msha`) und `HAVE_XGETBV_ASM` (Linux: beide erfolgreich).
+- Kein eigener C++-Code geändert.
+
+### Verifikation
+- Release und ASan/UBSan gebaut; alle **103** Upstream-Tests (`test/default`) gegen die neue Release-Bibliothek fehlerfrei.
+- Known-Answer-Test mit dem echten `SecureCipher.cpp` (feste Seeds/Nonces): Ausgaben 1.0.22 ↔ 1.0.23 **byteweise gleich** (einzige Differenz: Versionszeile); der Client-`SecureCipher` liefert dieselben Ausgaben. Test-CPU mit AVX2, AVX-512F, SHA-NI.
+- Laufzeit mit Test-MariaDB, Release und ASan/UBSan: `flow2b`, `actions` (65), `t2d16` 26/26, `tadmin` 38/38, Ladeprüfung 6/6, `t2d.py all` 51/51, Fuzzer. Keine `runtime error`-/AddressSanitizer-Fehlermeldung; LeakSanitizer meldet beim Beenden Lecks in der bisher bekannten Größenordnung.
+- Server-CI `51479527102` grün: FreeBSD/clang 23 ohne Warnung, MSVC **399** (C4267 249, C4244 67, C4456 61, C4702 22 – unverändert).

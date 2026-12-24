@@ -82,14 +82,14 @@
 | Formatprüfung (`[2a-12]`, `[2a-16]`) | `M2_PRINTF_FORMAT(fmt, args)` an allen eigenen printf-artigen Funktionen (`sys_err`/`sys_log`, `ChatPacket`, `Query`-Familie, `QuestError`, `SendNotice`, `perf::Emit` …; bei Methoden zählt `this` als 1), `M2_FORMAT_ARG(1)` an `locale_find` (`LC_TEXT`) – Platzhalter werden gegen den Übersetzungsschlüssel geprüft; daher Formatfehler an `LC_TEXT` über das Argument beheben, nicht über den Schlüssel. Nur clang/GCC (MSVC leer) | `src/libthecore/log.h`, `src/game/locale.hpp` |
 | Lua | **Lua 5.5.1** (seit 3c; unveränderte Upstream-Dateien aus dem offiziellen Git-Mirror `lua/lua`, Tag `v5.5.1`, Commit `7579fc9`; ohne `lua.c`/`ltests.*`/`onelua.c`; Unix mit `LUA_USE_POSIX`). Bis 3b: von Ymir veränderte Lua 5.0.3 (2006). 5.0-Verhalten für Quests: `game/lua_incl.h` + `game/questlua_compat.cpp`; `qc` liest die Quest-Sprache mit eigenem Lexer (`qc/qc_lexer.*`) – Kap. 4.8 | `src/liblua/CMakeLists.txt`, `src/liblua/src/lua.h` |
 | SQL-Treiber | **MariaDB Connector/C 3.4.12** (seit 3b; Upstream-Tag `v3.4.12`, 10.12.2026; statisch, eingebettete zlib 1.3.1, Server-Zertifikatsprüfung aus `[3b-02]`). Fest eingebaute Anmelde-Plugins: `mysql_native_password`, `dialog`, `client_ed25519`, `caching_sha2_password`, `sha256_password`, **`parsec`** (seit 3d, `[3d-04]`). TLS: OpenSSL (Unix, **Pflicht**, beim Konfigurieren geprüft `[3d-03]`) bzw. Schannel (Windows) | `vendor/mariadb-connector-c-3.4.12`, `vendor/CMakeLists.txt` |
-| Krypto | **libsodium 1.0.22** (seit 3b, = Client; Tag `1.0.22-RELEASE`; Schlüsseltausch + XChaCha20/XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`); eigener CMake-Wrapper mit `configure`-Prüfungen (`[3b-06]`) | `vendor/libsodium` |
+| Krypto | **libsodium 1.0.23** (seit 24.12.2026, = Client; Tag `1.0.23-RELEASE`, `b31e160`; Schlüsseltausch + XChaCha20/XChaCha20-Poly1305 für Client-Verbindungen, `game/SecureCipher.*`); eigener CMake-Wrapper mit `configure`-Prüfungen (`[3b-06]`) | `vendor/libsodium` |
 | Kompression | **minilzo 2.10** in `src/game` (`lzo_manager`), byteweise = Upstream-LZO 2.10; für `server_attr` und Gildenzeichen-Blöcke; Ausgabe byteweise gleich mit Client-LZO 2.10 (`[3b-08]`) | `src/game/minilzo.h` |
 | Logging | **spdlog 1.17.0** (seit 3b, Tag `v1.17.0`, gebündeltes fmt 12.1.0; + eigene Syslog-Rotation `libthecore/syslog_rotate_sink.h`) | `vendor/spdlog-1.17.0` |
 | Sonstiges | stb_image **2.34** / stb_image_write **1.19** (`include/`, für Gildenlogos; = Client, seit 23.12.2026 `[3b-09]`, `nothings/stb` `21866938dc82`), XoshiroCpp (Zufall; = Upstream, keine Releases) | `include/`, `libthecore/XoshiroCpp.hpp` |
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
 | CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard`, Warnungen je Kategorie und (seit 3d) die Laufzeit-Bibliotheken (`NEEDED`) der FreeBSD-Binaries. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
-| Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); stb_image 2.34 / stb_image_write 1.19 seit 23.12.2026 (`[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
+| Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); stb_image 2.34 / stb_image_write 1.19 seit 23.12.2026 (`[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1; libsodium seit 24.12.2026 1.0.23 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
 | Datenbank | **MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (11.8 LTS ginge ebenfalls; seit 3d; getestet 12.3.4 und 10.11, `[3d-05]`); `sql_mode=NO_ENGINE_SUBSTITUTION` empfohlen (`[3d-08]`; Strict-Modus seit Nachtrag `[F-12a]` in den Tests fehlerfrei, Entscheidung offen). MySQL 8.x nicht getestet (`PASSWORD()` gibt es dort nicht, `[3b-03]`). Engines: InnoDB 18, Aria 32, MyISAM 7 Tabellen – Vorschlag `[3d-09]` | README, `srv:sql/Readme.txt`, `Documents/db.md` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + Kanal 1 Kern 1–3 gegen MariaDB 10.11, seit 3d auch gegen 12.3.4, auch mit ASan/UBSan; Linux braucht `libssl-dev` (OpenSSL) | `DONE.md` Schritt 2a, 3d |
 | Skripte | **Python ≥ 3.11 empfohlen** (technisches Minimum 3.8; getestet 3.11–3.14 und 3.15-Beta, `[3d-10]`), nur Standardbibliothek: `install.py`, `start.py`, `stop.py`, `clear.py`, `channels.py`, Quest-`make.py`/`pre_qc.py`, `map/find_map.py` (seit 3d Python 3). `perms.py` (seit 15.12.2026 sichere Version: Binaries 0750, Zugangsdaten 0600, nie MariaDB-Datenordner; `[3d-11]`) | `srv:` |
@@ -125,7 +125,7 @@
 m2dev-server-src/
 ├── CMakeLists.txt
 ├── include/            stb_image(.h|_write.h)
-├── vendor/             libsodium (1.0.22), mariadb-connector-c-3.4.12, spdlog-1.17.0
+├── vendor/             libsodium (1.0.23), mariadb-connector-c-3.4.12, spdlog-1.17.0
 └── src/
     ├── common/         Gemeinsame Header für game + db: packet_headers.h (CG/GC/GD/DG/…), tables.h (DB-Strukturen),
     │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable
@@ -409,7 +409,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 |---|---|---|---|
 | C++-Standard | **C++23, C23** (seit 3a; seit 3b ohne C17-Ausnahme) | **C++23, C23** (`/std:clatest`) | **gleich** `[3a-04]` |
 | Compiler | clang 23 (FreeBSD-CI), clang 18/20 (Linux-Test), MSVC 19.52 / v145 (Windows-CI) | MSVC 19.52 (VS 2026, v145), x64 | Windows-Linie gleich |
-| libsodium | 1.0.22 (seit 3b) | 1.0.22 | **gleich** `[3b-04]`; `SecureCipher`-Wire-Format unverändert |
+| libsodium | 1.0.23 (seit 24.12.2026) | 1.0.23 | **gleich** `[3b-11]`; `SecureCipher`-Wire-Format unverändert |
 | LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version, `lzo1x_1`-Ausgabe byteweise gleich `[3b-08]` |
 | Paket-IDs CG/GC | 70 / 113 | 70 / 113 | **identisch** (Name + Wert) |
 | Paket-Strukturgrößen | – | – | 144 von 148 zugeordneten Paketen gleich; Abweichungen `VIEW_EQUIP` `[2b-03]`, `PLAYER_CREATE_FAILURE` `[2b-04]`, `STATE_CHECKER` `[2d-06]`, `GUILD` (Unterpakete, ok) |
