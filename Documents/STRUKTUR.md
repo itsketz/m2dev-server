@@ -162,7 +162,7 @@ m2dev-server-src/
 | Entities | `char*.cpp` (`char.cpp` 7.500 Zeilen; Kampf, Items, Skills, Affekte, Pferd, Drachenstein), `char_manager.cpp`, `entity*.cpp`, `mob_manager.cpp`, `motion.cpp`, `vid.h` |
 | Welt | `sectree*.cpp` (Sektoren 6400×6400, Zellen 50), `regen.cpp`, `dungeon.cpp`, `map_location.cpp`, `war_map.cpp`, `threeway_war.cpp`, `start_position.cpp` |
 | Items/Handel | `item*.cpp`, `exchange.cpp`, `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp` |
-| Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos; Gildensymbole geprüft über `GuildSymbolCheck.h`, `[2d-c2]`) |
+| Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos; Gildensymbole – JPEG, PNG oder TGA 2/10, 64 × 128, ≤ 64 KB, Rohdaten in `guild_symbol.tga` – geprüft über `GuildSymbolCheck.h`, `[2d-c2]`, PNG/TGA seit 24.12.2026) |
 | Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), `questlua_compat.cpp` + `lua_incl.h` (Lua-5.0-Verhalten, seit 3c), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
 | Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks) |
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
@@ -419,7 +419,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Skriptsprache | Lua 5.5.1 (Quests, seit 3c) | Python 3.14.11 (UI), kein Lua | unabhängig – der Client enthält kein Lua, kein Abgleich nötig |
 | Kompression Assets | – | zstd 1.6.0 | nur Client |
 | Logging | spdlog 1.17.0 | eigenes Logging | – |
-| Bilder | stb_image 2.34 / stb_image_write 1.19 | gleich (`extern/include`) | **gleich** (gemeinsam aktualisiert 23.12.2026, `[3b-09]`); Gildensymbol-Prüfung `GuildSymbolCheck.h` in beiden gleich (`[2d-c2]`) |
+| Bilder | stb_image 2.34 / stb_image_write 1.19 | gleich (`extern/include`) | **gleich** (gemeinsam aktualisiert 23.12.2026, `[3b-09]`); Gildensymbol-Prüfung `GuildSymbolCheck.h` (JPEG/PNG/TGA) in beiden gleich (`[2d-c2]`) |
 | Kartendaten | `server_attr` | `attr.atr` | 66 aktive Karten; t1, Skipia 1/2, Feld-Dungeon auf Client-Seite angeglichen (`cl:[2b-03]`, `cl:[2b-04]`, `cl:[2c-05]`); Karte 101 ohne Client-Daten `[2c-01]` |
 | Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |

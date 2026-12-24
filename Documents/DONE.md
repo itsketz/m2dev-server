@@ -1626,3 +1626,41 @@ Hinweis: Mit den Mehrbyte-Locales `sjis`/`big5`/`gb2312` (nicht im Einsatz) lie�
 - Neu `[2b-19]` ⚑ (Gildenmitglied: `DELETE` asynchron, `INSERT` synchron – Entscheidung Projektinhaber, Optionen im Eintrag).
 - Niedrig: `ITEM_DESTROY` mit PID 0 für ein im geöffneten Lager ablaufendes Item nicht nachverfolgt (siehe Tabelle).
 - `game` liest `affect` für `/block_chat_list` direkt aus der DB (`cmd_gm.cpp` Z. 2635, eigene Verbindung) – reine Anzeige, unverändert.
+
+
+## Einzelauftrag — Gildensymbol auch als PNG/TGA (Transparenz)
+
+- **Zeit / Modell:** 24.12.2026, ca. 10:00–11:30 (Europe/Berlin) · Claude Opus 5.5 (Unteragent)
+- **Auftrag (Projektinhaber, 24.12.2026):** „Warum gildenlogo nurnoch jpg? Um transparente Logos zu nutzen bzw freistehende benötigt es png, bmp oder tga“ → Vorschlag angenommen („Ja umsetzen“): Das Gildensymbol (64 × 128, Fahne Rasse 14200, `CG::GUILD_SYMBOL_UPLOAD`) nimmt zusätzlich **PNG und TGA mit Alphakanal** an. **BMP nicht** (kein verlässlicher Alphakanal). Das Gildenzeichen (16 × 12, `MARK_UPLOAD`) bleibt unverändert.
+- **Branch-Prüfung:** nur `ki` in `m2dev-server-src` (Code) und `m2dev-server` (Doku-Spiegel); `main` unverändert (`ff37302` / `baece27`, lokal und `origin`). Client-Gegenstück: `cl-src:Documents/DONE.md` „Einzelauftrag — Gildensymbol PNG/TGA mit Transparenz“.
+- **Commit:** `src@504b151` (3 Dateien, +504/−120; der größte Teil ist die eingerückte JPEG-Prüfung in `GuildSymbolCheck.h`).
+
+### Prüfregeln (`src/game/GuildSymbolCheck.h`, byteweise gleich mit `cl-src:src/UserInterface/GuildSymbolCheck.h`)
+Format nach den ersten Bytes, für alle: genau **64 × 128**, **≤ 64 KB**, keine Dekodierung (weder Huffman noch Deflate), nur Grenzen-geprüftes Lesen ohne Speicheranforderung.
+
+| Format | angenommen | abgelehnt |
+|---|---|---|
+| **JPEG** (`FF D8 FF`) | unverändert: Segmente mit Längenfeld bis SOS, ein SOF0/SOF1/SOF2, 8 Bit, 1/3 Komponenten, Abtastfaktoren 1–4, EOI am Ende | wie bisher |
+| **PNG** (8-Byte-Signatur) | jeder Chunk: Länge ≤ 2³¹−1 und innerhalb der Daten, Typ aus Buchstaben, **CRC-32 korrekt**; IHDR zuerst (13 Byte), Tiefe/Farbtyp nach Spezifikation: Grau 1/2/4/8/16, RGB 8/16, Palette 1/2/4/8, Grau+Alpha 8/16, RGBA 8/16 (16 Bit zugelassen – stb 2.34 wandelt beim Laden in 8 Bit); Kompression/Filter 0, Interlace 0 oder 1 (Adam7, stb kann beides); PLTE (Palette: Pflicht, vor IDAT, ≤ 2^Tiefe Einträge; RGB/RGBA optional); tRNS (Palette ≤ Einträge, Grau 2 Byte, RGB 6 Byte) vor IDAT; IDAT-Chunks zusammenhängend, erster mit gültigem zlib-Kopf (Deflate, Fenster ≤ 32 KB, Prüfbits, kein Wörterbuch); unbekannte Hilfs-Chunks (z. B. `tEXt`, `gAMA`); IEND leer und zuletzt | **APNG** (`acTL`/`fcTL`/`fdAT`), Apple `CgBI`, unbekannte kritische Chunks, falsche CRC, Chunk über das Ende, **Daten nach IEND**, fehlendes IEND/IDAT, IHDR nicht zuerst/doppelt, unzulässige Tiefe/Farbtyp-Paare, tRNS bei Alpha-Formaten oder vor PLTE, PLTE bei Grau |
+| **TGA** (Byte 1 = 0, Byte 2 = 2 oder 10) | 18-Byte-Kopf, keine Farbtabelle (Spezifikation 5 Byte = 0), Typ **2** (Truecolor) oder **10** (Truecolor RLE), **24 oder 32 Bit**, Alpha-Bits 0 (bzw. 0/8 bei 32 Bit), Ursprung oben/unten und links/rechts (stb 2.34 spiegelt beides), ID-Feld innerhalb der Daten; Typ 2: Pixeldaten genau 64·128·Bpp/8; Typ 10: RLE-Pakete einzeln mit Grenzen geprüft, **genau 8192 Pixel**, kein Paket über das letzte Pixel; danach nichts oder **TGA-2.0-Fuß** („TRUEVISION-XFILE.“, Erweiterungs-/Entwicklerbereich-Versatz 0 oder dazwischen, Erweiterungsbereich 495 Byte) | Typ 1/9 (Farbtabelle), 3/11 (Grau), 8/15/16 Bit, RLE-Über-/Unterlauf, abgeschnitten, Daten ohne Fuß dahinter, Interleave-Bits |
+
+Neue Ergebniswerte `RESULT_BAD_CRC` („bad chunk CRC“), `RESULT_TRAILING_DATA` („data after the image end“); `SInfo` hat jetzt `format` (`FormatText`: JPEG/PNG/TGA/–) und `alpha`. Texte geändert: „not a JPEG/PNG/TGA (magic)“, „unsupported image type“, „bad image header“, „bad marker/segment/chunk“, „no image header/data“.
+
+### Server-Stellen
+- `src/game/input_login.cpp` Z. 802–820 (`GuildSymbolUpload`): Prüfung wie bisher vor dem Speichern; `syserr` bei Ablehnung jetzt mit Format: „GuildSymbolUpload: guild N: symbol rejected (<Grund>, format <PNG|TGA|JPEG|->, <Größe> bytes, <B>x<H>), connection closed“; Erfolgs-Log „GuildSymbolUpload Do Upload … format PNG (alpha)“.
+- `src/game/MarkManager.cpp` Z. 455–463 (`LoadSymbol`): ungültige gespeicherte Symbole werden mit Format verworfen („stored symbol dropped (<Grund>, format …)“).
+- **Speicherung unverändert:** alle Symbole als Rohdaten in einer Datei (`GUILD_SYMBOL_FILENAME` = `guild_symbol.tga` – Behälter mit Anzahl/Gilde/Größe/Daten, unabhängig vom Format, keine Endung je Symbol). Bisher gespeicherte JPEGs bleiben gültig. **Wire-Format unverändert** (`SYMBOL_DATA` liefert die Bytes wie hochgeladen).
+
+### Verifikation
+- **Build:** Release und ASan/UBSan (clang 18) **0 Warnungen**. **CI `51555818692`** (Commit `504b151`) **grün**: FreeBSD clang 23 **0 Warnungen**, MSVC **396** verschiedene Warnstellen (wie die letzten Läufe; keine in `GuildSymbolCheck.h`, die in `MarkManager.cpp`/`input_login.cpp` sind die bekannten, um 2–3 Zeilen verschoben).
+- **Laufzeit** (Test-MariaDB, `db` + Auth + Kanal 1 Kern 1–3, `/tmp/stb5/reg5.sh`; Beispielbilder `/tmp/sym2/img2` aus `/tmp/sym2/mkimg.py`, nur Arbeitsumgebung), **Release und ASan/UBSan** gleich:
+  - `t2d16.py` **51/51** (vorher 26): abgelehnt, getrennt, gespeichertes Symbol unverändert: BMP, PNG 65 × 128, **APNG**, **Chunklänge über das Ende**, **falsche CRC**, **Daten nach IEND**, PNG abgeschnitten, **TGA Typ 1/3/9**, **TGA 16 Bit**, **RLE-Überlauf**, **RLE zu kurz**, TGA abgeschnitten, TGA 128 × 64 und die 7 alten JPEG-Fälle; angenommen, gespeichert und per `SYMBOL_CRC` **Byte für Byte gleich** ausgeliefert: JPEG baseline/progressiv, **PNG RGBA**, **PNG Palette+tRNS**, **TGA 32 Bit**, **TGA 32 Bit RLE**, TGA 24 Bit mit TGA-2.0-Fuß; Upload-Log nennt jeweils Format und „(alpha)“.
+  - Ladeprüfung `tload.py` **11/11**: gespeichert BMP (Gilde 1), JPEG 65535 × 65535 (6), **APNG (9)**, **TGA-RLE zu kurz (10)** beim Start verworfen mit Format im `syserr`, nicht ausgeliefert; **PNG RGBA (7)**, **TGA RLE (8)** und die JPEGs (3, 5) unverändert ausgeliefert.
+  - Regression: `tadmin.py` 38/38, `flow2b` (Kernwechsel OK), `actions.py` 65 Befehle ohne Rahmenfehler, Fuzzer handshake/auth/login/game „alive“; `t2d.py all` **51/51** (Release); `/tmp/n6/sw.py` **15/15** (14 Standardfälle + `second2`, Release).
+  - ASan/UBSan: **keine Meldung**; LeakSanitizer nur der bekannte Grundbestand (Kerne/Auth 12.814 B/435 bzw. 12.862 B/438, `db` 2.512 B/48 – wie im Lauf `[2d-c2]`), keine Fundstelle in `MarkManager`/`GuildSymbol*`.
+- **Client** (Einzelheiten `cl-src:Documents/DONE.md`): Host-Testgerüst mit echter Prüfung + stb 2.34 (ASan/UBSan, clang und GCC) 233/233, 300.000 PNG- und 300.000 TGA-Mutationen ohne Meldung, alles Angenommene von stb als 64 × 128 dekodiert oder sauber abgelehnt; Client-CI `51555695138` grün.
+- **Zurückgesetzt:** Land 1 wieder ohne Gilde, `guild_symbol.tga` entfernt, `CONFIG` wie vorher (`reg5.sh`); Test-DB `player`/`account` aus `/tmp/n6/db_before.sql` zurückgespielt (`sw.py` legt einen Testcharakter an; Stand nach den Tests gesichert in `/tmp/sym2/db_after_tests.sql`), `sql_mode` `NO_ENGINE_SUBSTITUTION`; Laufzeit-Binaries = Release-Build `504b151`; Test-MariaDB danach beendet (lief vorher nicht).
+
+### Offene Punkte
+- ⚑ **Projektinhaber:** neuer Client-Build nötig (Server nimmt PNG/TGA an; ein **alter Client** würde ein PNG/TGA-Symbol anderer Gilden beim Empfang verwerfen und zeigt dann kein Symbol – kein Absturz). Siehe Client-TODO zum Sichttest.
+- Restrisiko (Client, nicht Server): ein strukturell gültiges PNG kann Deflate-Daten enthalten, die beim Laden bis ≈ 64 MB auspacken (stb begrenzt die Ausgabe nicht); im Test 138 ms (ASan), Bild danach leer/transparent. Eintrag im Client-TODO.
