@@ -1399,3 +1399,43 @@ Kein weiterer Fund aus ASan/UBSan/TSan oder Fuzzing.
 - Known-Answer-Test mit dem echten `SecureCipher.cpp` (feste Seeds/Nonces): Ausgaben 1.0.22 ↔ 1.0.23 **byteweise gleich** (einzige Differenz: Versionszeile); der Client-`SecureCipher` liefert dieselben Ausgaben. Test-CPU mit AVX2, AVX-512F, SHA-NI.
 - Laufzeit mit Test-MariaDB, Release und ASan/UBSan: `flow2b`, `actions` (65), `t2d16` 26/26, `tadmin` 38/38, Ladeprüfung 6/6, `t2d.py all` 51/51, Fuzzer. Keine `runtime error`-/AddressSanitizer-Fehlermeldung; LeakSanitizer meldet beim Beenden Lecks in der bisher bekannten Größenordnung.
 - Server-CI `51479527102` grün: FreeBSD/clang 23 ohne Warnung, MSVC **399** (C4267 249, C4244 67, C4456 61, C4702 22 – unverändert).
+
+---
+
+## Nachtrag Client-Audit — Server-Gegenstücke `[2d-c4]`, `[2d-c5]` und `[2a-18]`
+
+**Auftrag (Projektinhaber, 24.12.2026 01:46):** „Ich geh schlafen du hast volle Berechtigungen, prüfe und passe alles an was notwendig ist an Client und Server …“. In diesem Durchgang nur die drei kleinen Server-Korrekturen, je ein Commit. Nicht angefasst: `[2a-21]`, `[2c-14]`, `[2d-18]`, `[2d-19]`, `[5c-15]` und alles Weitere (nur Befunde). Modell / Rolle: Claude Opus 5.5.
+
+| Punkt | Commit | Dateien |
+|---|---|---|
+| `[2d-c4]` Reitername im Shop-Paket | `src@e36346d` | `src/game/shopEx.cpp` Z. 80–83 |
+| `[2d-c5]` `WAR_SCORE` 4 statt 8 Byte | `src@98b6994` | `src/game/guild_war.cpp` Z. 20–23, 82, 97, 104, 111, 209, 216–217; `src/game/war_map.cpp` Z. 641, 647–648 |
+| `[2a-18]` `StringSplit` mit `std::vector` | `src@e7d19dd` | `src/db/ProtoReader.cpp` Z. 9, 27–56, 7 Aufrufer |
+
+### `[2d-c4]` – `CShopEx::AddGuest` las hinter dem Reiternamen
+- **Befund bestätigt:** `memcpy(pack_tab.name, shop_tab.name.c_str(), SHOP_TAB_NAME_MAX)` kopierte immer 32 Byte aus dem `std::string`. Nachgestellt mit einer **nur in der Laufzeitkopie** angelegten `locale/english/shop_table_ex.txt` (NPC 20368 „Peddler“, einziger NPC mit `on_click = 1` ohne normalen Shop; drei Reiter mit 4, 19 und 31 Zeichen): ASan-Build vor der Korrektur → **`heap-buffer-overflow` READ of size 32** in `CShopEx::AddGuest` `shopEx.cpp:80` („0 bytes after 20-byte region“, Name mit 19 Zeichen), Kern beendet. Kurze Namen (≤ 15 Zeichen, im `std::string` selbst gespeichert) lesen unbemerkt fremde Bytes aus der Reiter-Struktur und senden sie an den Client.
+- **Korrektur:** Feld nullen, höchstens `SHOP_TAB_NAME_MAX - 1` Zeichen kopieren – der Name ist immer nullterminiert, die Leitungsgröße bleibt 32 Byte (Client liest seit `cl-src:[2a-13]` ohnehin abgeschlossen). Die Ladeprüfung `shop_manager.cpp` Z. 397 lässt weiterhin nur Namen < 32 Zeichen zu.
+- **Nachher (ASan):** `GC::SHOP`/`START_EX` 5.269 Byte, 3 Reiter: „Kurz“ + 28 Null-Bytes, „TabMitNeunzehnZeich“ + 13, 31 × „A“ + 1 – jeweils alles Null; keine ASan-Meldung. Testdatei danach entfernt.
+- **Gleiches Muster gesucht** (`grep` nach `memcpy(…c_str()…)`/`.data()` mit fester Länge in `src/`): **keine weitere Stelle** (nur `libthecore/ring_buffer.h` mit korrekter Länge).
+
+### `[2d-c5]` – Gilden-Unterpaket `WAR_SCORE`
+- **Befund bestätigt:** `guild_war.cpp` (`SendEnemyGuild`, `SetWarScoreAgainstTo`) und `war_map.cpp` (`SendScorePacket`) setzten `length` mit `sizeof(long)` und schrieben 8 Byte (Linux x64); `SetWarScoreAgainstTo` und `SendScorePacket` lasen dabei 8 Byte aus einem `int` (4 Byte fremder Speicher auf der Leitung). Der Client liest `TPacketGCGuildWarPoint` = `uint32_t`, `uint32_t`, `int32_t lPoint` (`cl-src:src/UserInterface/Packet.h` Z. 2225–2229) = 12 Byte.
+- **Korrektur:** Punktestand als `int32_t` (`sizeof(int32_t)`), Werte stammen aus `int` (`GetWarScoreAgainstTo`, `TeamData::iScore`) – gleicher Wertebereich, kein Abschneiden. `static_assert` auf 12 Byte Nutzlast (`guild_war.cpp` Z. 23). **Windows:** unter MSVC ist `long` 4 Byte – Windows-Serverbuilds sendeten schon bisher richtig, nur Linux/FreeBSD x64 waren betroffen.
+- **Nachweis zur Laufzeit** (Release, Test-DB vorübergehend: zweite Gilde „KiGuild2“ für KiEmp2, Leiterpunkte 1000, Ereignisflag `guild_war_test`): `/war KiGuild2` (KiTest) + `/war KiGuild` (KiEmp2, Kern 2) → Feldkrieg beginnt (`GC::GUILD` `WAR` Zustand 6 auf beiden Seiten); nach erneutem Einloggen von KiTest zwei `WAR_SCORE`-Pakete **`length=17`, Nutzlast 12 Byte** (`gain=2 opp=3 score=0` und umgekehrt), Testclient ohne Rahmenfehler. Der Pfad bei Punkteänderung (`SetWarScoreAgainstTo`, Z. 209–217) und der Kriegskarten-Pfad (`war_map.cpp`) wurden nicht ausgelöst (bräuchte einen Spielerkill im Feldkrieg bzw. eine Kriegskarte) – dort gleiche Änderung, abgesichert über den `static_assert` und den gemeinsamen Kopf.
+- **Gleiches Muster gesucht:** `sizeof(long)` in `src/` außerhalb Fremdcode nur noch `db/Cache.cpp` Z. 72/77 – keine Leitungsdaten, aber falscher Vergleich → neu **`[2a-24]`** (nicht geändert). Alle übrigen Gilden-Unterpakete schreiben `uint32_t`/`DWORD`/feste Strukturen; `long`-Felder gibt es noch in `common/building.h` (`TLand`, `TObject`) – nur `game` ↔ `db` (gleiche Plattform), an den Client geht `TLandPacketElement` mit festen Typen.
+
+### `[2a-18]` – `StringSplit` ohne festes Feld
+- **Befund:** `new string[30]` ohne Grenze (mehr als 30 Teile überschreiben den Heap). Korrektur am TODO-Text: die Aufrufer gaben das Feld mit `delete []` frei – kein Leck.
+- **Korrektur:** Rückgabe `std::vector<std::string>`, die sieben Aufrufer laufen über `size()` statt fest 30, `delete[]` entfällt. Gleiches Verhalten: leere Teile entfallen, jedes Teil wird getrimmt, die Suche bricht am ersten leeren Eintrag ab (wie vorher am ersten nicht belegten Feldelement). Mehr als 30 Teile werden jetzt vollständig ausgewertet (vorher undefiniert); die aktuellen Daten haben höchstens 8 (`item_proto.txt`) bzw. 5 (`mob_proto.txt`) Teile je Feld.
+- **Nachweis byte-identisch:** `db` vorher (`HEAD` vor dem Commit) und nachher je einmal mit geleerten Tabellen gestartet (Spiegelung `MirrorItemTableIntoDB`/`MirrorMobTableIntoDB`), danach `SELECT * … ORDER BY vnum`: `item_proto` 5.748 Zeilen (MD5 `ecdafced…3aad`), `mob_proto` 1.338 Zeilen (MD5 `50a1d58e…404e`) – **vorher = nachher = ASan-Build**; die Flag-Spalten sind belegt (z. B. `antiflag` 56, `flag` 18, `ai_flag` 17 verschiedene Werte). Zusätzlich alte und neue Funktion nebeneinander (ASan/UBSan) über alle 6.732 Text-Feldwerte beider Dateien und Randfälle (leer, `||`, `A| |B`, Leer-/Tabzeichen, doppelte Flags, 29 Teile) mit beiden Trennzeichen: 13.464 Fälle, **0 Abweichungen**. Die Tabellen danach aus der Sicherung zurückgespielt.
+
+### Prüfung
+- **Builds:** clang 18 Release und ASan/UBSan ohne neue Warnung (Debug-Builds weiter nur die bekannte `-Wsign-compare` in `db/ProtoReader.cpp`, jetzt Z. 207 statt 204 – nur verschoben).
+- **Laufzeit-Regression** (`/tmp/stb5/reg5.sh`, Release und ASan/UBSan): `tadmin.py` 38/38, `flow2b` (Kernwechsel OK), `actions.py` 65 Befehle ohne Rahmenfehler, `t2d16.py` 26/26, Ladeprüfung `tload.py` 6/6, Fuzzer handshake/auth/login/game „alive“, `t2d.py all` **51/51** – jeweils Release **und** ASan/UBSan. ASan/UBSan: **keine** `runtime error`-/AddressSanitizer-Fehlermeldung; LeakSanitizer genau der bekannte Grundbestand wie im Lauf libsodium 1.0.23 (Kerne 12.814 B/435, Auth 12.862 B/438 bzw. 13.022 B/448, `db` 1.968 B/29 bzw. 1.216 B/25).
+- **CI `build`** Lauf **51484026374** (`e7d19dd`): FreeBSD/clang 23 und Windows/MSVC **grün**; clang 0 Warnungen; MSVC je Datei und Warnungscode **identisch** mit Lauf 51479527102 (dokumentiert 399 eindeutige Stellen; in `ProtoReader.cpp` nur Zeilen verschoben).
+- **Zurückgesetzt:** Test-DB `player`/`common` aus der Sicherung vor dem Gildenkrieg-Test (Gilde 3, Mitglied, Grade, Leiterpunkte, Ereignisflag entfernt), `item_proto`/`mob_proto` aus der Sicherung vor dem ersten Spiegel-Lauf, `shop_table_ex.txt` aus der Laufzeitkopie entfernt; Laufzeit-Binaries = Release-Build `e7d19dd`.
+- `main` unverändert: `srv-src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`.
+
+### Offene Punkte
+- Neu `[2a-24]` (`db/Cache.cpp`, `sizeof(long)`-Vergleich und `%lu`-Ausgabe der Sockel) – Befund, nicht geändert.
+- Laufzeitnachweis des `WAR_SCORE`-Pfads bei Punkteänderung (Kill im Feldkrieg) steht aus; beim nächsten Client-Test mit zwei Spielern in verfeindeten Gilden mitprüfen.
