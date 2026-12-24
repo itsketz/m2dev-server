@@ -1790,3 +1790,68 @@ Neue Ergebniswerte `RESULT_BAD_CRC` („bad chunk CRC“), `RESULT_TRAILING_DATA
 ### Offene Punkte
 - ⚑ **Projektinhaber – Test unter Windows:** Server mit neuen `game`-Programmen starten (`game.txt` mit den drei Schlüsseln), Packs `root` und `locale` neu bauen (`python pack.py --all`), einloggen: (1) oben links ganz vorn ein **goldenes Flammen-Symbol**; Maus darüber → Liste „Server-Bonus (dauerhaft) / Yang +50 % / EXP +50 % / Drop +50 %“ (englischer Client: „Server bonus (permanent)“ …). (2) Als GM `/priv_empire 0 4 50 1` → rechts daneben erscheint sofort ein **rot-goldenes Stern-Symbol**; Tooltip „Laufende Events / Event (alle Reiche): EXP +50 % / noch 59 … / Gesamt mit Server-Bonus / EXP +100 %“, Restzeit zählt herunter. (3) `/eventflag mob_exp 150` → zusätzliche Zeile „Server-Event: EXP +50 %“, Gesamt EXP +150 %. (4) `/priv_empire 0 4 0 0` und `/eventflag mob_exp 100` → Stern verschwindet, Flamme bleibt. (5) Kartenwechsel/Neuanmeldung → Symbole wieder da; Sprache umschalten → Texte in der neuen Sprache. (6) Ein Monster töten: EXP-Gewinn ≈ 1,5 × des alten Werts (`/state` zeigt `RATES: EXP 150%`). (7) `syserr.txt` ohne `BonusInfo`-Meldung. Mit `BONUS_EXP_PCT: 0` usw. (Kerne neu starten) verschwindet die Flamme.
 - Hinweis `[F-07]`/`[F-08]`: Grundbonus und additive Summe bei der EXP-Abstimmung berücksichtigen; Zeitplan-Events über priv/`mob_*` erscheinen ohne weitere Client-Arbeit im Event-Symbol (TODO-Einträge ergänzt).
+
+## Block A — kleine Fehler (`[2a-26]`, `[2c-15]`, `[2c-16]`, `[3c-11]`, `[4a-19]`)
+
+- **Zeit / Modell:** 24.12.2026, ca. 19:10–20:35 (Europe/Berlin) · Claude Opus 5.5 (Unteragent)
+- **Auftrag (Projektinhaber, 24.12.2026 19:07):** „Bearbeite A) melde dich dann wieder mit dem Rest“ – Block A = Punkte ohne Entscheidung: `[2a-26]`, `[2c-15]`, `[2c-16]`, `[3c-11]`, `[4a-19]`, dazu Doku-Korrektur `[5c-13]` (im TODO noch offen, obwohl in `[F-12c]` erledigt). Je Punkt ein Commit.
+- **Branch-Prüfung:** nur `ki` in `m2dev-server-src` (Code, Doku) und `m2dev-server` (Quest, Doku-Spiegel); `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`, lokal und `origin`). Client-Repos nicht berührt; kein Client-Gegenstück nötig (keine Paket-/Protokolländerung, Chatzeilen über das vorhandene `CHAT_TYPE_INFO`).
+- **Commits:** `src@fa47ded` `[2a-26]` (1 Datei, +5/−1) · `src@bb271e2` `[2c-15]` (1 Datei, +15) · `src@069d3e2` `[2c-16]` (1 Datei, +23/−2) · `src@888925d` `[4a-19]` (2 Dateien, +1/−3) · `srv@2050dbd` `[3c-11]` (1 Datei, +1/−1) · Doku `src`/`srv` (dieser Abschnitt, TODO, `db.md`).
+
+### `[2a-26]` – Angel-Event-Bestenliste: Sortierrichtung
+- **Befund:** `fishing::Take` (`src/game/fishing.cpp`) legte `TPacketGDHighscore p;` ohne Initialisierung an und setzte nur `dwPID`, `lValue`, `szBoard` – `cDir` blieb ein zufälliges Stack-Byte. Die `db` (`ClientManagerPlayer.cpp` `QUERY_HIGHSCORE_REGISTER`, `pi->account_index = (cDir > 0)`) entscheidet damit „höher ist besser“ oder „niedriger ist besser“.
+- **Bedeutung des Werts:** `lValue = item->GetSocket(0)`, gesetzt direkt davor mit `GetFishLength(fish_id)` = Länge in 1/100 cm (Test-Server-Meldung „…길이는 %.2fcm“ mit `/100.f`; `fishing.txt` Spalten `Length_Min/Max/Big_Catch_Max`, z. B. Fisch 5 „Large Zander“ 3030–3500, selten bis 4300; Fisch 6 „Carp“ 4000–6000/10000). Tafeln „낚시이벤트월척붕어“ („Fishing Event 'Great Zander'“, de „Beste Fischer“) und „낚시이벤트잉어“ – der größte Fang gewinnt → **`cDir = 1`**.
+- **Geändert:** `src/game/fishing.cpp` Z. 671–677: `TPacketGDHighscore p{};` (auch `szBoard`-Rest und Polster genullt) und `p.cDir = 1;` mit Kommentar.
+- **Test:** Das Angeln selbst ist im Testclient nicht reproduzierbar (Anbiss nach 10–40 s, Fisch 5/6 zufällig, nur mit `fishevent` > 0) – vorher/nachher daher nicht direkt beobachtbar (vorher Zufallswert). Geprüft: Release-Build ohne Warnung, und der `db`-Pfad mit genau dem Paket, das `fishing.cpp` jetzt schickt (`GD::HIGHSCORE_REGISTER`, `cDir = 1`, Tafel „Fishing Event 'Great“ = auf 20 Zeichen gekürzt): Längen 3100 → 2900 → 3300 ergeben 3100 → 3100 → 3300 (Release und ASan/UBSan, `/tmp/blkA/blka.py`).
+
+### `[2c-15]` – `highscore.show` gibt die Bestenliste aus
+- **Befund:** `highscore.show(board, order)` (`src/game/questlua.cpp` Z. 209–226; `order ≠ 0` = absteigend) schickt `SELECT h.pid, p.name, h.value FROM highscore h, player p WHERE h.board = '<maskiert>' AND h.pid = p.id ORDER BY h.value [DESC] LIMIT 10` per `ReturnQuery(QID_HIGHSCORE_SHOW, <PID des Aufrufers>)`. Der Zweig in `DBManager::AnalyzeReturnQuery` war leer (schon auf `main` und im koreanischen Original) – Name und Wert kommen also schon aus der Abfrage, die Absicht ist „Top 10 dem Aufrufer zeigen“.
+- **Geändert:** `src/game/db.cpp` Z. 522–540: Spieler über `qi->dwIdent` (`FindByPID`); je Zeile `ChatPacket(CHAT_TYPE_INFO, "%u. %s - %s", Platz, Name, Wert)` – gleiche Art wie die vorhandene Ausgabe `QID_BLOCK_CHAT_LIST` direkt darunter; keine neuen Übersetzungstexte. Leere Tafel oder Spieler inzwischen offline: keine Ausgabe. SQL unverändert (Tafelname weiter maskiert, `[2d-18]`). Hinweis für Quest-Autoren: die Zeilen kommen asynchron, also **nach** dem übrigen Text desselben Quest-Aufrufs; eine Überschrift (`say`/`syschat`) davor setzen.
+- **Test** (Test-Quest `ki_blka`, nur Laufzeitkopie, danach entfernt; Tafel `KiBlkA'Brett` mit Apostroph: pid 1/2/4/7 = 500/300/900/100, dazu pid 99999 ohne Charakter und eine zweite Tafel `KiBlkA`):
+
+| Aufruf | vorher (`ki@085f15e`) | nachher (Release und ASan/UBSan) |
+|---|---|---|
+| `highscore.show("KiBlkA'Brett", 1)` | keine Zeile | `1. KiTest - 900`, `2. [SA]Admin - 500`, `3. Test - 300`, `4. KiEmp2 - 100` |
+| `highscore.show("KiBlkA'Brett", 0)` | keine Zeile | `1. KiEmp2 - 100` … `4. KiTest - 900` |
+| `highscore.show("KiBlkA_leer", 1)` | keine Zeile | keine Zeile |
+
+pid 99999 (ohne Charakter) und die andere Tafel erscheinen nicht; 0 neue Zeilen in `syserr`.
+
+### `[2c-16]` – `party.remove_item` alles oder nichts
+- **Geändert:** `src/game/questlua_party.cpp` `party_remove_item` (Z. 449–499): mit Gruppe erst `std::all_of(... CountSpecifyItem(vnum) >= count)` über alle anwesenden Mitglieder (gleiche Regel wie `party.check_item`, Mitglieder ohne Charakter auf diesem Kern zählen als erfüllt), bei Mangel `false` **ohne** Entfernen; sonst bei allen `RemoveSpecifyItem`. Ohne Gruppe ebenso erst zählen (vorher entfernte `RemoveSpecifyItem` auch einen Teilbestand). `CountSpecifyItem` und `RemoveSpecifyItem` zählen dieselben Gegenstände (Inventar ohne die im eigenen Laden angebotenen), die Prüfung ist also verlässlich. Argumentprüfung aus `[2c-14]` unverändert.
+- **Test** (gleiche Test-Quest; Trank 27003; KiTest Leiter, KiEmp2 vorübergehend Reich 1, Gruppe per `PARTY_INVITE`; `party.remove_item(v, 3)`):
+
+| Fall | vorher (`ki@085f15e`) | nachher (Release und ASan/UBSan) |
+|---|---|---|
+| allein, KiTest 2 | – | `false`, KiTest 2 → 2 |
+| Gruppe, KiTest 5, KiEmp2 2 | `false`, KiTest 5 → **2**, KiEmp2 2 → **0** | `false`, KiTest 5 → 5, KiEmp2 2 → 2 |
+| Gruppe, KiTest 5, KiEmp2 5 | – | `true`, beide 5 → 2 |
+
+### `[3c-11]` – `event_mob_invasion.quest` übersetzt wieder
+- **Ursache:** `srv:share/locale/english/quest/event_mob_invasion.quest` Z. 88 `else (wave > 3) then` – `else` nimmt keine Bedingung, `then` ist dort ein Syntaxfehler. Die Meldung nennt den Block nach der `with`-Bedingung (`[string "startevent_mob_invasion . is_running ( )"]:9`), der Fehler liegt aber im Rumpf.
+- **Geändert:** `elseif (wave > 3) then` (1 Zeile; Absicht: ab Welle 4 nichts mehr tun). Sonst nichts – die Quest bleibt **inaktiv** (nicht in `locale_list`); Inhalt (u. a. `get_wave_duration` gibt fest 10 s zurück, Kommentar „prototyping“) → `[F-06]`/`[F-08]`.
+- **Übersetzt** (`make.py` in einer Kopie des Quest-Ordners mit `locale_list` = nur diese Quest; `/tmp/blkA/qc_*`):
+
+| `qc` | vorher | nachher |
+|---|---|---|
+| neu (`build/server`, 3c) | `event_mob_invasion.quest:97:syntax error : [string "startevent_mob_invasion . is_running ( )"]:9: syntax error near 'then'`, Abbruch (SIGABRT), 0 Dateien | ohne Fehler, 3 Dateien (`state/event_mob_invasion`, `notarget/login`, `notarget/enter`) |
+| alt (Stand vor 3c) | gleiche Meldung (`` near `then' ``), Abbruch | ohne Fehler, 3 Dateien |
+
+Lua-5.5-Syntaxprüfung der neuen Objektdateien (`/tmp/3c/tools/parsecheck.lua` mit eingebetteter Lua 5.5.1 aus `build/server`): 3 Dateien, 0 Fehler. Die Ausgabe enthält `elseif ( wave > 3 ) then return end` wie beabsichtigt; Zahlen-Verkettung (`"…_" .. invasion_type ..`) unkritisch, da `game.get_event_flag` ganze Zahlen als Integer liefert (`m2lua_pushnumber`, STRUKTUR 4.8).
+
+### `[4a-19]` – toter `ITEM_MANAGER::m_map_vid`
+- **Verweisprüfung:** `m_map_vid`/`GetVIDMap` nur in `item_manager.h` (Deklaration, Zugriffsfunktion) und `item_manager.cpp` (`insert` in `Initialize`); keine Treffer in `src/db`, `src/qc`, den Quest-Bindungen (`questlua*.cpp`), `srv:share` (Quests/Lua) und `cl-src`. (Gleichnamig, aber andere Mitglieder: `ITEM_MANAGER::m_VIDMap` = Gegenstände nach VID, `TargetVIDMap` in `char.h` – unverändert.)
+- **Geändert:** `src/game/item_manager.h` Z. 460 (Mitglied + `GetVIDMap` entfernt, Hinweiskommentar), `src/game/item_manager.cpp` `Initialize` (Zeile mit `m_map_vid.insert` entfernt).
+- **Gemessen** (Release, `db` + Auth + Kanal 1 Kern 1–3, `VmRSS` 20 s nach dem Start, je 3 Läufe abwechselnd vorher/nachher; `/tmp/blkA/rss.sh`): Kern 1 518.808 → 517.292 kB (−1,5 MB), Kern 2 499.876 → 497.953 kB (−1,9 MB), Kern 3 391.285 → 389.951 kB (−1,3 MB); Auth und `db` ohne messbare Änderung (±0,2 MB). Erwartung: 5.747 Protos × 240 Byte (`sizeof(TItemTable)`) = 1,38 MB + Baumknoten.
+
+### `[5c-13]` – nur Doku
+TODO-Eintrag (Abschnitt 5c) war noch `- [ ]`, obwohl in `[F-12c]` (`src@7e0ffaa`) umgesetzt und in der Pflichtliste schon abgehakt → `- [x]`.
+
+### Verifikation
+- **Builds:** Release (`/home/claude/build/server`) und ASan/UBSan (`/home/claude/build/server-asan`, clang 18) ohne Warnung. **CI `51644946739`** (Commit `888925d`) **grün**: FreeBSD clang 23 **0 Warnungen**, MSVC **396** verschiedene Warnstellen – ohne Zeilennummern identisch mit den Läufen `51597037758`/`51613533011` (keine neue in `fishing.cpp`, `db.cpp`, `questlua_party.cpp`, `item_manager.*`; `fishing.cpp` C4456 „verdeckt `p`“ bestand schon vorher, dort Z. 671).
+- **Eigene Tests** (`/tmp/blkA/blka.py`, Test-Quest `ki_blka`): Release und ASan/UBSan gleich, siehe Tabellen. **ASan/UBSan:** keine Laufzeitmeldung; LeakSanitizer nur der bekannte Grundbestand (Kerne/Auth 12.814 B/435, `db` Anmelde-/Abmelde-Reste 1.536 B/10), keine Fundstelle in Highscore-/Party-/Angel-/Item-Code.
+- **Regression** (Test-DB vorher aus dem Stand vor dem Auftrag; `/tmp/blkA/regall.sh`), **Release und ASan/UBSan gleich:** `reg5.sh` an: `tload.py` 11/11, `tadmin.py` 38/38, `flow2b.py` (Kernwechsel hin/zurück OK), `actions.py` „alive after 65 commands“, keine Rahmungsfehler, `t2d16.py` 51/51, Fuzzer handshake/auth/login/game „alive“; `reg5.sh` aus: `t2d.py all` 51/51; Quest-Prüfung `q2c.py` 7/7 ohne neue `syserr`-Zeile und `q3c.py` (Flag nach Relog, Knopf-Dialog, Timer → `state3_1`) wie die 3c-Referenz (`/tmp/3c/run_finalrel`, einschließlich der dort schon vorhandenen Zeile „wrong QUEST_WAIT request! : 4“); `/tmp/n7/race.py` 8/8; `/tmp/n6/sw.py` 15/15; `/tmp/4c/outage.py` (MariaDB-Ausfall 20 s: Sitzung lebt, Event-Flag nach 0,5 s in der DB, `syserr` +3/+0/+2/+0/+0 wie zuvor); `/tmp/4c/persist.py` OK. **Keine ASan-/UBSan-Laufzeitmeldung**; LeakSanitizer byte- und zahlgleich mit dem Lauf zu `[2c-14]` (`reg5` an: `db` 2.080 B/36, Kerne/Auth 12.814 B/435 bzw. 12.862 B/438; aus: `db` 1.328 B/32, 13.022 B/448).
+- **Zurückgesetzt:** Test-DB `player`/`common`/`account`/`log` aus dem Stand vor dem Auftrag (`/tmp/blkA/db_before.sql`, enthält die Tabelle `highscore` bereits) – auch der vorübergehende Testaufbau KiEmp2 (Reich/GM); Test-Quest aus der Laufzeitkopie entfernt; Laufzeit-Binaries = Release-Build `888925d`.
+
+### Offene Punkte
+- Keine Entscheidung nötig. Einsatz: nur neue `game`-Programme (alle Kerne); keine Datenbank-, Protokoll- oder Client-Änderung. `event_mob_invasion` bleibt inaktiv.
