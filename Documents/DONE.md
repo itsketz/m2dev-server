@@ -2344,3 +2344,78 @@ Quests verweisen auf `gameforge.<quest>.<schlüssel>` (`translate.lua`) und `loc
 ### Offene Punkte
 - ⚑ Einspielen (alle Kerne, 3 Dateien aus `srv@eb81179`), Test im Spiel, Durchsicht der Befundliste → Pflichtliste TODO.
 - `[F-04b-1]` deutsche `flame_dungeon`-Texte, englische Textbefunde; `[F-04b-2]` verkettete Ansage, OX-Quiz, 2 Quest-Fehler (`[F-06]`); `[F-04c]` Namen, `[F-04d]` weitere Sprachen (`check_translate.py --lang xx`).
+
+---
+
+## `[F-04b-1]` — Razador-Dungeon-Texte deutsch
+
+Stand 25.12.2026 · Claude (Unteragent) · nur `[F-04b-1]`. Entscheidung Projektinhaber 25.12.2026 21:22: „Übersetzen“.
+
+- **Branch-Prüfung:** nur `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`). Kein Code, kein Client-Commit.
+- **Commits:** `srv@ba43899` (Texte, Prüfliste, `f04b_quest_texte.md`), Doku.
+- **Geändert:** `srv:share/locale/english/translate_de.lua` – die 56 auskommentierten französischen Zeilen durch deutsche Einträge aus dem Englischen ersetzt (Kommentare entfernt, Französisch bleibt im Git-Verlauf); UTF-8, Zeilenenden und Reihenfolge unverändert. `f04b_pruefliste.csv`: die 56 Zeilen `W-MISSING` → `UNGEPRUEFT`.
+- **Festlegungen:** NPC an einen Spieler „du“, Aufgaben/Ansagen an die Gruppe „ihr“ (wie `snow_dungeon`); „Rotdrachenfestung“ wie in den Flammen-Quests (Client-Kartenname: „Rotdrachen-Festung“); „Level“, „Passierschein“, „Anführer“, „Einlass erbeten“; Namen wie `mob_names_de.txt`/`item_names_de.txt`: Schlund des Am-heh, Stele der Isfet, Schicksalsschloss, Metin des Fegefeuers, Ignator, Razador, Goldenes Zahnrad, Stein der Maat. „destroyed“ bei Razador/Ignator → „besiegt“.
+- **Zeilenumbrüche:** Anzahl `[ENTER]` wie im Englischen, Lage an den deutschen Satz angepasst; der Tippfehler `[ENTE]` in `_260_say` ist als `[ENTER]` geschrieben. Platzhalter: nur `_180_notice` (`%d`). Randleerzeichen wie im Englischen.
+- **Gleicher Wortlaut bei abweichendem Englisch:** Der Server findet bei Ansagen die anderen Sprachen über den Wortlaut. Ein zunächst wortgleiches `_050`/`_600` ließ den englischen Spieler den Text von `_600` sehen (im Test gefunden); `_600_say` und `_580_notice` (sonst gleich `snow_dungeon._470_say`) sind deshalb anders formuliert.
+- **Prüfung:** `check_translate.py` (en, de): 0 Fehler; de 8.577 Texte; `W-MISSING de` 56 → 0; übrige Warnungen unverändert (55 `W-ARGS en`, 1 `W-CALL en`, 8 `W-INTSTR de`, 35 `W-PH de`, 10 `W-SAME de`, 17 `W-TYPE en`), keine neuen Arten.
+- **Laufzeittest** (Release, Laufzeitkopie, vorher `ninja` – nur `db` neu gelinkt): Start-Log aller 3 Kerne `de: … (8577 texts, missing ones in English)`; kein `LUA`-/`QUEST_LANGUAGE`-Eintrag in `syserr`. Nur dort eingesetzte Testquest schickt alle 56 Texte als Ansage: de-Spieler 56/56 deutsch, en-Spieler (anderer Kern) 56/56 englisch. `f04btest.py` 33/33. Laufzeitkopie zurückgesetzt, Test-MariaDB beendet. Nicht getestet: der Dungeon selbst im Spiel und die Darstellung im Windows-Client (Zeilenlänge).
+- **Nur gemeldet, nicht geändert:** `flame_dungeon._640_notice` ist in `translate_de.lua` englisch (keine Quest benutzt ihn); `_300`, `_340`, `_390`, `_410`, `_620_say` sind in en und de `{}`; die ersten vier übergibt `flame_dungeon.quest` trotzdem an `say` (`_300_say` auch an `notice_multiline`) – Wirkung nicht getestet, mit `[F-06]` prüfen.
+
+| Schlüssel (`flame_dungeon.`) | Englisch | Deutsch (ungeprüft) |
+|---|---|---|
+| _020_select | Please enter | Eintreten |
+| _030_select | Maybe later | Vielleicht später |
+| _040_notice | You can only go through the maw of the Am-heh, [ENTER]if you have completed the Quest for Level 103. | Du kannst den Schlund des Am-heh nur durchschreiten,[ENTER]wenn du die Quest für Level 103 abgeschlossen hast. |
+| _050_notice | The waiting period for the reentry in the[ENTER]Red Dragon Fortress has not expired. | Die Wartezeit bis zum Wiedereintritt in die[ENTER]Rotdrachenfestung ist noch nicht abgelaufen. |
+| _060_say | The waiting period for the reentry in the[ENTER]Red Dragon Fortress has not expired. | Die Wartezeit bis zum Wiedereintritt in die[ENTER]Rotdrachenfestung ist noch nicht abgelaufen. |
+| _070_notice | Only a group can attack the Red Dragon[ENTER]Fortress. Also you need a passage ticket[ENTER]for the entery. | Nur eine Gruppe kann die Rotdrachenfestung[ENTER]angreifen. Außerdem benötigst du für den Eintritt[ENTER]einen Passierschein. |
+| _080_say | I can let you enter only,if you in[ENTER]If you have a passage ticket. | Ich kann dich nur eintreten lassen, wenn du[ENTER]einen Passierschein besitzt. |
+| _090_notice | The Level of all group members must [ENTER]to be 100. Otherwise I cannot let you pass [ENTER] | Alle Gruppenmitglieder müssen mindestens Level 100[ENTER]sein. Sonst kann ich euch nicht passieren lassen.[ENTER] |
+| _100_say | I let you enter when all [ENTER]members of the group are at least Level 100. | Ich lasse euch erst passieren, wenn alle Mitglieder[ENTER]der Gruppe mindestens Level 100 besitzen. |
+| _110_npcChat | Red Dragon Fortress | Rotdrachenfestung |
+| _120_say | Would you like to enter the Red Dragon Fortress? | Möchtet ihr die Rotdrachenfestung betreten? |
+| _130_select | Please enter | Eintreten |
+| _140_select | Maybe later | Vielleicht später |
+| _150_say | Only the leader of the group can ask for admittance | Nur der Anführer der Gruppe kann Einlass erbeten. |
+| _160_say | I estimate your courage, but without group[ENTER]you cannot come in here.[ENTER]Create a strong group and speak[ENTER]me as a group leader in. | Ich schätze deinen Mut, doch ohne Gruppe[ENTER]kommst du hier nicht hinein.[ENTER]Bilde eine starke Gruppe und sprich mich[ENTER]als Gruppenanführer an. |
+| _170_notice | At the end of the time the group from the [ENTER]fortress is tele-put up. | Nach Ablauf der Zeit wird die Gruppe aus der[ENTER]Festung teleportiert. |
+| _180_notice | Remaining time: %d Minute(n) | Verbleibende Zeit: %d Minute(n) |
+| _190_notice | Your time has expired. At ten seconds you are tele-put up [ENTER]teleports before the fortress gates. | Eure Zeit ist abgelaufen. In zehn Sekunden werdet ihr[ENTER]vor die Tore der Festung teleportiert. |
+| _200_notice | At ten seconds the group from the [ENTER]Red Dragon Fortress is tele-put up. | In zehn Sekunden wird die Gruppe aus der[ENTER]Rotdrachenfestung teleportiert. |
+| _210_npcChat | Maw of the Am-heh arouse | Schlund des Am-heh erwecken |
+| _220_say | Only the leader may the Maw of the Am-heh [ENTER]arouse! | Nur der Anführer darf den Schlund des Am-heh[ENTER]erwecken! |
+| _230_say | The Maw of the Am-hehwas aroused. Now nobody more comes in [ENTER]- or out. | Der Schlund des Am-heh wurde erweckt. Nun kommt[ENTER]niemand mehr hinein – oder hinaus. |
+| _240_say | The gates of the Red Dragon Fortress shut for [ENTER]one hour. | Die Tore der Rotdrachenfestung schließen sich für[ENTER]eine Stunde. |
+| _250_notice | Remaining time: 60 minutes(n) | Verbleibende Zeit: 60 Minute(n) |
+| _260_say | Task: Venture into the Demon's Ring [ENTE] and emerge the victor. | Aufgabe: Wagt euch in den Ring der Dämonen[ENTER]und geht als Sieger hervor. |
+| _270_say | All demons were not defeated yet. | Noch sind nicht alle Dämonen besiegt. |
+| _280_sayTitle | Remaining: | Verbleibend: |
+| _290_say | Task: Find the Golden Cog Wheel and use it to[ENTER]trigger the hidden mechanism in the [ENTER]Isfet Stele. | Aufgabe: Findet das Goldene Zahnrad und löst damit[ENTER]den verborgenen Mechanismus in der[ENTER]Stele der Isfet aus. |
+| _310_say | The mechanism in the Stele Isfet can only[ENTER]with the gold Cog Wheel are released. Return [ENTER]if the task was fulfilled. | Der Mechanismus der Stele der Isfet lässt sich nur[ENTER]mit dem Goldenen Zahnrad auslösen. Kehrt zurück,[ENTER]sobald die Aufgabe erfüllt ist. |
+| _320_notice | Task: Defeat Ignitor, Guardian of the Ember. | Aufgabe: Besiegt Ignator, den Wächter der Glut. |
+| _330_say | Ignator was not defeated yet. Strengt to you in [ENTER]or will conceive from his eternal damnation [ENTER]. Returns if the task became full [ENTER]. | Ignator ist noch nicht besiegt.[ENTER]Strengt euch an, sonst trifft euch seine ewige[ENTER]Verdammnis. Kehrt zurück, sobald die Aufgabe[ENTER]erfüllt ist. |
+| _350_say | Task: Search for the Maat Stones and[ENTER]place them on the seven Isfet Steles[ENTER]in the correct order. | Aufgabe: Sucht die Steine der Maat und setzt sie[ENTER]in der richtigen Reihenfolge auf die sieben[ENTER]Stelen der Isfet. |
+| _360_say | If you turn the Maat Stones on the wrong [ENTER]Stele in, he breaks. | Setzt ihr einen Stein der Maat in die falsche[ENTER]Stele ein, zerbricht er. |
+| _370_say | Psychotics is human! Therefore, chooses wise to solve the [ENTER]puzzle. Returns if the task [ENTER]was fulfilled. | Irren ist menschlich! Wählt daher weise, um das[ENTER]Rätsel zu lösen. Kehrt zurück, sobald die[ENTER]Aufgabe erfüllt ist. |
+| _380_say | Task:Only those who shy not from the singing heat will,[ENTER]be able to defeat the Purgatory Fire Metin. | Aufgabe: Nur wer die sengende Hitze nicht scheut,[ENTER]kann den Metin des Fegefeuers bezwingen. |
+| _400_say | Let the Purgatory Fire Metin become ash. [ENTER]returns if the task was fulfilled. | Lasst den Metin des Fegefeuers zu Asche werden.[ENTER]Kehrt zurück, sobald die Aufgabe erfüllt ist. |
+| _420_notice | All demons were defeated. | Alle Dämonen wurden besiegt. |
+| _430_notice | Visits the Maw of the in heh to open another [ENTER]to fate castle. | Sucht den Schlund des Am-heh auf, um ein weiteres[ENTER]Schicksalsschloss zu öffnen. |
+| _440_notice | The Stele of the Isfet was destroyed. | Die Stele der Isfet wurde zerstört. |
+| _450_say | This Golden Cog Whee lwas a forgery and was destroyed [ENTER]. If the original thinks. | Dieses Goldene Zahnrad war eine Fälschung und wurde[ENTER]zerstört. Findet das Original. |
+| _460_notice | Ignator, guard of the glow, was destroyed. | Ignator, der Wächter der Glut, wurde besiegt. |
+| _470_say | This was a wise choice. If the next [ENTER]Stele destroys now. | Das war eine weise Wahl. Zerstört nun die nächste[ENTER]Stele. |
+| _480_say | This was a wise choice. If the next [ENTER]Stele destroys now. | Das war eine weise Wahl. Zerstört nun die nächste[ENTER]Stele. |
+| _490_say | Wrong order. Besides, the Maat Stones was destroyed [ENTER]. | Falsche Reihenfolge. Außerdem wurde der Stein der[ENTER]Maat zerstört. |
+| _500_say | This was a wise choice. If the next [ENTER]Stele destroys now. | Das war eine weise Wahl. Zerstört nun die nächste[ENTER]Stele. |
+| _510_say | This was a wise choice. If the next [ENTER]Stele destroys now. | Das war eine weise Wahl. Zerstört nun die nächste[ENTER]Stele. |
+| _520_say | This was a wise choice. If the next [ENTER]Stele destroys now. | Das war eine weise Wahl. Zerstört nun die nächste[ENTER]Stele. |
+| _540_notice | The Metin of the purgatory has been destroyed. | Der Metin des Fegefeuers wurde zerstört. |
+| _550_notice | Razador was destroyed. | Razador wurde besiegt. |
+| _560_notice | All fighters are teleported up at one minute from the [ENTER]Blazing Purgatory. | Alle Kämpfer werden in einer Minute aus dem[ENTER]lodernden Fegefeuer teleportiert. |
+| _570_notice | To go by the Maw of the Ame-heh, your leader at least Level 104 must possess [ENTER]. | Um den Schlund des Am-heh zu durchschreiten, muss[ENTER]euer Anführer mindestens Level 104 sein. |
+| _580_notice | Your strength is not sufficient yet to go by the [ENTER] Maw of the Ame-heh. Return, as long as [ENTER]you has reached at least Level 104. | Deine Stärke reicht noch nicht aus, um den[ENTER]Schlund des Am-heh zu durchschreiten. Komm wieder,[ENTER]sobald du mindestens Level 104 erreicht hast. |
+| _590_say | You have stayed longer than five minutes before the gates of the [ENTER]Red Dragon Fortressand now cannot stamp in [ENTER]more. | Du hast dich länger als fünf Minuten vor den Toren[ENTER]der Rotdrachenfestung aufgehalten und kannst[ENTER]nicht mehr eintreten. |
+| _600_say | The waiting period for the reentry in the [ENTER]Red Dragon Fortress and has not run off yet. | Die Wartezeit für den Wiedereintritt in die[ENTER]Rotdrachenfestung ist noch nicht vorbei. |
+| _610_say | Attention! To enter into the Red Dragon Fortress, [ENTER]needs every member of the group a [ENTER]access pass. The following players carry at present [ENTER]NOBODY on themselves: | Achtung! Um die Rotdrachenfestung zu betreten,[ENTER]braucht jedes Mitglied der Gruppe einen[ENTER]Passierschein. Folgende Spieler haben derzeit[ENTER]KEINEN bei sich: |
+| _630_say | Attention! To enter into the  Red Dragon Fortress, [ENTER]must have reached every member of the group Level 100 [ENTER]. The following players have reached at present [ENTER]NOT the Level: | Achtung! Um die Rotdrachenfestung zu betreten,[ENTER]muss jedes Gruppenmitglied Level 100 erreicht[ENTER]haben. Folgende Spieler haben derzeit[ENTER]NICHT das Level: |
