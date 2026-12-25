@@ -866,7 +866,7 @@ CREATE TABLE `player` (
   `ht` smallint(3) NOT NULL DEFAULT 0,
   `dx` smallint(3) NOT NULL DEFAULT 0,
   `iq` smallint(3) NOT NULL DEFAULT 0,
-  `exp` int(11) NOT NULL DEFAULT 0,
+  `exp` int(10) unsigned NOT NULL DEFAULT 0,
   `gold` int(11) NOT NULL DEFAULT 0,
   `stat_point` smallint(3) NOT NULL DEFAULT 0,
   `skill_point` smallint(3) NOT NULL DEFAULT 0,
