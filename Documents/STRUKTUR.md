@@ -458,6 +458,8 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 **Rechnungen in 64 Bit** (`[F-07b]`): `PointChange(POINT_EXP)` (Summe `exp + amount`, Stufenaufstieg mit Rest), `quest::PC::Reward` (EXP-Belohnung aus `pc.give_exp`/`give_exp_perc`), `DeathPenalty` (`NextExp × Prozent`), Lua `pc.give_exp2/give_exp/give_exp_perc` (Zahl begrenzt statt `(DWORD)`-Umwandlung), GM `/set <name> exp <n>` (auf `int` begrenzt). Ein einzelner EXP-Zuwachs ist weiter `int` (≤ 2.147.483.647; Monster-EXP zusätzlich ≤ `NextExp/10`).
 
+**EXP-Balancing – wo die Werte liegen** (`[F-07]` Variante A, 25.12.2026): Stufen-EXP nur in `src/game/constants.cpp` `exp_table_common` (Locale `english`, kein Konfig-Wert → Änderung braucht neue `game`-Programme; Stufe 78–98 seit `[F-07]` geometrisch geglättet). Monster-EXP in `srv:share/conf/mob_proto.txt` Spalte `EXP` (`db` liest beim Start, spiegelt nach `player.mob_proto`, schickt an `game`; `srv:sql/player.sql` enthält nur einen alten Datenstand, der beim Start überschrieben wird). Die Client-Protos (`cl:assets/locale/locale/*/mob_proto`) haben auch eine EXP-Spalte, der Client wertet sie nicht aus – kein Abgleich nötig. Globale Raten: `BONUS_EXP_PCT` (`[2a-21]`, 4.10). Analyse, Rechenmodell und Vorher/Nachher: `srv:Documents/balancing/f07_exp_analyse.md` (Kap. 11), `f07_calc.py`.
+
 ---
 
 ## 5. Hotspots

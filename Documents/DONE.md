@@ -2201,3 +2201,44 @@ Größter Wert 2.500.000.000: > `INT32_MAX` (2.147.483.647) ab Stufe 100, aber <
 - ⚑ **Test unter Windows** (Server + vorhandener Client, als GM): (1) `syslog`/Konsole beim Start `PLAYER_MAX_LEVEL: 120`. (2) `/level 99` (EXP vorher 0, sonst zuerst `/set <name> exp -2147483647`), `/set <name> exp 2000000000`, `/set <name> exp 100000000` → Stufe 100, EXP-Leiste ~2 %, Charakterfenster EXP 50000000. (3) `/set <name> exp 2099000000` → EXP 2149000000, Rest 1000000, Leiste fast voll (Tooltip „EXP : 99.95%“). (4) Ausloggen, Server neu starten, einloggen → wieder 2149000000 (prüft die Migration). (5) `/level 119`, zweimal `/set <name> exp 2000000000` → Stufe 120; weitere EXP ändern nichts; `/level 121` → 120. (6) Mit Stufe 110 durch ein Monster sterben und „Hier neu starten“ → EXP sinkt um höchstens 800.000 (in 2 von 3 Fällen „Segen des Drachengottes“ ohne Verlust).
 - **Für `[F-07]`:** EXP-Tabellenwerte ≤ 4.294.967.295 halten; ein einzelner EXP-Zuwachs bleibt `int` (Monster-EXP zusätzlich ≤ NEXT_EXP/10).
 - **Nebenbefund** `[F-07c]` (TODO, nicht geändert): Ehe-Liebespunkte in `GiveExp` rechnen `2000*iExp` in `int` (Überlauf ab ~1,07 Mio. EXP je Monster).
+
+## `[F-07]` — EXP-Abstimmung Variante A
+
+- **Durchgang / Zeit:** 1 · 25.12.2026, ca. 12:00–13:15 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (Unteragent) · nur `[F-07]` Variante A. Nicht angefasst: `[F-07c]`, `[F-09]`, `[F-04]`, `BONUS_EXP_PCT`, Quests, Client.
+- **Auftrag (Projektinhaber, 25.12.2026):** „EXP Abstimmung Variante A (welche Maps sind nach Grotte eingeplant?)“; Klarstellung (TODO `[F-07]`): Mob-EXP ×4,5 für alle Mobs der Karten ab Stufe 95 inkl. 3905–3913 (Gautamakliff), Kartennamen nach dem deutschen Client.
+- **Branch-Prüfung:** alle vier Repos nur auf `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`, lokal und `origin`).
+- **Commits:** `src@408a65e` (Code: `src/game/constants.cpp`, +25/−21), `srv@ccf2850` (Daten: `share/conf/mob_proto.txt`, 101 Zeilen, nur Spalte `EXP`); Doku je Repo separat (inkl. `srv:Documents/balancing/`). Client: keine Änderung.
+- **Ausführlich (Werte je vnum, Kartennamen, Modell, Tests):** `srv:Documents/balancing/f07_exp_analyse.md` **Kap. 11**.
+
+### Geändert
+- **EXP-Tabelle** `exp_table_common` Stufe 78–98: geometrisch zwischen den unveränderten Werten 77 (165.700.000) und 99 (2.050.000.000), `round(165.700.000 × q^(L−77))`, `q = (2.050.000.000/165.700.000)^(1/22) = 1,121130` (+12,1 %/Stufe statt +43 % bei 78 und +40 % bei 91). Beispiele alt → neu: 78 236.990.000 → 185.771.240 · 85 461.760.000 → 413.590.232 · 90 743.730.000 → 732.571.681 · 91 1.041.222.000 → 821.308.082 · 95 1.524.453.130 → 1.297.567.558 · 98 2.029.047.116 → 1.828.512.319. Stufe 1–77 und 99–120 unverändert (Maximum 2.500.000.000 ≤ `UINT32_MAX`). Kommentar in `constants.cpp` Z. 65–68.
+- **Mob-EXP** `mob_proto.txt` (abgerundet): ×4,5 für **alle Ränge** der Karten Kap des Drachenfeuers (`Metin2_map_CapeDragonHead`), Gautamakliff (`metin2_map_dawnmistwood`), Nephritbucht (`metin2_map_BayBlackSand`), Donnerberge (`metin2_map_Mt_Thunder`), Rotdrachen-Festung (`metin2_map_n_flame_dungeon_01`): 3001–3891 (70 vnum), 3904–3913 (10), 6001–6009, 6051, 6091 (11); Roter Wald 2311–2315 ×2; Devil's Catacomb 2501–2505 ×3,5. Beispiele: 3101 1.296 → 5.832, 3005 22.533 → 101.398, 3596 422.585 → 1.901.632, 3905 394.915 → 1.777.117, 6091 422.585 → 1.901.632, 2311 1.069 → 2.138, 2501 739 → 2.586.
+  - **Über die vnum-Bereiche der Analyse hinaus** (Regel „alle Mobs der Karten“): 3904 *Captain Hooks* (Donnerberge), 6051 *Ignitor*, 6091 *Razador* (Rotdrachen-Festung) – ⚑ Bestätigung. Nicht geändert: 3901–3903 (nirgends gespawnt), Metin-Steine (Typ STONE), Dungeon-Ziele, NPCs.
+  - Nebenwirkung: 6002–6004 spawnen auch in der Yongbi-Wüste (4 Gruppen) und geben dort ebenfalls ×4,5.
+- **Wo die Daten liegen:** Tabelle nur im C++-Code (kein Konfig-Wert, Locale `english`); Mob-EXP in `mob_proto.txt` → `db` (Start) → `player.mob_proto` (Spiegel) → `game`. `srv:sql/player.sql` (alter Datenstand) wird beim Start überschrieben, nicht geändert. Client-`mob_proto` hat eine EXP-Spalte, die der Client nicht auswertet (`cl-src` nur `PythonNonPlayer.h` Z. 71) → kein Abgleich nötig.
+- **Doku/Modell:** `srv:Documents/balancing/f07_calc.py` (neu `--ref-src`/`--ref-srv`: liest `constants.cpp`/`mob_proto.txt` nur lesend aus einem git-Stand; `VARIANT_A` um 3904–3913, 6051, 6091 ergänzt; Schutz gegen doppelte Anwendung), `f07_ausgabe_variante_a.txt`, `f07a_exp_table.png`, `f07a_kumuliert.png`; Analyse: neues Kap. 11, Kartennamen korrigiert (Nebelwald → Gautamakliff, Drachenfeuer-Kap → Kap des Drachenfeuers, Feuerdungeon → Rotdrachen-Festung). STRUKTUR 4.12 (wo die Balancing-Werte liegen).
+
+### Modell vorher → nachher (jetzt = Grundbonus +50 %, mittel, solo; Schätzung, Annahmen unverändert)
+
+| Band | 1 → 75 | 75 → 90 | 90 → 99 | 99 → 105 | 105 → 110 | 110 → 120 |
+|---|---|---|---|---|---|---|
+| Stunden vorher | 323 | 938 | 1.331 | 2.887 | 5.632 | 97.158 |
+| Stunden nachher | 323 | **607** | **850** | **1.131** | **1.251** | **21.558** |
+
+Kumuliert (mittel): 90 1.261 → 930 h, 99 2.592 → 1.780 h, 105 5.478 → 2.911 h, 110 11.111 → 4.162 h, 120 108.269 → 25.720 h (Profi: 110 2.877 → 1.078 h, 120 27.952 → 6.642 h). Gegenprobe: alte Daten + `--variante A` im Speicher = identische Ausgabe wie die umgesetzten Dateien; alte Daten ohne A = identisch mit `f07_ausgabe.txt`.
+
+### Überlauf
+Größte Mob-EXP 1.901.632 (`uint32`); `LVDELTA` ≤ 342,3 Mio., Gruppenbonus ≤ 456,4 Mio. (`int`), `GiveExp` in `long long`, Deckel `NextExp/10` – kein Überlauf. **`[F-07c]`** (Liebespunkte `2000*iExp` in `int`, Grenze 1.073.741): durch Könige/Razador (mit Grundbonus 2,67–2,85 Mio. je Kill) jetzt bei jedem Königs-Kill verheirateter Spieler mit Partner online; nur Liebespunkte, keine EXP – nicht behoben (eigener Schritt), TODO ergänzt.
+
+### Verifikation
+- **Build** Release ohne Warnung. **CI `51780733340`** (`src@408a65e`) **grün:** FreeBSD clang 23 **0 Warnungen**; MSVC **384** eindeutige Warnstellen (wie `51768817230`).
+- **Laufzeit vorher/nachher** (Kern 1, GM `KiTest`, `/tmp/f07a/f07atest.py`): Stufengrenzen 77→78, 90→91, 98→99 (NEXT_EXP neu 185.771.240 / 821.308.082 / 2.050.000.000; NEXT−1 kein Aufstieg) und 12 Kills (3101, 3005, 3705, 3904, 3907, 3909, 6001, 6008, 2311, 2315, 2501, 2505 auf eigener Stufe): EXP = Mob-EXP × 150 % exakt, z. B. 3101 1.944 → **8.748**, 2311 1.603 → **3.207**, 2501 1.108 → **3.879** – vorher 21/21, nachher **21/21 PASS**. Bosse/Könige: GM ohne Waffe macht 0 Schaden; geprüft über die `db`-Spiegelung `player.mob_proto`: alle 101 vnum = Datei.
+- **Bestandsspieler:** DB Stufe 91 / 900.000.000 EXP (> neue NEXT 821.308.082) → nächster Zuwachs: Stufe 92, Rest 78.691.919.
+- **Regression:** `reg5.sh` an (`tload` 11/11, `tadmin` 38/38, `flow2b` ok, `actions` 65 ok, `t2d16` 51/51, Fuzzer alive), `t2d.py all` 51/51, `sw.py` 15/15, `dup.py` 13 ohne FAIL, `exptest.py` a 12/12 / b 1/1 (Erwartungen unverändert; q nicht ausgeführt – Test-Quest entfernt).
+- **Zurückgesetzt:** Laufzeit `/tmp/rt` (Binaries, `mob_proto.txt`, `CONFIG`), Test-DB `player` aus dem Abzug vom Auftragsbeginn, Test-MariaDB beendet.
+
+### Offene Punkte
+- ⚑ **Einspielen:** neue `game`-Programme (alle Kerne) + neue `mob_proto.txt`, `db` und Kerne neu starten. Kein DB-Skript, kein Client-Update. Danach Level-Dauer mit Testspielern messen (Modell = Schätzung) und ggf. `BONUS_EXP_PCT` (Variante B) einstellen.
+- ⚑ **Bestätigen:** 3904, 6051, 6091 mit ×4,5.
+- `[F-07c]` vor Live-Betrieb der Karten ab Stufe 95; Stufe 110 → 120 bleibt lang (neue Inhalte `[F-06]`).

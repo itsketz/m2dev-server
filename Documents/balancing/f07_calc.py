@@ -73,8 +73,17 @@ def parse_c_array(text, name):
     return [int(x) for x in re.findall(r"-?\d+", body)]
 
 
-def load_constants(src):
-    t = open(os.path.join(src, "src/game/constants.cpp"), encoding="latin-1").read()
+def read_file(repo, rel, ref=None):
+    """Datei aus dem Arbeitsstand oder (nur lesend) aus einem git-Stand `ref` (git show ref:rel)."""
+    if ref:
+        import subprocess
+        return subprocess.run(["git", "-C", repo, "show", "%s:%s" % (ref, rel)], check=True,
+                              capture_output=True).stdout.decode("latin-1")
+    return open(os.path.join(repo, rel), encoding="latin-1").read()
+
+
+def load_constants(src, ref=None):
+    t = read_file(src, "src/game/constants.cpp", ref)
     return {
         "exp": parse_c_array(t, "exp_table_common"),
         "delta": parse_c_array(t, "aiPercentByDeltaLev_euckr"),
@@ -83,23 +92,23 @@ def load_constants(src):
     }
 
 
-def load_mobs(srv):
+def load_mobs(srv, ref=None):
     mobs = {}
-    with open(os.path.join(srv, "share/conf/mob_proto.txt"), encoding="latin-1") as f:
-        head = f.readline().rstrip("\n").split("\t")
-        ix = {h: i for i, h in enumerate(head)}
-        for line in f:
-            c = line.rstrip("\n").split("\t")
-            if len(c) < len(head) - 5:
-                continue
-            try:
-                v = int(c[ix["VNUM"]])
-                mobs[v] = dict(vnum=v, name=c[ix["NAME"]], rank=c[ix["RANK"]], type=c[ix["TYPE"]],
-                               level=int(c[ix["LEVEL"]] or 0), hp=int(c[ix["MAX_HP"]] or 0),
-                               exp=int(c[ix["EXP"]] or 0),
-                               aspd=int(c[ix["ATTACK_SPEED"]] or 0), mspd=int(c[ix["MOVE_SPEED"]] or 0))
-            except ValueError:
-                continue
+    lines = read_file(srv, "share/conf/mob_proto.txt", ref).split("\n")
+    head = lines[0].rstrip("\n").split("\t")
+    ix = {h: i for i, h in enumerate(head)}
+    for line in lines[1:]:
+        c = line.rstrip("\n").split("\t")
+        if len(c) < len(head) - 5:
+            continue
+        try:
+            v = int(c[ix["VNUM"]])
+            mobs[v] = dict(vnum=v, name=c[ix["NAME"]], rank=c[ix["RANK"]], type=c[ix["TYPE"]],
+                           level=int(c[ix["LEVEL"]] or 0), hp=int(c[ix["MAX_HP"]] or 0),
+                           exp=int(c[ix["EXP"]] or 0),
+                           aspd=int(c[ix["ATTACK_SPEED"]] or 0), mspd=int(c[ix["MOVE_SPEED"]] or 0))
+        except ValueError:
+            continue
     return mobs
 
 
@@ -346,11 +355,15 @@ def map_exph(L, rate, mobs, C, hpref, bonus, scen_factor, A):
 
 
 # Vorschlag A (Kap. 8 der Analyse) - wird NUR im Speicher angewendet, keine Datei geaendert.
+# Seit 25.12.2026 ist A in den Daten umgesetzt (Kap. 11): --variante A nur noch zusammen mit
+# --ref-src/--ref-srv auf den Stand VOR der Umsetzung anwenden (Gegenprobe), sonst doppelt.
 VARIANT_A = {
     # Tabelle 78..98 geometrisch zwischen Stufe 77 und 99 (Werte 77 und 99 bleiben)
     "table_smooth": (77, 99),
-    # Mob-EXP-Faktoren je vnum-Bereich
-    "mob_factor": [((3000, 3899), 4.5), ((6001, 6009), 4.5), ((2311, 2315), 2.0), ((2501, 2505), 3.5)],
+    # Mob-EXP-Faktoren je vnum-Bereich (umgesetzt 25.12.2026: alle Monster der Karten ab Stufe 95,
+    # also auch 3904-3913 und 6051/6091, siehe Kap. 11)
+    "mob_factor": [((3000, 3899), 4.5), ((3904, 3913), 4.5), ((6001, 6009), 4.5), ((6051, 6051), 4.5),
+                   ((6091, 6091), 4.5), ((2311, 2315), 2.0), ((2501, 2505), 3.5)],
 }
 
 
@@ -358,12 +371,14 @@ def apply_variant_a(C, mobs):
     a, b = VARIANT_A["table_smooth"]
     e = C["exp"]
     q = (e[b] / e[a]) ** (1.0 / (b - a))
+    if e[a + 1] == int(round(e[a] * q)):
+        raise SystemExit("Variante A ist in diesen Daten schon umgesetzt - --ref-src/--ref-srv angeben")
     for L in range(a + 1, b):
         e[L] = int(round(e[a] * q ** (L - a)))
     for (lo, hi), f in VARIANT_A["mob_factor"]:
         for v, m in mobs.items():
             if lo <= v <= hi and m["exp"] > 0:
-                m["exp"] = int(m["exp"] * f)
+                m["exp"] = int(m["exp"] * f)  # abgerundet wie in mob_proto.txt umgesetzt
     print("Variante A im Speicher angewendet: Tabelle 78-98 je Stufe x%.4f, Mob-Faktoren %s"
           % (q, VARIANT_A["mob_factor"]))
 
@@ -376,8 +391,8 @@ def run(args):
     A["maxdelta"] = args.maxdelta
     A["t_ref"] = {k: v * args.tref_scale for k, v in ASSUMPTIONS["t_ref"].items()}
 
-    C = load_constants(args.src)
-    mobs = load_mobs(args.srv)
+    C = load_constants(args.src, args.ref_src)
+    mobs = load_mobs(args.srv, args.ref_srv)
     groups, gg = load_groups(args.srv)
     maps = load_active_maps(args.srv)
     hpref = build_hp_ref(mobs)  # vor Variante A (HP aendern sich nicht)
@@ -565,6 +580,10 @@ if __name__ == "__main__":
     ap.add_argument("--png", action="store_true")
     ap.add_argument("--json", action="store_true", help="alle Zwischenwerte nach f07_result.json")
     ap.add_argument("--variante", choices=["A"], help="Vorschlag A nur im Speicher durchrechnen")
+    ap.add_argument("--ref-src", default=None,
+                    help="constants.cpp aus diesem git-Stand von --src lesen (z. B. 9e352dd = vor Variante A)")
+    ap.add_argument("--ref-srv", default=None,
+                    help="mob_proto.txt aus diesem git-Stand von --srv lesen (z. B. 22f1a2e = vor Variante A)")
     ap.add_argument("--bonus-extra", default="", help="weitere EXP-Summen in %%, z. B. '250' (Variante B)")
     ap.add_argument("--target", default="30:15,50:60,75:150,90:400,99:700,105:1000,110:1400,120:2400",
                     help="Zielzeiten 'stufe:kum_stunden,...' fuer den Faktor-Vorschlag ('' = aus)")

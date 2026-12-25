@@ -1,0 +1,170 @@
+Annahmen: {'t_ref': '{(1, 30): 2.5, (31, 60): 3.0, (61, 90): 3.5, (91, 120): 4.0}', 'overhead': 1.2, 'scenarios': "{'langsam': (1.5, 1.7), 'mittel': (1.0, 1.0), 'schnell': (0.5, 0.5), 'Profi (Pulls)': (0.25, 0.3)}", 'maxdelta': 5, 'min_rate_share': 0.6, 'share': 0.5, 'w_cap': 40.0, 'stone_groups': 15, 'active_share': 0.8, 'bonus': "{'ohne Grundbonus (alt)': 100, 'Grundbonus +50 % (jetzt)': 150, 'Grundbonus + Event +50 %': 200}"}
+
+Kumulierte Spielzeit (Stunden online) bis Stufe X:
+Szenario                                                30      50      75      90      99     105     110     120
+ohne Grundbonus (alt) | langsam                       38.1     234     754    2163    4118    6715    9590   59135
+ohne Grundbonus (alt) | mittel                        24.6     150     485    1396    2670    4366    6243   38575
+ohne Grundbonus (alt) | schnell                       12.3    75.1     242     698    1335    2183    3122   19287
+ohne Grundbonus (alt) | Profi (Pulls)                  6.5    39.7     128     366     696    1133    1617    9962
+Grundbonus +50 % (jetzt) | langsam                    25.4     156     502    1442    2745    4477    6394   39428
+Grundbonus +50 % (jetzt) | mittel                     16.4     100     323     930    1780    2911    4162   25720
+Grundbonus +50 % (jetzt) | schnell                     8.2    50.1     162     465     890    1455    2081   12860
+Grundbonus +50 % (jetzt) | Profi (Pulls)               4.3    26.5    85.2     244     464     755    1078    6642
+Grundbonus + Event +50 % | langsam                    19.1     117     377    1082    2059    3358    4795   29567
+Grundbonus + Event +50 % | mittel                     12.3    75.1     242     698    1335    2183    3122   19287
+Grundbonus + Event +50 % | schnell                     6.2    37.6     121     349     668    1091    1561    9644
+Grundbonus + Event +50 % | Profi (Pulls)               3.2    19.9    63.9     183     348     567     809    4981
+
+Je Stufe (Grundbonus +50 % (jetzt) | mittel):
+  1 need=          300 quest=          0 map=metin2_map_b1                      avgL=  2.9 kills/h=  938 exp/h=      23394 Toetezeit  h=    0.0 cum=    0.0
+  2 need=          800 quest=        330 map=metin2_map_a1                      avgL=  3.7 kills/h=  936 exp/h=      49001 Toetezeit  h=    0.0 cum=    0.0
+  3 need=         1500 quest=        600 map=metin2_map_a1                      avgL=  3.7 kills/h=  990 exp/h=      63854 Toetezeit  h=    0.0 cum=    0.0
+  4 need=         2500 quest=        750 map=metin2_map_a1                      avgL=  3.9 kills/h= 1020 exp/h=      70363 Toetezeit  h=    0.0 cum=    0.1
+  5 need=         4300 quest=        430 map=metin2_map_a1                      avgL=  4.3 kills/h= 1029 exp/h=      78708 Toetezeit  h=    0.1 cum=    0.1
+  6 need=         7200 quest=       5720 map=metin2_map_a1                      avgL=  4.3 kills/h= 1083 exp/h=      79350 Toetezeit  h=    0.0 cum=    0.2
+  7 need=        11000 quest=       7100 map=metin2_map_a1                      avgL=  5.0 kills/h= 1085 exp/h=      92222 Toetezeit  h=    0.1 cum=    0.2
+  8 need=        17000 quest=       1700 map=metin2_map_a1                      avgL=  5.5 kills/h= 1093 exp/h=     103402 Toetezeit  h=    0.2 cum=    0.4
+  9 need=        24000 quest=       7400 map=metin2_map_a1                      avgL=  5.5 kills/h= 1148 exp/h=     105403 Toetezeit  h=    0.2 cum=    0.6
+ 10 need=        33000 quest=      14800 map=metin2_map_a1                      avgL=  6.1 kills/h= 1135 exp/h=     118892 Toetezeit  h=    0.2 cum=    0.8
+ 11 need=        43000 quest=       4300 map=metin2_map_a1                      avgL=  6.3 kills/h= 1160 exp/h=     125155 Toetezeit  h=    0.4 cum=    1.2
+ 12 need=        58000 quest=      15800 map=metin2_map_guild_02                avgL= 12.1 kills/h=  535 exp/h=     335672 Toetezeit  h=    0.2 cum=    1.3
+ 13 need=        76000 quest=       7600 map=metin2_map_guild_02                avgL= 13.2 kills/h=  545 exp/h=     351796 Toetezeit  h=    0.2 cum=    1.6
+ 14 need=       100000 quest=      10000 map=metin2_map_guild_02                avgL= 13.2 kills/h=  578 exp/h=     359864 Toetezeit  h=    0.3 cum=    1.9
+ 15 need=       130000 quest=      58000 map=metin2_map_guild_02                avgL= 13.8 kills/h=  567 exp/h=     400473 Toetezeit  h=    0.2 cum=    2.1
+ 16 need=       169000 quest=      56900 map=metin2_map_guild_02                avgL= 13.8 kills/h=  601 exp/h=     410013 Toetezeit  h=    0.3 cum=    2.5
+ 17 need=       219000 quest=      81900 map=metin2_map_guild_02                avgL= 13.8 kills/h=  636 exp/h=     415703 Toetezeit  h=    0.4 cum=    2.9
+ 18 need=       283000 quest=      28300 map=metin2_map_guild_02                avgL= 13.8 kills/h=  672 exp/h=     416933 Toetezeit  h=    0.8 cum=    3.6
+ 19 need=       365000 quest=      36500 map=metin2_map_guild_02                avgL= 15.7 kills/h=  653 exp/h=     445323 Toetezeit  h=    0.9 cum=    4.6
+ 20 need=       472000 quest=     142200 map=metin2_map_monkey_dungeon_11       avgL= 22.8 kills/h=  681 exp/h=     459796 Toetezeit  h=    0.9 cum=    5.4
+ 21 need=       610000 quest=      28792 map=metin2_map_monkey_dungeon_11       avgL= 22.8 kills/h=  718 exp/h=     463207 Toetezeit  h=    1.6 cum=    7.0
+ 22 need=       705000 quest=     108276 map=metin2_map_monkey_dungeon_11       avgL= 24.2 kills/h=  622 exp/h=     585371 Toetezeit  h=    1.3 cum=    8.3
+ 23 need=       813000 quest=      38374 map=metin2_map_monkey_dungeon_11       avgL= 24.2 kills/h=  656 exp/h=     598556 Toetezeit  h=    1.6 cum=    9.9
+ 24 need=       937000 quest=      44226 map=metin2_map_monkey_dungeon_11       avgL= 24.7 kills/h=  607 exp/h=     718692 Toetezeit  h=    1.6 cum=   11.5
+ 25 need=      1077000 quest=     250834 map=metin2_map_b3                      avgL= 27.4 kills/h=  833 exp/h=    1049828 Toetezeit  h=    1.0 cum=   12.4
+ 26 need=      1237000 quest=      93386 map=metin2_map_b3                      avgL= 27.4 kills/h=  871 exp/h=    1051753 Toetezeit  h=    1.4 cum=   13.8
+ 27 need=      1418000 quest=     366930 map=metin2_map_b3                      avgL= 28.4 kills/h=  842 exp/h=    1072969 Toetezeit  h=    1.2 cum=   15.0
+ 28 need=      1624000 quest=    1426653 map=metin2_map_b3                      avgL= 28.6 kills/h=  869 exp/h=    1092686 Toetezeit  h=    0.2 cum=   15.3
+ 29 need=      1857000 quest=     838470 map=metin2_map_b3                      avgL= 28.6 kills/h=  908 exp/h=    1090232 Toetezeit  h=    1.2 cum=   16.4
+ 30 need=      2122000 quest=     520158 map=metin2_map_a3                      avgL= 29.2 kills/h=  935 exp/h=    1170865 Toetezeit  h=    1.7 cum=   18.1
+ 31 need=      2421000 quest=      79772 map=metin2_map_a3                      avgL= 29.5 kills/h=  839 exp/h=    1118545 Toetezeit  h=    2.6 cum=   20.7
+ 32 need=      2761000 quest=    1090975 map=metin2_map_a3                      avgL= 29.5 kills/h=  874 exp/h=    1125368 Toetezeit  h=    1.9 cum=   22.6
+ 33 need=      3145000 quest=     103628 map=metin2_map_a3                      avgL= 29.5 kills/h=  911 exp/h=    1138032 Toetezeit  h=    3.3 cum=   25.9
+ 34 need=      3580000 quest=     117961 map=metin2_map_a3                      avgL= 29.5 kills/h=  947 exp/h=    1146667 Toetezeit  h=    3.8 cum=   29.7
+ 35 need=      4073000 quest=     134205 map=map_n_threeway                     avgL= 36.8 kills/h=  728 exp/h=    1511882 Toetezeit  h=    3.3 cum=   33.0
+ 36 need=      4632000 quest=     152624 map=map_n_threeway                     avgL= 37.0 kills/h=  756 exp/h=    1515496 Toetezeit  h=    3.7 cum=   36.7
+ 37 need=      5194000 quest=     171142 map=map_n_threeway                     avgL= 37.0 kills/h=  788 exp/h=    1530376 Toetezeit  h=    4.1 cum=   40.8
+ 38 need=      5717000 quest=     188375 map=map_n_threeway                     avgL= 37.0 kills/h=  820 exp/h=    1534839 Toetezeit  h=    4.5 cum=   45.3
+ 39 need=      6264000 quest=     206399 map=map_n_threeway                     avgL= 38.1 kills/h=  799 exp/h=    1667749 Toetezeit  h=    4.5 cum=   49.8
+ 40 need=      6837000 quest=    2225279 map=map_n_threeway                     avgL= 38.1 kills/h=  828 exp/h=    1676318 Toetezeit  h=    3.4 cum=   53.3
+ 41 need=      7600000 quest=     250420 map=map_n_threeway                     avgL= 38.9 kills/h=  779 exp/h=    2054395 Toetezeit  h=    4.5 cum=   57.7
+ 42 need=      8274000 quest=    1022628 map=map_n_threeway                     avgL= 38.9 kills/h=  809 exp/h=    2058883 Toetezeit  h=    4.4 cum=   62.1
+ 43 need=      8990000 quest=    1546220 map=metin2_map_n_desert_01             avgL= 43.4 kills/h=  838 exp/h=    2152842 Toetezeit  h=    4.3 cum=   66.5
+ 44 need=      9753000 quest=     321361 map=map_n_threeway                     avgL= 40.0 kills/h=  818 exp/h=    2163562 Toetezeit  h=    5.4 cum=   71.9
+ 45 need=     10560000 quest=     347952 map=metin2_map_n_desert_01             avgL= 44.2 kills/h=  888 exp/h=    2159392 Toetezeit  h=    5.9 cum=   77.8
+ 46 need=     11410000 quest=     375960 map=metin2_map_n_desert_01             avgL= 44.4 kills/h=  914 exp/h=    2226616 Toetezeit  h=    6.2 cum=   84.0
+ 47 need=     12320000 quest=    5405944 map=metin2_map_n_desert_01             avgL= 44.5 kills/h=  941 exp/h=    2192100 Toetezeit  h=    3.9 cum=   87.9
+ 48 need=     13270000 quest=     437246 map=metin2_map_n_desert_01             avgL= 44.5 kills/h=  972 exp/h=    2137072 Toetezeit  h=    7.5 cum=   95.5
+ 49 need=     14280000 quest=     470526 map=metin2_map_spiderdungeon           avgL= 52.2 kills/h=  632 exp/h=    3664199 Toetezeit  h=    4.7 cum=    100
+ 50 need=     15340000 quest=   17005453 map=metin2_map_spiderdungeon           avgL= 52.2 kills/h=  655 exp/h=    3637550 Toetezeit  h=    0.0 cum=    100
+ 51 need=     16870000 quest=     378732 map=metin2_map_spiderdungeon           avgL= 53.2 kills/h=  626 exp/h=    3988018 Toetezeit  h=    5.2 cum=    105
+ 52 need=     18960000 quest=    3745652 map=metin2_map_spiderdungeon           avgL= 53.2 kills/h=  648 exp/h=    3962204 Toetezeit  h=    4.8 cum=    110
+ 53 need=     19980000 quest=     448551 map=metin2_map_spiderdungeon           avgL= 53.8 kills/h=  645 exp/h=    4142012 Toetezeit  h=    5.9 cum=    116
+ 54 need=     21420000 quest=    4230879 map=metin2_map_spiderdungeon           avgL= 53.8 kills/h=  666 exp/h=    4113645 Toetezeit  h=    5.2 cum=    121
+ 55 need=     22930000 quest=   14014778 map=metin2_map_spiderdungeon           avgL= 53.8 kills/h=  688 exp/h=    4134993 Toetezeit  h=    2.7 cum=    124
+ 56 need=     24530000 quest=     550698 map=metin2_map_spiderdungeon           avgL= 53.8 kills/h=  710 exp/h=    4126328 Toetezeit  h=    7.3 cum=    131
+ 57 need=     26200000 quest=     588190 map=metin2_map_spiderdungeon           avgL= 53.8 kills/h=  732 exp/h=    4156699 Toetezeit  h=    7.7 cum=    139
+ 58 need=     27960000 quest=     627702 map=metin2_map_spiderdungeon           avgL= 53.8 kills/h=  754 exp/h=    4156426 Toetezeit  h=    8.2 cum=    147
+ 59 need=     29800000 quest=     669010 map=metin2_map_spiderdungeon_02        avgL= 62.5 kills/h=  797 exp/h=    8064150 Toetezeit  h=    4.5 cum=    152
+ 60 need=     32780000 quest=    5015911 map=metin2_map_spiderdungeon_02        avgL= 62.5 kills/h=  820 exp/h=    7940747 Toetezeit  h=    4.4 cum=    156
+ 61 need=     36060000 quest=     809547 map=metin2_map_spiderdungeon_02        avgL= 63.4 kills/h=  700 exp/h=    7595931 Toetezeit  h=    5.8 cum=    162
+ 62 need=     39670000 quest=     890592 map=metin2_map_spiderdungeon_02        avgL= 63.4 kills/h=  720 exp/h=    7488988 Toetezeit  h=    6.5 cum=    168
+ 63 need=     43640000 quest=     979718 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  715 exp/h=    8170217 Toetezeit  h=    6.5 cum=    175
+ 64 need=     48000000 quest=    1077600 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  734 exp/h=    8066040 Toetezeit  h=    7.3 cum=    182
+ 65 need=     52800000 quest=    1185360 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  753 exp/h=    8052585 Toetezeit  h=    8.0 cum=    190
+ 66 need=     58080000 quest=   12003896 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  772 exp/h=    7982313 Toetezeit  h=    7.2 cum=    197
+ 67 need=     63890000 quest=    1434330 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  790 exp/h=    7983205 Toetezeit  h=    9.8 cum=    207
+ 68 need=     70280000 quest=    1577786 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  809 exp/h=    7930088 Toetezeit  h=   10.8 cum=    218
+ 69 need=     77310000 quest=    1735610 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  827 exp/h=    7874375 Toetezeit  h=   12.0 cum=    230
+ 70 need=     85040000 quest=    1909148 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  846 exp/h=    7699113 Toetezeit  h=   13.5 cum=    243
+ 71 need=     93540000 quest=    2099973 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  864 exp/h=    7353608 Toetezeit  h=   15.5 cum=    259
+ 72 need=    102900000 quest=   25410105 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  881 exp/h=    6896727 Toetezeit  h=   14.0 cum=    273
+ 73 need=    113200000 quest=    2541340 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  899 exp/h=    6211143 Toetezeit  h=   22.3 cum=    295
+ 74 need=    124500000 quest=    2795025 map=metin2_map_spiderdungeon_02        avgL= 64.0 kills/h=  916 exp/h=    5434705 Toetezeit  h=   28.0 cum=    323
+ 75 need=    137000000 quest=   93075650 map=metin2_map_trent02                 avgL= 76.1 kills/h=  902 exp/h=    5533535 Toetezeit  h=    9.9 cum=    333
+ 76 need=    150700000 quest=    3383215 map=metin2_map_trent02                 avgL= 76.1 kills/h=  918 exp/h=    5408458 Toetezeit  h=   34.0 cum=    367
+ 77 need=    165700000 quest=    3719965 map=metin2_map_trent02                 avgL= 76.4 kills/h=  903 exp/h=    5628287 Toetezeit  h=   36.0 cum=    403
+ 78 need=    185771240 quest=   88170564 map=metin2_map_trent02                 avgL= 76.4 kills/h=  918 exp/h=    5575113 Toetezeit  h=   21.9 cum=    425
+ 79 need=    208273708 quest=    4675745 map=metin2_map_trent02                 avgL= 76.4 kills/h=  933 exp/h=    5495127 Toetezeit  h=   46.3 cum=    471
+ 80 need=    233501901 quest=  195242118 map=metin2_map_trent02                 avgL= 76.4 kills/h=  945 exp/h=    5398817 Toetezeit  h=    8.9 cum=    480
+ 81 need=    261785984 quest=    5877095 map=metin2_map_trent02                 avgL= 76.4 kills/h=  959 exp/h=    5346350 Toetezeit  h=   59.8 cum=    540
+ 82 need=    293496118 quest=    6588988 map=metin2_map_skipia_dungeon_01       avgL= 84.5 kills/h=  598 exp/h=    8263503 Toetezeit  h=   43.4 cum=    584
+ 83 need=    329047300 quest=    7387112 map=metin2_map_skipia_dungeon_01       avgL= 84.5 kills/h=  608 exp/h=    8073266 Toetezeit  h=   49.8 cum=    633
+ 84 need=    368904797 quest=  173376693 map=metin2_map_skipia_dungeon_01       avgL= 85.4 kills/h=  627 exp/h=    8198670 Toetezeit  h=   29.8 cum=    663
+ 85 need=    413590232 quest=   29571702 map=metin2_map_skipia_dungeon_01       avgL= 85.4 kills/h=  636 exp/h=    8040059 Toetezeit  h=   59.7 cum=    723
+ 86 need=    463688413 quest=   33153722 map=metin2_map_skipia_dungeon_02       avgL= 89.1 kills/h=  579 exp/h=   12324294 Toetezeit  h=   43.7 cum=    766
+ 87 need=    519854987 quest=   37169632 map=metin2_map_skipia_dungeon_02       avgL= 89.1 kills/h=  587 exp/h=   11971031 Toetezeit  h=   50.4 cum=    817
+ 88 need=    582825017 quest=   41671989 map=metin2_map_skipia_dungeon_02       avgL= 89.6 kills/h=  590 exp/h=   12826974 Toetezeit  h=   52.7 cum=    870
+ 89 need=    653422606 quest=   46719716 map=metin2_map_skipia_dungeon_02       avgL= 89.6 kills/h=  597 exp/h=   12462695 Toetezeit  h=   60.9 cum=    930
+ 90 need=    732571681 quest=   74373000 map=metin2_map_skipia_dungeon_02       avgL= 90.2 kills/h=  579 exp/h=   12764780 Toetezeit  h=   64.5 cum=    995
+ 91 need=    821308082 quest=  104122200 map=metin2_map_skipia_dungeon_02       avgL= 90.2 kills/h=  525 exp/h=   11126731 Toetezeit  h=   80.6 cum=   1076
+ 92 need=    920793123 quest=  114533880 map=metin2_map_BayBlackSand            avgL= 96.5 kills/h=  575 exp/h=   13572672 Toetezeit  h=   74.3 cum=   1150
+ 93 need=   1032328786 quest=  125987862 map=metin2_map_BayBlackSand            avgL= 96.8 kills/h=  529 exp/h=   14130402 Toetezeit  h=   80.2 cum=   1230
+ 94 need=   1157374763 quest=  138586648 map=metin2_map_BayBlackSand            avgL= 96.9 kills/h=  478 exp/h=   14939931 Toetezeit  h=   85.2 cum=   1315
+ 95 need=   1297567558 quest=  152445020 map=metin2_map_BayBlackSand            avgL= 96.9 kills/h=  482 exp/h=   14423247 Toetezeit  h=   99.2 cum=   1414
+ 96 need=   1454741905 quest=  167689802 map=metin2_map_dawnmistwood            avgL= 99.1 kills/h=  498 exp/h=   14922564 Toetezeit  h=    108 cum=   1522
+ 97 need=   1630954780 quest=  184458838 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  478 exp/h=   14926323 Toetezeit  h=    121 cum=   1643
+ 98 need=   1828512319 quest=  202903200 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  466 exp/h=   14858861 Toetezeit  h=    137 cum=   1780
+ 99 need=   2050000000 quest=  105009000 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  469 exp/h=   14404227 Toetezeit  h=    169 cum=   1949
+100 need=   2150000000 quest=  122570000 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  498 exp/h=   13995946 Toetezeit  h=    181 cum=   2130
+101 need=   2210000000 quest=   85587000 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  473 exp/h=   13715340 Toetezeit  h=    194 cum=   2324
+102 need=   2250000000 quest=  193236000 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  475 exp/h=   13498875 Toetezeit  h=    190 cum=   2514
+103 need=   2280000000 quest=  200415000 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  477 exp/h=   13274684 Toetezeit  h=    196 cum=   2710
+104 need=   2310000000 quest=  214235000 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  479 exp/h=   13047402 Toetezeit  h=    201 cum=   2911
+105 need=   2330000000 quest=  109344000 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  474 exp/h=   13520468 Toetezeit  h=    205 cum=   3116
+106 need=   2350000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  475 exp/h=   13065492 Toetezeit  h=    225 cum=   3341
+107 need=   2370000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=   12337708 Toetezeit  h=    240 cum=   3581
+108 need=   2390000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=   11165359 Toetezeit  h=    268 cum=   3848
+109 need=   2400000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=    9565198 Toetezeit  h=    314 cum=   4162
+110 need=   2410000000 quest=          0 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  510 exp/h=    7982250 Toetezeit  h=    377 cum=   4540
+111 need=   2420000000 quest=          0 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  510 exp/h=    6254094 Toetezeit  h=    484 cum=   5023
+112 need=   2430000000 quest=          0 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  510 exp/h=    4669285 Toetezeit  h=    651 cum=   5674
+113 need=   2440000000 quest=          0 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  510 exp/h=    3405868 Toetezeit  h=    896 cum=   6569
+114 need=   2450000000 quest=          0 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  510 exp/h=    2227177 Toetezeit  h=   1375 cum=   7944
+115 need=   2460000000 quest=          0 map=metin2_map_Mt_Thunder              avgL=100.1 kills/h=  510 exp/h=    1364305 Toetezeit  h=   2254 cum=  10198
+116 need=   2470000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=     978103 Toetezeit  h=   3157 cum=  13355
+117 need=   2480000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=     837581 Toetezeit  h=   3701 cum=  17056
+118 need=   2490000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=     760068 Toetezeit  h=   4095 cum=  21151
+119 need=   2490000000 quest=          0 map=metin2_map_dawnmistwood            avgL= 99.2 kills/h=  476 exp/h=     681252 Toetezeit  h=   4569 cum=  25720
+
+Stunden je Band (Stufe a -> b+1) und EXP/h-Spanne der besten Karte:
+ohne Grundbonus (alt) | langsam 1-30: 38.1 h [0.01-0.47 M/h] | 30-50: 195 h [0.48-1.58 M/h] | 50-75: 520 h [1.57-3.52 M/h] | 75-90: 1410 h [2.28-5.56 M/h] | 90-99: 1955 h [4.83-6.50 M/h] | 99-105: 2597 h [5.68-6.27 M/h] | 105-110: 2875 h [4.16-5.89 M/h] | 110-120: 49544 h [0.30-3.47 M/h]
+ohne Grundbonus (alt) | mittel 1-30: 24.6 h [0.02-0.73 M/h] | 30-50: 126 h [0.75-2.44 M/h] | 50-75: 335 h [2.43-5.45 M/h] | 75-90: 911 h [3.56-8.55 M/h] | 90-99: 1274 h [7.42-9.96 M/h] | 99-105: 1696 h [8.70-9.60 M/h] | 105-110: 1877 h [6.38-9.01 M/h] | 110-120: 32332 h [0.45-5.32 M/h]
+ohne Grundbonus (alt) | schnell 1-30: 12.3 h [0.04-1.46 M/h] | 30-50: 62.8 h [1.49-4.89 M/h] | 50-75: 167 h [4.85-10.89 M/h] | 75-90: 455 h [7.13-17.10 M/h] | 90-99: 637 h [14.84-19.92 M/h] | 99-105: 848 h [17.40-19.21 M/h] | 105-110: 939 h [12.75-18.03 M/h] | 110-120: 16166 h [0.91-10.64 M/h]
+ohne Grundbonus (alt) | Profi (Pulls) 1-30: 6.5 h [0.08-2.76 M/h] | 30-50: 33.3 h [2.83-8.93 M/h] | 50-75: 88.1 h [8.55-20.80 M/h] | 75-90: 239 h [13.40-32.91 M/h] | 90-99: 329 h [28.67-38.61 M/h] | 99-105: 437 h [33.72-37.25 M/h] | 105-110: 484 h [24.72-34.95 M/h] | 110-120: 8345 h [1.76-20.59 M/h]
+Grundbonus +50 % (jetzt) | langsam 1-30: 25.4 h [0.01-0.70 M/h] | 30-50: 130 h [0.72-2.38 M/h] | 50-75: 347 h [2.36-5.28 M/h] | 75-90: 940 h [3.42-8.33 M/h] | 90-99: 1303 h [7.25-9.75 M/h] | 99-105: 1732 h [8.52-9.41 M/h] | 105-110: 1917 h [6.24-8.83 M/h] | 110-120: 33034 h [0.44-5.20 M/h]
+Grundbonus +50 % (jetzt) | mittel 1-30: 16.4 h [0.02-1.09 M/h] | 30-50: 83.7 h [1.12-3.66 M/h] | 50-75: 223 h [3.64-8.17 M/h] | 75-90: 607 h [5.35-12.83 M/h] | 90-99: 850 h [11.13-14.94 M/h] | 99-105: 1131 h [13.05-14.40 M/h] | 105-110: 1251 h [9.57-13.52 M/h] | 110-120: 21558 h [0.68-7.98 M/h]
+Grundbonus +50 % (jetzt) | schnell 1-30: 8.2 h [0.05-2.19 M/h] | 30-50: 41.9 h [2.24-7.33 M/h] | 50-75: 112 h [7.28-16.34 M/h] | 75-90: 304 h [10.69-25.65 M/h] | 90-99: 425 h [22.25-29.88 M/h] | 99-105: 565 h [26.09-28.81 M/h] | 105-110: 626 h [19.13-27.04 M/h] | 110-120: 10779 h [1.36-15.96 M/h]
+Grundbonus +50 % (jetzt) | Profi (Pulls) 1-30: 4.3 h [0.09-4.13 M/h] | 30-50: 22.2 h [4.24-13.39 M/h] | 50-75: 58.8 h [12.82-31.19 M/h] | 75-90: 159 h [20.10-49.37 M/h] | 90-99: 220 h [43.00-57.91 M/h] | 99-105: 292 h [50.58-55.87 M/h] | 105-110: 323 h [37.08-52.42 M/h] | 110-120: 5564 h [2.64-30.88 M/h]
+Grundbonus + Event +50 % | langsam 1-30: 19.1 h [0.02-0.94 M/h] | 30-50: 97.7 h [0.96-3.17 M/h] | 50-75: 260 h [3.14-7.04 M/h] | 75-90: 705 h [4.56-11.11 M/h] | 90-99: 977 h [9.67-13.00 M/h] | 99-105: 1299 h [11.36-12.54 M/h] | 105-110: 1438 h [8.33-11.77 M/h] | 110-120: 24772 h [0.59-6.94 M/h]
+Grundbonus + Event +50 % | mittel 1-30: 12.3 h [0.03-1.46 M/h] | 30-50: 62.8 h [1.49-4.89 M/h] | 50-75: 167 h [4.85-10.89 M/h] | 75-90: 455 h [7.13-17.10 M/h] | 90-99: 637 h [14.84-19.92 M/h] | 99-105: 848 h [17.40-19.21 M/h] | 105-110: 939 h [12.75-18.03 M/h] | 110-120: 16166 h [0.91-10.64 M/h]
+Grundbonus + Event +50 % | schnell 1-30: 6.2 h [0.05-2.91 M/h] | 30-50: 31.4 h [2.98-9.77 M/h] | 50-75: 83.7 h [9.70-21.79 M/h] | 75-90: 228 h [14.26-34.21 M/h] | 90-99: 319 h [29.67-39.84 M/h] | 99-105: 424 h [34.79-38.41 M/h] | 105-110: 469 h [25.51-36.05 M/h] | 110-120: 8083 h [1.82-21.29 M/h]
+Grundbonus + Event +50 % | Profi (Pulls) 1-30: 3.2 h [0.10-5.51 M/h] | 30-50: 16.6 h [5.65-17.85 M/h] | 50-75: 44.1 h [17.10-41.59 M/h] | 75-90: 119 h [26.80-65.82 M/h] | 90-99: 165 h [57.34-77.22 M/h] | 99-105: 219 h [67.43-74.50 M/h] | 105-110: 242 h [49.45-69.90 M/h] | 110-120: 4172 h [3.52-41.17 M/h]
+
+Gruppe (gleiche Stufe, Nachbarbonus CHN-Tabelle + 5 %% Langzeitbonus): EXP je Mitglied relativ zu solo
+  2 Mitglieder: Bonus +17 %, je Mitglied 0.70-0.94 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+  3 Mitglieder: Bonus +23 %, je Mitglied 0.74-0.98 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+  4 Mitglieder: Bonus +31 %, je Mitglied 0.79-1.05 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+  5 Mitglieder: Bonus +45 %, je Mitglied 0.87-1.16 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+  6 Mitglieder: Bonus +58 %, je Mitglied 0.95-1.26 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+  7 Mitglieder: Bonus +75 %, je Mitglied 1.05-1.40 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+  8 Mitglieder: Bonus +105 %, je Mitglied 1.23-1.64 x solo (Toete-Effizienz je Kopf 60-80 %, ohne Nachschubgrenze)
+
+Zielzeiten (30:15,50:60,75:150,90:400,99:700,105:1000,110:1400,120:2400) -> Faktor je Abschnitt (Szenario jetzt | mittel):
+  Stufe   1 ->  30: Modell     16.4 h, Ziel      15 h, Faktor 1.09
+  Stufe  30 ->  50: Modell     83.7 h, Ziel      45 h, Faktor 1.86
+  Stufe  50 ->  75: Modell      223 h, Ziel      90 h, Faktor 2.48
+  Stufe  75 ->  90: Modell      607 h, Ziel     250 h, Faktor 2.43
+  Stufe  90 ->  99: Modell      850 h, Ziel     300 h, Faktor 2.83
+  Stufe  99 -> 105: Modell     1131 h, Ziel     300 h, Faktor 3.77
+  Stufe 105 -> 110: Modell     1251 h, Ziel     400 h, Faktor 3.13
+  Stufe 110 -> 120: Modell    21558 h, Ziel    1000 h, Faktor 21.56
