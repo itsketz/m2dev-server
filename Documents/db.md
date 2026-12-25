@@ -22,7 +22,7 @@
 
 ## 2. Zugangsdaten und Rechte
 
-- **Standard-Zugangsdaten ersetzen** (`[2d-05]`): Die mitgelieferten SQL-Zugangsdaten in `srv:share/conf/game.txt` und `db.txt` sind öffentlich bekannt (stehen im Repo). Vor dem Live-Betrieb eigene, lange Passwörter setzen – in MariaDB **und** in beiden Dateien.
+- **Standard-Zugangsdaten ersetzen** (`[2d-05]`): Die mitgelieferten SQL-Zugangsdaten in `srv:share/conf/game.txt` und `db.txt` sind öffentlich bekannt (stehen im Repo). Vor dem Live-Betrieb eigene, lange Passwörter setzen – in MariaDB **und** in beiden Dateien. **Längen (seit 25.12.2026, `[F-03]`-Nachtrag):** Passwort bis 255 Zeichen, Benutzer bis 128, Host bis 255, Datenbankname bis 64; ein Passwort mit Leerzeichen in `game.txt` in `"…"` setzen, in `db.txt` keine Leerzeichen (die Zeile steht dort schon in Anführungszeichen). Zu lange Felder brechen den Start mit einer Meldung ab, die nur das Feld nennt (STRUKTUR 4.7).
 - **Startwarnung (seit 24.12.2026, Block B):** `game` und `db` prüfen beim Start jeden SQL-Eintrag (`ACCOUNT_SQL`/`PLAYER_SQL`/`COMMON_SQL`/`LOG_SQL` bzw. `SQL_ACCOUNT`/`SQL_PLAYER`/`SQL_COMMON`/`SQL_HOTBACKUP`) und schreiben nach `syserr` und `syslog`:
   - `SECURITY WARNING: <Eintrag>: SQL password is <Grund> - set your own password (Documents/db.md, section 2)`, Gründe: `empty`, `shorter than 12 characters`, `equal to the user name`, `equal to the example value shipped in share/conf`;
   - `SECURITY WARNING: <Eintrag>: SQL user is root - use a user with rights on the game databases only …`;
