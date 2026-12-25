@@ -11,7 +11,7 @@
 "Wenn du den grünen Rauch aus der Kiste einatmest, verteilt sich Gift in deinem Körper!";
 
 "%s 아이템 을 획득하셨습니다";
-"Du erhältst %s, %d Stück.";
+"Du erhältst %s.";
 
 "상자에서 %s 가 나왔습니다.";
 "Die Kiste enthält: %s";
@@ -403,7 +403,7 @@
 "같은 종류의 유니크 아이템 두 개를 동시에 장착할 수 없습니다.";
 "Du kannst diesen Gegenstand nicht zweimal ausrüsten.";
 
-"%s 에서 소켓 빠질때까지 남은 시간 %d";
+"%s에서 소켓 빠질때까지 남은 시간 %d";
 "Bis zur Fassungsentfernung von %s verbleibende Zeit: %d";
 
 "이성간에만 할 수 있습니다.";
@@ -653,7 +653,7 @@
 "Cooldown-Zeit ungefähr %d Sekunden";
 
 "국고에 돈이 부족합니다. 현재 : %lu 필요금액 : %lu";
-"Mangel an Steuern. Derzeitiges Kapital : %u fehlendes Kapital : %u";
+"Mangel an Steuern. Derzeitiges Kapital : %lu fehlendes Kapital : %lu";
 
 "사용법: warpto <character name>";
 "Befehl: warpen zu <character name>";
@@ -1331,7 +1331,7 @@
 "Kann nicht zur Wahl aufgestellt werden.";
 
 "현재 %s 국고에는 %lu 의 돈이 있습니다";
-"%s hat noch %u Yang zur Verfügung.";
+"%s hat noch %lu Yang zur Verfügung.";
 
 "현재 %s 국고에는 %d 의 돈이 있습니다";
 "%s hat noch %d Yang zur Verfügung.";
@@ -1385,7 +1385,7 @@
 "Du hast einen Fisch gefangen! (%s)";
 
 "이번에 잡은 물고기의 길이는 %.2fcm";
-"Die Länge des gefangenen Fisches beträgt %.2cm.";
+"Die Länge des gefangenen Fisches beträgt %.2fcm.";
 
 "낚시이벤트월척붕어";
 "Angelveranstaltung 'Beste Fischer'";
@@ -1720,16 +1720,16 @@
 "관통 추가 데미지 %d";
 "Zusätzlicher Stichwaffenschaden %d";
 
-"%s 블럭! (%ld%%)";
+"%s 블럭! (%d%%)";
 "%s blocken! (%d%%)";
 
-"%s 회피! (%ld%%)";
+"%s 회피! (%d%%)";
 "%s ausweichen! (%d%%)";
 
 "O 입니다";
 "Ja (O)";
 
-"%s[%ld]가 공격 위치: %d %d";
+"%s[%d]가 공격 위치: %d %d";
 "%s[%d]s Angriffsposition: %d %d";
 
 "명령어를 모두 입력하세요.";
@@ -1783,7 +1783,7 @@
 "<길드> 쿨타임이 끝나지 않아 길드 스킬을 사용할 수 없습니다.";
 "[Gilde] Du kannst jetzt noch nicht die Gildenfertigkeit nutzen.";
 
-"<길드> %d 스킬을 사용함 (%d, %d) to %lu";
+"<길드> %d 스킬을 사용함 (%d, %d) to %u";
 "[Gilde] %d-Fertigkeit wurde angewendet (%d, %d) auf %u.";
 
 "<길드> 상대가 %d 채널에 있습니다. (현재 채널 %d)";
@@ -1798,7 +1798,7 @@
 "<길드> 길드 스킬은 길드전 중에만 사용할 수 있습니다.";
 "[Gilde] Diese Gildenfertigkeit kann nur im Krieg benutzt werden.";
 
-"<길드> %lu의 용신력을 회복하였습니다.";
+"<길드> %u의 용신력을 회복하였습니다.";
 "[Gilde] %u Punkte Drachengeist wurden wiederhergestellt.";
 
 "<길드> 길드 금고에선 길드장만 출금할 수 있습니다.";
@@ -2298,3 +2298,200 @@
 
 "You cannot ride your horse in Nemere's Watchtower.";
 "You cannot ride your horse in Nemere's Watchtower.";
+
+// [F-04a] 25.12.2026: fehlende Texte aus [2b-14] (Documents/uebersetzung/2b14_fehlende_texte.csv, ungeprueft) und Wochenend-Event [F-08]
+
+"몬스터들의 공격까지 5분 남았습니다!!!";
+"Noch 5 Minuten bis zum Angriff der Monster!!!";
+
+"몬스터들의 공격까지 1분 남았습니다!!!";
+"Noch 1 Minute bis zum Angriff der Monster!!!";
+
+"몬스터들이 성을 공격하기 시작했습니다.";
+"Die Monster haben begonnen, die Burg anzugreifen.";
+
+"중앙 제단에 악의 기운이 모여듭니다.";
+"Am zentralen Altar sammelt sich böse Energie.";
+
+"몬스터들이 물러갈 조짐을 보입니다.";
+"Die Monster zeigen Anzeichen eines Rückzugs.";
+
+"몬스터들이 물러가기 시작했습니다.";
+"Die Monster ziehen sich zurück.";
+
+"잠시 후 마을로 돌아갑니다.";
+"In Kürze wirst du in die Stadt zurückgebracht.";
+
+"몬스터들의 대장이 나타났습니다.";
+"Der Anführer der Monster ist erschienen.";
+
+"%s의 성으로 몬스터들이 진군하고 있습니다.";
+"Monster marschieren auf die Burg im %s zu.";
+
+"10분 뒤 성을 공격할 예정입니다.";
+"In 10 Minuten greifen sie die Burg an.";
+
+"[SYSTEM ERROR]You cannot upgrade dragon soul grade without refine window.";
+"[SYSTEMFEHLER] Die Klasse eines Drachensteins kann nur im Veredelungsfenster verbessert werden.";
+
+"[SYSTEM ERROR]You cannot upgrade dragon soul clarity without refine window.";
+"[SYSTEMFEHLER] Die Reinheit eines Drachensteins kann nur im Veredelungsfenster verbessert werden.";
+
+"[SYSTEM ERROR]You cannot upgrade dragon soul level without refine window.";
+"[SYSTEMFEHLER] Die Stufe eines Drachensteins kann nur im Veredelungsfenster verbessert werden.";
+
+"장비중인 아이템은 개인상점에서 판매할 수 없습니다.";
+"Ausgerüstete Gegenstände kannst du nicht in einem privaten Laden verkaufen.";
+
+"사용중인 아이템은 개인상점에서 판매할 수 없습니다.";
+"Gegenstände, die gerade benutzt werden, kannst du nicht in einem privaten Laden verkaufen.";
+
+"낚시를 할 수 있는 곳이 아닙니다";
+"Hier kannst du nicht angeln.";
+
+"용혼석 상자가 활성화되지 않았습니다.";
+"Die Drachensteinalchemie ist noch nicht freigeschaltet.";
+
+"쓰러진 상태에서는 말에 탈 수 없습니다.";
+"Du kannst kein Pferd reiten, während du am Boden liegst.";
+
+"이 아이템으로 개량할 수 없습니다.";
+"Das kann mit diesem Gegenstand nicht verbessert werden.";
+
+"개인 상점을 열 수 없는 지역입니다";
+"In diesem Gebiet kannst du keinen privaten Laden eröffnen.";
+
+"15레벨 이하에서는 사용할 수 없습니다.";
+"Unter Level 15 kannst du das nicht benutzen.";
+
+"변신중에는 책을 읽을수 없습니다.";
+"Du kannst keine Bücher lesen, solange du verwandelt bist.";
+
+"%d초 만큼 충전되었습니다.";
+"Die Laufzeit wurde um %d Sekunden aufgeladen.";
+
+"충전할 수 없습니다.";
+"Aufladen nicht möglich.";
+
+"감지기를 작용하였으나 감지되는 영석이 없습니다.";
+"Du hast den Kompass des Metinsteins benutzt, aber es wurde kein Metinstein gefunden.";
+
+"아직 사용할 수 없습니다.";
+"Du kannst das noch nicht benutzen.";
+
+"테스트 서버 시간제한 통과";
+"Testserver: Wartezeit übersprungen.";
+
+"선악치를 더 이상 올릴 수 없습니다.";
+"Deine Rangpunkte können nicht weiter erhöht werden.";
+
+"빼낼 영석이 없습니다";
+"Es gibt keine Steine zum Entfernen.";
+
+"+3 영석은 이 아이템으로 개량할 수 없습니다";
+"Steine +3 können mit diesem Gegenstand nicht verbessert werden.";
+
+"영석은 이 아이템으로 개량할 수 없습니다";
+"Steine können mit diesem Gegenstand nicht verbessert werden.";
+
+"무기와 갑옷에만 사용 가능합니다.";
+"Nur bei Waffen und Rüstungen anwendbar.";
+
+"아직 골드를 버릴 수 없습니다.";
+"Du kannst noch kein Yang fallen lassen.";
+
+"떨어진 아이템은 %d분 후 사라집니다.";
+"Der fallen gelassene Gegenstand wird in %d Minuten verschwinden.";
+
+"말을 탄 상태에서 예복을 입을 수 없습니다.";
+"Während du reitest, kannst du kein Brautkleid und keinen Smoking anziehen.";
+
+"둔갑할 수 없는 상태입니다.";
+"In deinem jetzigen Zustand kannst du dich nicht verwandeln.";
+
+"<창고> 비밀번호는 영문자만 가능합니다.";
+"[Lager] Das Passwort darf nur Buchstaben enthalten.";
+
+"인벤토리가 꽉 차서 내릴 수 없습니다.";
+"Dein Inventar ist voll, du kannst nicht absteigen.";
+
+"상대의 치명타 확률 %d%% 감소";
+"Widerstand gegen kritischen Treffer %d%%";
+
+"상대의 관통 공격 확률 %d%% 감소";
+"Widerstand gegen durchbohrenden Treffer %d%%";
+
+"냉기 저항 %d%%";
+"Eiswiderstand %d%%";
+
+"대지 저항 %d%%";
+"Erdwiderstand %d%%";
+
+"어둠 저항 %d%%";
+"Widerstand gegen Dunkelheit %d%%";
+
+"%s님이 주사위를 굴려 %d가 나왔습니다. (%d-%d)";
+"%s hat gewürfelt: %d. (%d-%d)";
+
+"당신이 주사위를 굴려 %d가 나왔습니다. (%d-%d)";
+"Du hast gewürfelt: %d. (%d-%d)";
+
+"Cannot set stat under initial stat.";
+"Der Statuswert kann nicht unter den Startwert gesetzt werden.";
+
+"제조에 실패하였습니다.";
+"Die Veredelung ist fehlgeschlagen.";
+
+"<길드> 상대방이 초대 신청을 받을 수 없는 상태입니다.";
+"[Gilde] Der Spieler kann im Moment keine Einladung erhalten.";
+
+"<길드> 현재 길드가 전쟁 중 입니다.";
+"[Gilde] Die Gilde befindet sich gerade im Krieg.";
+
+"<길드> 현재 신규 가입 제한 상태 입니다.";
+"[Gilde] Derzeit können keine neuen Mitglieder aufgenommen werden.";
+
+"이 맵에선 강제적인 대전이 있을수 도 있습니다.";
+"Auf dieser Karte kann es zu erzwungenen Kämpfen kommen.";
+
+"이 조항에 동의하지 않을시";
+"Wenn du damit nicht einverstanden bist,";
+
+"Attack :name[%s] Vnum[%d] can't use skill by attack(warning)";
+"Angriff: Name[%s] Vnum[%d] – Fertigkeit nicht per Angriff nutzbar (Warnung)";
+
+"<창고> 창고로 옮길 수 없는 아이템 입니다.";
+"[Lager] Dieser Gegenstand kann nicht ins Lager gelegt werden.";
+
+"<길드> 아직 가입할 수 없는 캐릭터입니다";
+"[Gilde] Dieser Charakter kann noch keiner Gilde beitreten.";
+
+"<길드> 길드전 중에는 길드원을 탈퇴시킬 수 없습니다.";
+"[Gilde] Während eines Gildenkriegs kannst du keine Gildenmitglieder entlassen.";
+
+"<길드> 길드가 이미 최고 레벨입니다.";
+"[Gilde] Die Gilde hat bereits das höchste Level erreicht.";
+
+"상대방이 친구 추가를 받을 수 없는 상태입니다.";
+"Der Spieler kann im Moment keine Freundschaftsanfragen annehmen.";
+
+"field bosses";
+"Feldbossen";
+
+"dungeon end bosses";
+"Dungeon-Endbossen";
+
+"metin stones on farm maps";
+"Metinsteinen auf Farm-Maps";
+
+"Double drop";
+"Doppelter Drop";
+
+"%dx drop";
+"%dx Drop";
+
+"Weekend event: %s from %s until %02d:%02d!";
+"Wochenend-Event: %s von %s bis %02d:%02d Uhr!";
+
+"Weekend event ended: %s from %s.";
+"Wochenend-Event beendet: %s von %s.";

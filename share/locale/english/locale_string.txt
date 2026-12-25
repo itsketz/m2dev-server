@@ -11,7 +11,7 @@
 "If you inhale the green smoke that is coming out of the box, the poison will spread through your body!";
 
 "%s 아이템 을 획득하셨습니다";
-"You have received %s, %d units.";
+"You have received %s.";
 
 "상자에서 %s 가 나왔습니다.";
 "The box contains %s.";
@@ -403,7 +403,7 @@
 "같은 종류의 유니크 아이템 두 개를 동시에 장착할 수 없습니다.";
 "You cannot equip this item twice.";
 
-"%s 에서 소켓 빠질때까지 남은 시간 %d";
+"%s에서 소켓 빠질때까지 남은 시간 %d";
 "Time left until the removal of the socket of %s: %d";
 
 "이성간에만 할 수 있습니다.";
@@ -653,7 +653,7 @@
 "Cooldown time for approximately %d seconds";
 
 "국고에 돈이 부족합니다. 현재 : %lu 필요금액 : %lu";
-"Lack of Taxes. Current Capital : %u Missing Capital : %u";
+"Lack of Taxes. Current Capital : %lu Missing Capital : %lu";
 
 "사용법: warpto <character name>";
 "Command: warpto <character name>";
@@ -1331,7 +1331,7 @@
 "Cannot run for office.";
 
 "현재 %s 국고에는 %lu 의 돈이 있습니다";
-"%s still has %u Yang available.";
+"%s still has %lu Yang available.";
 
 "현재 %s 국고에는 %d 의 돈이 있습니다";
 "%s still has %d Yang available.";
@@ -1720,16 +1720,16 @@
 "관통 추가 데미지 %d";
 "Additional Stabbing Weapon Damage %d";
 
-"%s 블럭! (%ld%%)";
+"%s 블럭! (%d%%)";
 "%s block! (%d%%)";
 
-"%s 회피! (%ld%%)";
+"%s 회피! (%d%%)";
 "%s avoid! (%d%%)";
 
 "O 입니다";
 "Yes (O)";
 
-"%s[%ld]가 공격 위치: %d %d";
+"%s[%d]가 공격 위치: %d %d";
 "%s[%d]'s Attack Position: %d %d";
 
 "명령어를 모두 입력하세요.";
@@ -1783,7 +1783,7 @@
 "<길드> 쿨타임이 끝나지 않아 길드 스킬을 사용할 수 없습니다.";
 "[Guild] You cannot use the guild skills yet.";
 
-"<길드> %d 스킬을 사용함 (%d, %d) to %lu";
+"<길드> %d 스킬을 사용함 (%d, %d) to %u";
 "[Guild] %d skill has been applied (%d, %d) to %u.";
 
 "<길드> 상대가 %d 채널에 있습니다. (현재 채널 %d)";
@@ -1798,7 +1798,7 @@
 "<길드> 길드 스킬은 길드전 중에만 사용할 수 있습니다.";
 "[Guild] This guild skill can only be used during war.";
 
-"<길드> %lu의 용신력을 회복하였습니다.";
+"<길드> %u의 용신력을 회복하였습니다.";
 "[Guild] %u Dragon ghost points have been restored.";
 
 "<길드> 길드 금고에선 길드장만 출금할 수 있습니다.";
@@ -2319,3 +2319,197 @@
 
 "Weekend event ended: %s from %s.";
 "Weekend event ended: %s from %s.";
+
+// [F-04a] 25.12.2026: fehlende Texte aus [2b-14] (Documents/uebersetzung/2b14_fehlende_texte.csv, ungeprueft)
+
+"몬스터들의 공격까지 5분 남았습니다!!!";
+"5 minutes left until the monsters attack!!!";
+
+"몬스터들의 공격까지 1분 남았습니다!!!";
+"1 minute left until the monsters attack!!!";
+
+"몬스터들이 성을 공격하기 시작했습니다.";
+"The monsters have begun attacking the castle.";
+
+"중앙 제단에 악의 기운이 모여듭니다.";
+"Evil energy is gathering at the central altar.";
+
+"몬스터들이 물러갈 조짐을 보입니다.";
+"The monsters are showing signs of retreating.";
+
+"몬스터들이 물러가기 시작했습니다.";
+"The monsters have begun to retreat.";
+
+"잠시 후 마을로 돌아갑니다.";
+"You will be returned to the city shortly.";
+
+"몬스터들의 대장이 나타났습니다.";
+"The leader of the monsters has appeared.";
+
+"30분 내로 귀목령주를 물리쳐주세요.";
+"Defeat the Lord of the Ghost Forest within 30 minutes.";
+
+"귀목령주와 그의 부하들을 모두 물리쳤습니다.";
+"The Lord of the Ghost Forest and all his minions have been defeated.";
+
+"귀목령주가 퇴각하였습니다.";
+"The Lord of the Ghost Forest has retreated.";
+
+"%s의 성으로 몬스터들이 진군하고 있습니다.";
+"Monsters are marching towards the castle of the %s.";
+
+"10분 뒤 성을 공격할 예정입니다.";
+"They will attack the castle in 10 minutes.";
+
+"용가리가 %d 초만에 죽어써효ㅠㅠ";
+"The dragon was defeated in %d seconds!";
+
+"[SYSTEM ERROR]You cannot upgrade dragon soul grade without refine window.";
+"[SYSTEM ERROR]You cannot upgrade dragon soul grade without refine window.";
+
+"[SYSTEM ERROR]You cannot upgrade dragon soul clarity without refine window.";
+"[SYSTEM ERROR]You cannot upgrade dragon soul clarity without refine window.";
+
+"[SYSTEM ERROR]You cannot upgrade dragon soul level without refine window.";
+"[SYSTEM ERROR]You cannot upgrade dragon soul level without refine window.";
+
+"장비중인 아이템은 개인상점에서 판매할 수 없습니다.";
+"You cannot sell equipped items in a private shop.";
+
+"사용중인 아이템은 개인상점에서 판매할 수 없습니다.";
+"You cannot sell items that are currently in use in a private shop.";
+
+"낚시를 할 수 있는 곳이 아닙니다";
+"You cannot fish here.";
+
+"용혼석 상자가 활성화되지 않았습니다.";
+"The Dragon Stone alchemy has not been activated yet.";
+
+"쓰러진 상태에서는 말에 탈 수 없습니다.";
+"You cannot ride a horse while you are lying on the ground.";
+
+"이 아이템으로 개량할 수 없습니다.";
+"This cannot be improved with this item.";
+
+"개인 상점을 열 수 없는 지역입니다";
+"You cannot open a private shop in this area.";
+
+"15레벨 이하에서는 사용할 수 없습니다.";
+"You cannot use this below level 15.";
+
+"변신중에는 책을 읽을수 없습니다.";
+"You cannot read books while you are transformed.";
+
+"%d초 만큼 충전되었습니다.";
+"The duration has been recharged by %d seconds.";
+
+"충전할 수 없습니다.";
+"It cannot be recharged.";
+
+"감지기를 작용하였으나 감지되는 영석이 없습니다.";
+"You have used the Compass for Metin Stones, but no Metin Stone was detected.";
+
+"아직 사용할 수 없습니다.";
+"You cannot use this yet.";
+
+"테스트 서버 시간제한 통과";
+"Test server: time limit skipped.";
+
+"선악치를 더 이상 올릴 수 없습니다.";
+"Your rank points cannot be increased any further.";
+
+"빼낼 영석이 없습니다";
+"There are no stones to remove.";
+
+"+3 영석은 이 아이템으로 개량할 수 없습니다";
+"+3 stones cannot be improved with this item.";
+
+"영석은 이 아이템으로 개량할 수 없습니다";
+"Stones cannot be improved with this item.";
+
+"적용 레벨보다 높아 사용이 불가능합니다.";
+"This item's level is too high for this to be used on it.";
+
+"무기와 갑옷에만 사용 가능합니다.";
+"This can only be used on weapons and armour.";
+
+"아직 골드를 버릴 수 없습니다.";
+"You cannot drop Yang yet.";
+
+"떨어진 아이템은 %d분 후 사라집니다.";
+"The dropped item will vanish in %d minutes.";
+
+"말을 탄 상태에서 예복을 입을 수 없습니다.";
+"You cannot wear a Wedding Dress or a Tuxedo while riding.";
+
+"둔갑할 수 없는 상태입니다.";
+"You cannot transform in your current state.";
+
+"<창고> 비밀번호는 영문자만 가능합니다.";
+"[Storeroom] The password may only contain letters.";
+
+"인벤토리가 꽉 차서 내릴 수 없습니다.";
+"Your inventory is full, so you cannot dismount.";
+
+"상대의 치명타 확률 %d%% 감소";
+"Resistance against critical hits %d%%";
+
+"상대의 관통 공격 확률 %d%% 감소";
+"Resistance against piercing hits %d%%";
+
+"냉기 저항 %d%%";
+"Ice Resistance %d%%";
+
+"대지 저항 %d%%";
+"Earth Resistance %d%%";
+
+"어둠 저항 %d%%";
+"Darkness Resistance %d%%";
+
+"%s님이 주사위를 굴려 %d가 나왔습니다. (%d-%d)";
+"%s rolled the dice and got %d. (%d-%d)";
+
+"당신이 주사위를 굴려 %d가 나왔습니다. (%d-%d)";
+"You rolled the dice and got %d. (%d-%d)";
+
+"Cannot set stat under initial stat.";
+"Cannot set stat under initial stat.";
+
+"제조에 실패하였습니다.";
+"The refinement has failed.";
+
+"<길드> 상대방이 초대 신청을 받을 수 없는 상태입니다.";
+"[Guild] The player cannot receive an invitation right now.";
+
+"<길드> 현재 길드가 전쟁 중 입니다.";
+"[Guild] The guild is currently at war.";
+
+"<길드> 현재 신규 가입 제한 상태 입니다.";
+"[Guild] New members cannot be admitted at the moment.";
+
+"이 맵에선 강제적인 대전이 있을수 도 있습니다.";
+"Forced battles may occur on this map.";
+
+"이 조항에 동의하지 않을시";
+"If you do not agree to this,";
+
+"본인의 주성 및 부성으로 돌아가시기 바랍니다.";
+"please return to your empire's first or second village.";
+
+"Attack :name[%s] Vnum[%d] can't use skill by attack(warning)";
+"Attack :name[%s] Vnum[%d] can't use skill by attack(warning)";
+
+"<창고> 창고로 옮길 수 없는 아이템 입니다.";
+"[Storeroom] This item cannot be moved into the storeroom.";
+
+"<길드> 아직 가입할 수 없는 캐릭터입니다";
+"[Guild] This character cannot join a guild yet.";
+
+"<길드> 길드전 중에는 길드원을 탈퇴시킬 수 없습니다.";
+"[Guild] You cannot kick out guild members during a guild war.";
+
+"<길드> 길드가 이미 최고 레벨입니다.";
+"[Guild] The guild has already reached the maximum level.";
+
+"상대방이 친구 추가를 받을 수 없는 상태입니다.";
+"The player cannot accept friend requests right now.";
