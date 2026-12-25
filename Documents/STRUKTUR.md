@@ -15,6 +15,7 @@
 > Ergänzt 23.12.2026 (`[F-12d]`): Lastverhalten (Belastungsläufe bis 500 Clients, Speicher/Ereignisse/Warteschlangen stabil) und Kosten von `/reload q`/`/reload p` im Betrieb → Kap. 4.5, 5.
 > Ergänzt 24.12.2026 (`[2a-21]`): Grundbonus `BONUS_EXP_PCT`/`BONUS_GOLD_PCT`/`BONUS_DROP_PCT`, additive Raten-Summe mit priv/Event-Flags, Server-Befehl `BonusInfo` → Kap. 4.10, 6.
 > Ergänzt 25.12.2026 (`[F-08]`): Wochenend-Events (Zeitplan deutscher Zeit, doppelter Drop je Phase), Schlüssel `WEEKEND_*`, GM-Befehl `/weekend`, `BonusInfo`-Eintrag `wkdrop` → Kap. 3.2, 4.11, 6.
+> Ergänzt 25.12.2026 (`[F-04a]`): Mehrsprachigkeit je Spieler (Sprache im Login-Paket, `LOCALE_LANGUAGES`/`LOCALE_DEFAULT_LANGUAGE`, `LC_TEXT` je Empfänger, Mehrsprachen-Notices über P2P) → Kap. 3.2, 4.3, 4.13, 6.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -168,6 +169,7 @@ m2dev-server-src/
 | Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp` (Liebespunkte-Rechnung in `marriage_point.h`, 64 Bit, `[F-07c]`), `MarkManager.cpp` (Gildenlogos; Gildensymbole – JPEG, PNG oder TGA 2/10, 64 × 128, ≤ 64 KB, Rohdaten in `guild_symbol.tga` – geprüft über `GuildSymbolCheck.h`, `[2d-c2]`, PNG/TGA seit 24.12.2026) |
 | Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), `questlua_compat.cpp` + `lua_incl.h` (Lua-5.0-Verhalten, seit 3c), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
 | Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks), `weekend_schedule.cpp` + `weekend_event.cpp` (Wochenend-Events `[F-08]`, Kap. 4.11) |
+| Texte/Sprachen | `locale.cpp` + `locale_text.h` (Server-Texte je Sprache, `LC_TEXT`, Mehrsprachen-Text, `[F-04a]`, Kap. 4.13), `locale_service.cpp` (Locale-Dienst aus `common.locale`, Pfade/Zeichensatz) |
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
 | DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log), `log.cpp` |
 
@@ -256,6 +258,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - **Framing:** `[header:uint16][length:uint16][payload]`, `PACKET_HEADER_SIZE = 4`, `MAX_INPUT_LEN = 65536` (`game/desc.h`). Null-Header werden als 2-Byte-Padding übersprungen (seit 2d höchstens 16 in Folge). Seit 2a: Frame ≥ registrierte Strukturgröße, sonst Trennung; seit 2b: Handler mit variabler Länge prüfen gegen `m_iPacketLen`; seit 2d: Paket-/Byte-Rate je Verbindung und max. 1.024 Byte je Frame vor dem Login (Kap. 4.7).
 - **Dispatch:** Jede Phase hat einen eigenen `CInputProcessor` (`Handshake`, `Login`, `Auth`, `Main`, `Dead`, `DB`, `P2P`) mit `CPacketInfo`-Tabelle (Header → Größe, Name). `Process()` prüft Länge und ob der Header registriert ist, ruft `Analyze()`; Phasenwechsel beendet die Schleife.
 - **Verschlüsselung:** Schlüsseltausch `KEY_CHALLENGE`/`KEY_RESPONSE`/`KEY_COMPLETE` (libsodium `crypto_kx`), danach verschlüsselter Strom (`SecureCipher`).
+- **Sprache** (`[F-04a]`): `Process()` setzt um jeden `Analyze`-Aufruf die Sprache der Verbindung als `LC_TEXT`-Kontext (`locale_text::ScopedLanguage`, Kap. 4.13); `CInputDB::Process` je Paket die Sprache der Verbindung zum `handle`. Feste Pakete dürfen länger sein als registriert (Mindestlänge) – `CG::LOGIN2` nutzt das für den Sprachanhang.
 - **Header-Definitionen** in `common/packet_headers.h`: Namespaces `CG`, `GC` (Client), `GD`, `DG` (Game↔DB), P2P u. a. – 374 Konstanten. **Die 183 `CG`/`GC`-Header sind identisch mit dem Client** (`cl:src/UserInterface/Packet.h` + `EterLib/ControlPackets.h`).
 
 ### 4.4 Auth ↔ DB ↔ Game
@@ -460,6 +463,19 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 **EXP-Balancing – wo die Werte liegen** (`[F-07]` Variante A, 25.12.2026): Stufen-EXP nur in `src/game/constants.cpp` `exp_table_common` (Locale `english`, kein Konfig-Wert → Änderung braucht neue `game`-Programme; Stufe 78–98 seit `[F-07]` geometrisch geglättet). Monster-EXP in `srv:share/conf/mob_proto.txt` Spalte `EXP` (`db` liest beim Start, spiegelt nach `player.mob_proto`, schickt an `game`; `srv:sql/player.sql` enthält nur einen alten Datenstand, der beim Start überschrieben wird). Die Client-Protos (`cl:assets/locale/locale/*/mob_proto`) haben auch eine EXP-Spalte, der Client wertet sie nicht aus – kein Abgleich nötig. Globale Raten: `BONUS_EXP_PCT` (`[2a-21]`, 4.10). Analyse, Rechenmodell und Vorher/Nachher: `srv:Documents/balancing/f07_exp_analyse.md` (Kap. 11), `f07_calc.py`.
 
+
+### 4.13 Mehrsprachigkeit je Spieler (seit `[F-04a]`)
+
+**Konfiguration** (`game.txt`, je Kern per `CONFIG` überschreibbar): `LOCALE_LANGUAGES: en de` (geladene Sprachen), `LOCALE_DEFAULT_LANGUAGE: en` (Clients ohne Sprachangabe, Texte ohne Empfängerbezug). `en` = Datei der Locale-Einstellung (`locale/english/locale_string.txt`), jede andere Sprache `locale/english/locale_string_<xx>.txt`. Ohne `LOCALE_LANGUAGES` nur die Standardsprache (wie vor `[F-04a]`). Beim Laden werden Einträge verworfen, deren Platzhalter nicht zum Schlüssel passen (`syserr` „LOCALE_PLACEHOLDER“) – Prüfwerkzeug `srv:Documents/uebersetzung/check_placeholders.py --locale-string`.
+
+**Sprache des Spielers:** Der Client hängt an `CG::LOGIN2` 8 Byte (`TPacketCGLogin2Language`, Code aus `config/locale.cfg`) an; registriert bleibt die Mindestlänge 39, alte Clients → Standardsprache. Gespeichert je Verbindung (`DESC::GetLanguage`, `CHARACTER::GetLanguage`), jeder Kern bekommt sie beim Kernwechsel mit dem nächsten `LOGIN2`.
+
+**Auflösung:** Rückfall Spielersprache → Englisch → Schlüssel (`@0949…`). `LC_TEXT` liefert die „aktuelle“ Sprache: `locale_text::ScopedLanguage` um jedes Client-Paket (Absender, `input.cpp`) und jede DB-Antwort für eine Verbindung (`input_db.cpp`), sonst Standardsprache. Jeder `LC_TEXT`-Zeiger ist registriert; `CHARACTER::ChatPacket`/`ChatPacketV` übersetzt ein `LC_TEXT`-Format bzw. das Argument von `"%s"` in die Sprache des Empfängers.
+
+**Viele Empfänger:** Mehrsprachen-Text `ESC "ML"` + je Sprache `0x1F <code> 0x1D <text>` (`locale_text::BuildAll`, `AllLanguages`, Makro `LC_TEXT_ALL(fmt, …)` – übersetzt auch Argumente, die `LC_TEXT`-Zeiger sind); `ChatPacket` wählt die Fassung (`Select`). `BroadcastNotice` schickt `LC_TEXT`-Texte so über `GG::NOTICE`; `CInputP2P::Notice` nimmt Mehrsprachen-Texte bis 4 KB an. Für neue Notices mit Argumenten `LC_TEXT_ALL` statt `snprintf(LC_TEXT(..))` verwenden.
+
+**Nicht abgedeckt** (`[F-04b]`–`[F-04e]`): Quest-Texte (`translate.lua`, ein Lua-Zustand je Kern), Item-/Mob-Namen in Server-Texten (nur Englisch), weitere Sprachen, im Kontext eines Spielers in Puffer formatierte Texte an andere Empfänger, gespeicherte Texte (Gildenrang-Namen, Pferdename). Einzelheiten `srv:Documents/uebersetzung/f04a_mehrsprachigkeit.md`.
+
 ---
 
 ## 5. Hotspots
@@ -502,5 +518,6 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
 | Bonus-Anzeige (`[2a-21]`) | Server-Befehl `BonusInfo` (`base_bonus.cpp`) | `game.py` `__BonusInfo`, `uiaffectshower.py` `BonusInfoImage` | Text über `CHAT_TYPE_COMMAND`, keine Paketänderung; alter Client: `Unknown Server Command` in `syserr.txt`, sonst ohne Folgen |
 | Wochenend-Event-Anzeige (`[F-08]`) | `BonusInfo`-Eintrag `wkdrop:<typ>:<prozent>:<rest>` (`weekend_event.cpp`) | `uiaffectshower.py` `_BonusWeekendLine`, Texte `BONUS_WEEKEND_*` | alter Client (`[2a-21]`) zeigt den Eintrag roh („fieldboss: wkdrop +100%“), keine Fehler |
+| Sprache des Spielers (`[F-04a]`) | `CG::LOGIN2` + 8 Byte `TPacketCGLogin2Language` (Mindestlänge 39 bleibt registriert), `LOCALE_LANGUAGES` | `Packet.h` `TPacketCGLogin2WithLanguage` (47 Byte, `SendLoginPacketNew`), Code aus `config/locale.cfg`; Sprachwahl im Login-Fenster mit Neustart (`app.RestartClient`) | beidseitig abwärtskompatibel (alter Client → Standardsprache, alter Server ignoriert den Anhang) |
 
 **Client-Schnittstellen (Fundstellen):** Paket-IDs `cl-src:src/UserInterface/Packet.h` (+ `EterLib/ControlPackets.h`), Empfangstabellen `cl-src:src/UserInterface/PythonNetworkStream.cpp` (`h[GC::…]`), Rahmung/Dispatch `PythonNetworkStream.cpp` (`DispatchPacket`), Verschlüsselung `cl-src:src/EterBase/SecureCipher.*`, LZO `cl-src:src/EterBase/lzo.cpp`, Server-Adressen `cl:assets/root/serverinfo.py`, Karten `cl:assets/root/atlasinfo.txt`.

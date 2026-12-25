@@ -1,6 +1,6 @@
 # `[F-04]` Item-/Mob-Namen übersetzen – Bestandsaufnahme
 
-> Stand 25.12.2026 · nur gelesen, **keine Spieldatei geändert**. Grundlage: `srv:share/conf/*_names*.txt`, `item_proto.txt`, `mob_proto.txt` (Branch `ki`), Client `cl:assets/locale/locale/<sprache>/item_proto`, `mob_proto`, `itemdesc.txt`, `common/item_list.txt` (Branch `ki`), Quellcode `itsketz/m2dev-server-src` (`src/db/ClientManagerBoot.cpp`) und `itsketz/m2dev-client-src` (`GameLib/ItemManager.cpp`, `UserInterface/PythonNonPlayer.cpp`, `DumpProto/dump_proto.cpp`).
+> Stand 25.12.2026 · nur gelesen, **keine Spieldatei geändert**. **Nachtrag `[F-04a]`:** der Server lädt jetzt `locale_string_de.txt` zusätzlich (Sprache je Spieler, `f04a_mehrsprachigkeit.md`); Item-/Mob-Namen weiter nur Englisch → `[F-04c]`. Grundlage: `srv:share/conf/*_names*.txt`, `item_proto.txt`, `mob_proto.txt` (Branch `ki`), Client `cl:assets/locale/locale/<sprache>/item_proto`, `mob_proto`, `itemdesc.txt`, `common/item_list.txt` (Branch `ki`), Quellcode `itsketz/m2dev-server-src` (`src/db/ClientManagerBoot.cpp`) und `itsketz/m2dev-client-src` (`GameLib/ItemManager.cpp`, `UserInterface/PythonNonPlayer.cpp`, `DumpProto/dump_proto.cpp`).
 > Die binären Client-Dateien `item_proto` (`MIPX`) und `mob_proto` (`MMPT`) wurden zum Zählen mit einem eigenen Lesewerkzeug (LZO + XChaCha20 wie `EterBase/lzo.cpp`/`tea.cpp`, Schlüssel aus dem Client-Quellcode) entpackt – nur gelesen, nicht neu geschrieben.
 
 ## 1. Wo die Namen liegen
