@@ -2242,3 +2242,41 @@ Größte Mob-EXP 1.901.632 (`uint32`); `LVDELTA` ≤ 342,3 Mio., Gruppenbonus �
 - ⚑ **Einspielen:** neue `game`-Programme (alle Kerne) + neue `mob_proto.txt`, `db` und Kerne neu starten. Kein DB-Skript, kein Client-Update. Danach Level-Dauer mit Testspielern messen (Modell = Schätzung) und ggf. `BONUS_EXP_PCT` (Variante B) einstellen.
 - ⚑ **Bestätigen:** 3904, 6051, 6091 mit ×4,5.
 - `[F-07c]` vor Live-Betrieb der Karten ab Stufe 95; Stufe 110 → 120 bleibt lang (neue Inhalte `[F-06]`).
+
+## `[F-07c]` — Überlauf der Ehe-Liebespunkte
+
+Stand 25.12.2026, Freigabe Projektinhaber („2. ja“ auf „Soll ich als Nächstes `[F-07c]` beheben?“). Code: `src@4f8e06b`.
+
+### Ursache
+`GiveExp` (`src:src/game/char_battle.cpp`, alt Z. 2599): `DWORD dwUpdatePoint = 2000*iExp/to->GetLevel()/to->GetLevel()/3;`. `iExp` und `GetLevel()` sind `int`, `2000*iExp` lief deshalb ab **1.073.742 EXP je Kill** über (undefiniertes Verhalten; UBSan am alten Programm: `char_battle.cpp:2599:30: signed integer overflow: 2000 * 2852448 cannot be represented in type 'int'`). Die x86-Programme brachen um: falsche, meist viel zu kleine oder **negative** Punkte; negative Punkte wurden als großer `DWORD` übergeben und **zogen** Liebespunkte ab.
+
+### Beabsichtigte Formel (unverändert)
+Punkte je Kill = 2000 × EXP / Stufe / Stufe / 3 (ganzzahlig, `iExp` = tatsächlich gutgeschriebene EXP), mit `PREMIUM_MARRIAGE_FAST` bei einem der Partner × 3. 100.000.000 = 100 %; `GetMarriagePoint` rechnet `love_point / 1000000` mit höchstens 30 (Premium 40) Punkten an.
+
+### Änderung
+- Neu `src:src/game/marriage_point.h`: `CalcKillLovePoint` (64 Bit, begrenzt auf `LOVE_POINT_MAX` = 2.000.000.000) und `AddLovePoint`. Die Obergrenze ist die bisher in `TMarriage::Update` fest eingetragene, kein neues Balancing.
+- `char_battle.cpp` ruft `CalcKillLovePoint` auf.
+- `marriage.cpp` (`TMarriage::Update`): `love_point += point` in `int`/`DWORD` hätte ab rund 147 Mio. Punkten auf einen vollen Stand ebenfalls übergelaufen, erst danach griff der Deckel. Jetzt Summe in 64 Bit, dann Deckel. Mit der heutigen EXP-Tabelle war das **nicht erreichbar** (Vorsorge an derselben Stelle).
+- Geprüft, keine Änderung nötig: Ablage `love_point` (`int` in `game`/`db`, Spalte `marriage.love_point` `int(11) unsigned`), Pakete `GD/DG::MARRIAGE_UPDATE` (`INT iLovePoint`), `GetMarriagePoint` (Tage × Punkte, Ergebnis höchstens 100), Client-Paket (`uint8_t` Prozentwert). Protokoll, DB und Client unverändert.
+
+### Vorher/nachher (Punkte je Kill, ohne Premium; mit Premium jeweils × 3)
+| EXP je Kill | Stufe | vorher | nachher |
+|---|---|---|---|
+| 100.000 | 99 | 6.802 | 6.802 |
+| 1.000.000 | 99 | 68.020 | 68.020 |
+| 1.073.741 | 99 | 73.036 | 73.036 |
+| 1.073.742 | 99 | −73.036 | 73.036 |
+| 2.852.448 (6091) | 108 | 40.292 | 163.034 |
+| 2.665.675 (3905) | 110 | 28.550 | 146.869 |
+| 4.136.049 (6091) | 99 | −10.809 | 281.335 |
+
+### Tests
+- Einzeltest (`/tmp/f07c/test.cpp` gegen die alte Formel, ASan/UBSan): 61.709.233 Prüfungen, 0 Fehler – Stufe 1–120, mit/ohne Premium: ohne Überlauf identisch (Punkte und Endstand), darüber exakt, nie negativ, gedeckelt, monoton.
+- Laufzeit (`/tmp/f07c/love.py`): KiTest und KiEmp2 per Testzeile in `marriage` verheiratet (kein GM-Befehl zum Verheiraten vorhanden, nur `/break_marriage`), gleiche Karte, Kill per `/mob` + `/weaken`, `love_point` nach dem Ausloggen aus der DB gelesen. Für 3905/6091 waren in der Laufzeitkopie von `mob_proto.txt` Verteidigung und Schaden auf 0/1 gesetzt, damit die GM-Testfigur sie töten kann (EXP unverändert; danach zurückgesetzt). Alt: 2/5 (alle Königs-Kills falsch); neu Release und ASan/UBSan: 5/5, keine UBSan-Meldung.
+- Regression Release und ASan/UBSan: flow2b ok, `actions.py` 65, `t2d.py all` 51/51, `tadmin.py` 38/38, `reg5.sh` on (t2d16 51/51, tload 11/11, Fuzzing: Server lebt) und off, `sw.py` 15/15, `dup.py` 13/13, `exptest.py` a 12/12, b 1/1, q 3/3, `f07atest.py nachher` 21/21 (mit aktueller `mob_proto`). Unter ASan/UBSan keine AddressSanitizer- oder Laufzeitfehler; die LeakSanitizer-Zusammenfassungen beim Beenden bleiben.
+- CI `ki` (Lauf 51797109988): FreeBSD clang und Windows MSVC grün, clang 0 Warnungen, MSVC 384 (unverändert).
+
+### Offene Punkte
+- Bereits durch den Überlauf verfälschte Liebespunkte in einer Live-DB lassen sich nicht rekonstruieren.
+- Hinweis (nichts geändert): Die korrekte Formel gibt bei sehr hohen EXP viele Punkte – am EXP-Deckel `NextExp/10` auf Stufe 99 13,9 Mio. je Kill (Premium 41,8 Mio.), ein König rund 150.000–280.000. Ob das so gewollt ist, wäre eine Balancing-Frage.
+- `PREMIUM_MARRIAGE_FAST` nur im Einzeltest geprüft, nicht zur Laufzeit.
