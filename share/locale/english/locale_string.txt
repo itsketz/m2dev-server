@@ -2298,3 +2298,24 @@
 
 "You cannot ride your horse in Nemere's Watchtower.";
 "You cannot ride your horse in Nemere's Watchtower.";
+
+"field bosses";
+"field bosses";
+
+"dungeon end bosses";
+"dungeon end bosses";
+
+"metin stones on farm maps";
+"metin stones on farm maps";
+
+"Double drop";
+"Double drop";
+
+"%dx drop";
+"%dx drop";
+
+"Weekend event: %s from %s until %02d:%02d!";
+"Weekend event: %s from %s until %02d:%02d!";
+
+"Weekend event ended: %s from %s.";
+"Weekend event ended: %s from %s.";
