@@ -14,6 +14,7 @@
 > Ergänzt 22./23.12.2026 (`[F-12c]`): geordnetes Beenden unter Windows (Konsolen-Handler, `start.py`/`stop.py`) → Kap. 4.1; SQL-Ergebnisse zwischen den Pulsen (`libthecore/wakeup.*`, `MAINLOOP_SQL_WAKE`) → Kap. 4.2; Phasen-Zeitlimits (`AUTH_PHASE_TIMEOUT`, `LOGIN_PHASE_TIMEOUT`, `SELECT_PHASE_TIMEOUT`) → Kap. 4.7.
 > Ergänzt 23.12.2026 (`[F-12d]`): Lastverhalten (Belastungsläufe bis 500 Clients, Speicher/Ereignisse/Warteschlangen stabil) und Kosten von `/reload q`/`/reload p` im Betrieb → Kap. 4.5, 5.
 > Ergänzt 24.12.2026 (`[2a-21]`): Grundbonus `BONUS_EXP_PCT`/`BONUS_GOLD_PCT`/`BONUS_DROP_PCT`, additive Raten-Summe mit priv/Event-Flags, Server-Befehl `BonusInfo` → Kap. 4.10, 6.
+> Ergänzt 25.12.2026 (`[F-08]`): Wochenend-Events (Zeitplan deutscher Zeit, doppelter Drop je Phase), Schlüssel `WEEKEND_*`, GM-Befehl `/weekend`, `BonusInfo`-Eintrag `wkdrop` → Kap. 3.2, 4.11, 6.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -166,7 +167,7 @@ m2dev-server-src/
 | Items/Handel | `item*.cpp`, `exchange.cpp` (seit `[F-03b]` Handelsplätze per Item-ID, `GetExchangeItem`; `[F-03a]` Gold-Obergrenze vor dem Abschluss), `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp`; nach Handel/Laden `CHARACTER_MANAGER::SaveAndFlushTrade` (sofort speichern + `GD::FLUSH_TRADE_PLAYERS`, `[F-03d]`), NPC-Verkauf/Würfel/Drachenstein speichern sofort (`[F-03c]`) |
 | Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp`, `MarkManager.cpp` (Gildenlogos; Gildensymbole – JPEG, PNG oder TGA 2/10, 64 × 128, ≤ 64 KB, Rohdaten in `guild_symbol.tga` – geprüft über `GuildSymbolCheck.h`, `[2d-c2]`, PNG/TGA seit 24.12.2026) |
 | Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), `questlua_compat.cpp` + `lua_incl.h` (Lua-5.0-Verhalten, seit 3c), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
-| Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks) |
+| Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks), `weekend_schedule.cpp` + `weekend_event.cpp` (Wochenend-Events `[F-08]`, Kap. 4.11) |
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
 | DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log), `log.cpp` |
 
@@ -422,6 +423,31 @@ Gültig 0–1000 (wie priv), `0` = aus; Werte außerhalb werden begrenzt (Meldun
 **Anzeige im Client:** Server-Befehl (`CHAT_TYPE_COMMAND`, kein neues Paket) `BonusInfo <exp> <gold> <drop> <events>`; `<events>` = `-` oder `<rate>:<quelle>:<wert>:<restsekunden>` durch Komma getrennt (rate `exp|gold|drop|goldamt|gold10`, quelle `all|empire|guild|char|flag`, wert in Prozent mit Vorzeichen, Restsekunden 0 = kein Ende bekannt; höchstens 8 Einträge, < 300 Zeichen). Gesendet bei `ENTERGAME` (auch nach jedem Kartenwechsel), bei jeder priv-Änderung (`GiveEmpirePriv`/`GiveGuildPriv`: alle Spieler des Kerns, `GiveCharacterPriv`: nur dieser Spieler; Ablauf kommt vom `db` als Wert 0) und bei Änderung von `mob_exp`/`mob_item`/`mob_gold`/`mob_gold_pct` (+ `_buyer`). Gilden-Ein-/Austritt aktualisiert erst beim nächsten Kartenwechsel. Client: `cl:assets/root/game.py` (`__BonusInfo`), `cl:assets/root/uiaffectshower.py` (`BonusInfoImage`).
 **`/state`:** Zeile `MALL:` zeigt `ITEM`/`GOLD` als Prozent (vorher `ITEMx`/`GOLDx` mit Wert/10), neue Zeile `RATES: EXP n% (base +b%) GOLD … DROP …` = Summe oben für den Zielspieler.
 
+### 4.11 Wochenend-Events (seit `[F-08]`)
+
+**Code:** `src/game/weekend_schedule.h/.cpp` (Zeitplan, Parser, deutsche Zeit ohne Spielabhängigkeiten – einzeln testbar), `src/game/weekend_event.h/.cpp` (Konfiguration, Phasenwechsel, Ankündigung, Anzeige, Drop-Regel, GM-Befehl). Aufrufe: `config.cpp` (Schlüssel aus `game.txt` und `CONFIG`), `main.cpp` (`WeekendEvent_Init` nach `config_init`, `WeekendEvent_Update` einmal je Sekunde im `heartbeat`, nicht im Auth-Kern), `item_manager.cpp` (`CreateDropItem` → `CreateDropItemRoll` × Würfe), `base_bonus.cpp` (`BonusInfo`), `cmd.cpp`/`cmd_gm.cpp` (`/weekend`).
+
+**Standard (Projektinhaber 25.12.2026):** Fr, Sa, So nach deutscher Zeit 18–20 Uhr doppelter Drop von Feldbossen, 20–22 Uhr von Dungeon-Endbossen, 22–24 Uhr von Metinsteinen auf Farm-Maps; kein EXP-/Yang-Bonus.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `WEEKEND_EVENTS` | `1` | an/aus |
+| `WEEKEND_DAYS` | `fri sat sun` | Wochentage (`mon`…`sun` oder `mo`…`so`) |
+| `WEEKEND_PHASES` | `18:00-20:00 fieldboss, 20:00-22:00 dungeonboss, 22:00-24:00 metin` | Tagesphasen `HH:MM-HH:MM typ`, Ende bis `24:00`, ohne Überschneidung |
+| `WEEKEND_TIMEZONE` | `berlin` | `berlin` (MEZ/MESZ nach EU-Regel, unabhängig vom Rechner), `local`, `utc` |
+| `WEEKEND_DROP_MULT` | `2` | Drop-Würfe je Kill in der Phase (1–10) |
+| `WEEKEND_FIELDBOSS_MAP_INDICES` | `1 3 21 23 41 43 61 62 63 64 65 67 68 70 301 302 303 304` | Karten für `fieldboss` |
+| `WEEKEND_FARM_MAP_INDICES` | `1 3 21 23 41 43 61 62 63 64 67 68 70 301 302 303 304` | Karten für `metin` |
+| `WEEKEND_DUNGEON_BOSS_VNUMS` | `1093 2598 2493 2092 6091 6191` | Mobs für `dungeonboss` |
+
+Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlende Zeile = Standard. Geprüft beim Start, Fehler → Funktion auf dem Kern aus + `syserr` (`WEEKEND_EVENT: Konfiguration ungueltig …`), Erfolg → `syslog` `WEEKEND_EVENT: on days=… phases=…`, `stderr` `WEEKEND_EVENTS: on (mult n)`. Kein Neuladen zur Laufzeit.
+
+**Regeln** (`WeekendEvent_GetDropRolls`): `fieldboss` = `IsMonster()` und Rang ≥ `BOSS` (BOSS/KING), nicht in der Endboss-Liste, Karte in der Feldboss-Liste; `dungeonboss` = Vnum in der Liste (jede Karte); `metin` = `IsStone()` und Karte in der Farm-Liste. Dungeon-Instanzen (Index ≥ 10000) stehen nie in den Kartenlisten. Treffer → `WEEKEND_DROP_MULT` unabhängige komplette Item-Würfe (`CreateDropItemRoll`: Rang-Drops, `drop_item_group`, `mob_drop_item`, Stufen-/Handschuh-Gruppe, `etc_drop_item`, Metin-Stein-Drop, Pferdebuch, Spezial-Drops); Yang, Lotto, Geld-Log einmal. `syslog` `WEEKEND_DROP: …` je betroffenem Kill.
+
+**Ankündigung/Anzeige:** Phasenwechsel → `SendNotice` an die Spieler des eigenen Kerns (alle Kerne schalten über dieselbe Uhrzeit gleichzeitig, kein P2P) + `BaseBonus_BroadcastInfo`. `BonusInfo`-Eintrag `wkdrop:<fieldboss|dungeonboss|metin>:<(mult−1)·100>:<restsekunden>`. Texte `LC_TEXT` (`srv:share/locale/english/locale_string.txt`).
+
+**GM-Befehl** `/weekend` (GOD): `status` · `start <typ> [minuten]` (Standard 60, 1–1440) · `stop` (aus bis `auto`/Neustart) · `auto`. Nur auf dem eigenen Kern, nach Neustart wieder Zeitplan.
+
 ---
 
 ## 5. Hotspots
@@ -463,5 +489,6 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Monster-Modelle | `mob_proto.txt` (1.338 Vnums) | `npclist.txt` + Modellordner | Client-seitig bereinigt (`cl:[1c-10]`) |
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
 | Bonus-Anzeige (`[2a-21]`) | Server-Befehl `BonusInfo` (`base_bonus.cpp`) | `game.py` `__BonusInfo`, `uiaffectshower.py` `BonusInfoImage` | Text über `CHAT_TYPE_COMMAND`, keine Paketänderung; alter Client: `Unknown Server Command` in `syserr.txt`, sonst ohne Folgen |
+| Wochenend-Event-Anzeige (`[F-08]`) | `BonusInfo`-Eintrag `wkdrop:<typ>:<prozent>:<rest>` (`weekend_event.cpp`) | `uiaffectshower.py` `_BonusWeekendLine`, Texte `BONUS_WEEKEND_*` | alter Client (`[2a-21]`) zeigt den Eintrag roh („fieldboss: wkdrop +100%“), keine Fehler |
 
 **Client-Schnittstellen (Fundstellen):** Paket-IDs `cl-src:src/UserInterface/Packet.h` (+ `EterLib/ControlPackets.h`), Empfangstabellen `cl-src:src/UserInterface/PythonNetworkStream.cpp` (`h[GC::…]`), Rahmung/Dispatch `PythonNetworkStream.cpp` (`DispatchPacket`), Verschlüsselung `cl-src:src/EterBase/SecureCipher.*`, LZO `cl-src:src/EterBase/lzo.cpp`, Server-Adressen `cl:assets/root/serverinfo.py`, Karten `cl:assets/root/atlasinfo.txt`.
