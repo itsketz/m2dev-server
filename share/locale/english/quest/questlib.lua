@@ -40,6 +40,17 @@ function addimage(x,y,src) raw_script("[IMAGE x;"..x.."|y;"..y) raw_script("|src
 
 -- generate when a linebreak in the functions: d.notice,notice,notice_all
 function notice_multiline( str , func )
+    -- [F-04b] Ansagen an viele Spieler: Zeilen je Sprache als Mehrsprachen-Text (Server waehlt je
+    -- Spieler); nil = Text nicht erkannt oder nur eine Sprache -> wie bisher
+    if func == notice_all or func == notice_in_map or func == d.notice then
+        local lines = multilang_lines(str)
+        if lines ~= nil then
+            for _, line in ipairs(lines) do
+                func(line)
+            end
+            return
+        end
+    end
     local p = 0
     local i = 0
     while true do
