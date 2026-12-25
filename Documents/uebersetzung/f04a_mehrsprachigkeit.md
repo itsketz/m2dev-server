@@ -123,7 +123,7 @@ LOCALE_DEFAULT_LANGUAGE: en
 - Regression und CI: DONE `[F-04a]`.
 
 ## 6. Folgeschritte (TODO)
-- `[F-04b]` Quest-Texte je Spielersprache (`translate_<xx>.lua` je Sprache laden, `gameforge` je PC wählen; Kontextsprache in `CQuestManager` für Quest-Timer/Login-Ereignisse; `notice_all` aus Lua als Mehrsprachen-Text).
+- `[F-04b]` Quest-Texte je Spielersprache (`translate_<xx>.lua` je Sprache laden, `gameforge` je PC wählen; Kontextsprache in `CQuestManager` für Quest-Timer/Login-Ereignisse; `notice_all` aus Lua als Mehrsprachen-Text). **→ erledigt 25.12.2026, siehe `f04b_quest_texte.md`.**
 - `[F-04c]` Item-/Mob-Namen in Server-Texten je Sprache (`item_names_<xx>.txt`/`mob_names_<xx>.txt` laden, Namen in Meldungen je Empfänger) – zusammen mit den Namenspaketen M1–M4/I1–I4 aus `f04_bestand.md`.
 - `[F-04d]` Weitere Sprachen vervollständigen (64 neue Texte und 7 Wochenend-Texte für cz dk es fr gr hu it nl pl pt ro ru tr; Zuordnung Client `br` → `pt`?, `ae` ohne Server-Datei) und in `LOCALE_LANGUAGES` aufnehmen.
 - `[F-04e]` Restfälle aus Abschnitt 3 (Puffer an andere Empfänger, gespeicherte Texte).

@@ -1,0 +1,183 @@
+Art;Sprache;Schlüssel;Zeile;Befund
+W-ARGS;en;gameforge.couple_ring._120_sayReward;635;0 Platzhalter, couple_ring.quest:55 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.guild_building._105_say;1334;0 Platzhalter, guild_building.quest:48 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.guild_manage._50_say;1429;0 Platzhalter, guild_manage.quest:28 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.item_change_sex._100_say;1873;0 Platzhalter, item_change_sex.quest:34 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._10_makequestbutton;1894;0 Platzhalter, levelup.quest:14 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._130_makequestbutton;1897;0 Platzhalter, levelup.quest:211 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._170_chat;1902;1 Platzhalter, levelup.quest:269 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._26_say;1915;0 Platzhalter, event_flame_dungeon_open.quest:59 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._30_makequestbutton;1918;0 Platzhalter, levelup.quest:84 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._40_makequestbutton;1919;0 Platzhalter, levelup.quest:88 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.levelup._50_sayTitle;1920;0 Platzhalter, levelup.quest:106 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.main_quest_lv60._210_sayReward;4736;1 Platzhalter, main_quest_lv90.quest:607 übergibt 3 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.main_quest_lv94._660_say;5353;0 Platzhalter, main_quest_lv94.quest:847 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-CALL;en;gameforge.main_quest_lv98._670_sayReward;5681;main_quest_flame_lv100.quest:96 übergibt 1 statt 2 Argument(e) (Quest-Fehler, Lua-Fehler in allen Sprachen)
+W-ARGS;en;gameforge.new_quest_lv22._063_say;5981;1 Platzhalter, new_quest_lv22.quest:230 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv22._064_say;5982;1 Platzhalter, new_quest_lv22.quest:233 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv26._064_sayReward;6026;0 Platzhalter, new_quest_lv26.quest:159 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv26._065_sayReward;6027;0 Platzhalter, new_quest_lv26.quest:160 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv28._032_say_reward;6048;1 Platzhalter, new_quest_lv28.quest:131 übergibt 3 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv42._062_say;6174;1 Platzhalter, new_quest_lv42.quest:210 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv42._081_say_reward;6189;0 Platzhalter, new_quest_lv42.quest:351 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv43._053_say_reward;6224;0 Platzhalter, new_quest_lv43.quest:165 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv43._054_say_reward;6225;0 Platzhalter, new_quest_lv43.quest:164 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv52._093_say_reward_exp;6276;0 Platzhalter, new_quest_lv52.quest:205 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv52._093_say_reward_gold;6277;0 Platzhalter, new_quest_lv52.quest:206 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv52._162_say;6292;0 Platzhalter, new_quest_lv52.quest:287 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv54._097_say_reward;6348;0 Platzhalter, new_quest_lv54.quest:214 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv54._101_say_reward;6352;0 Platzhalter, new_quest_lv54.quest:212 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv54._102_say_reward;6353;0 Platzhalter, new_quest_lv54.quest:213 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv75._023_say;6426;0 Platzhalter, new_quest_lv75.quest:60 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv75._190_notice;6466;0 Platzhalter, new_quest_lv75.quest:272 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._060_say;6508;0 Platzhalter, new_quest_lv80.quest:50 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._090_say;6511;1 Platzhalter, new_quest_lv80.quest:54 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._100_say;6512;0 Platzhalter, new_quest_lv80.quest:55 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._130_say;6515;0 Platzhalter, new_quest_lv80.quest:81 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._150_say_reward;6517;0 Platzhalter, new_quest_lv80.quest:86 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._160_say;6518;0 Platzhalter, new_quest_lv80.quest:90 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._190_say_reward;6521;0 Platzhalter, new_quest_lv80.quest:97 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._200_say;6522;0 Platzhalter, new_quest_lv80.quest:104 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._220_say;6524;0 Platzhalter, new_quest_lv80.quest:107 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._240_say;6526;0 Platzhalter, new_quest_lv80.quest:109 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._250_say;6527;1 Platzhalter, new_quest_lv80.quest:115 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._320_say;6534;0 Platzhalter, new_quest_lv80.quest:180 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._340_say;6536;0 Platzhalter, new_quest_lv80.quest:186 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.new_quest_lv80._430_say;6546;0 Platzhalter, new_quest_lv80.quest:367 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.pre_event_heavens_cave._210_say;6973;0 Platzhalter, pre_event_heavens_cave.quest:251 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.pre_event_heavens_cave._220_say;6974;0 Platzhalter, pre_event_heavens_cave.quest:254 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.pre_event_heavens_cave._270_say;6979;0 Platzhalter, pre_event_heavens_cave.quest:283 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.pre_event_heavens_cave._310_say;6984;0 Platzhalter, pre_event_heavens_cave.quest:370 übergibt 3 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.priv_empire._100_sayReward;7015;2 Platzhalter, priv_empire.quest:59 übergibt 3 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.snow_dungeon._050_notice;7136;0 Platzhalter, snow_dungeon.quest:281 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.subquest_49._280_say;8781;0 Platzhalter, subquest_49.quest:144 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.training_grandmaster_skill._110_sayReward;8812;0 Platzhalter, training_grandmaster_skill.quest:64 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.training_grandmaster_skill._130_sayReward;8814;0 Platzhalter, training_grandmaster_skill.quest:68 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.training_grandmaster_skill._80_stringFormat;8838;1 Platzhalter, training_grandmaster_skill.quest:53 übergibt 2 Argument(e) (Rest nicht angezeigt)
+W-ARGS;en;gameforge.training_mount._33_say;8874;0 Platzhalter, training_mount.quest:14 übergibt 1 Argument(e) (Rest nicht angezeigt)
+W-INTSTR;de;gameforge.main_quest_lv6._70_sayReward;4719;en ['int'], de ['str'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.main_quest_lv60._190_sayReward;4733;en ['str'], de ['int'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.main_quest_lv60._200_sayReward;4734;en ['str'], de ['int'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.main_quest_lv60._210_sayReward;4736;en ['int'], de ['str'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.main_quest_lv90._170_sayReward;4979;en ['int', 'int'], de ['int', 'str'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.main_quest_lv91._400_say;5108;en ['int'], de ['str'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.map_warp._140_sayReward;5704;en ['int'], de ['str'] (Lua formatiert Zahlen mit beiden)
+W-INTSTR;de;gameforge.new_quest_premium_lv4._270_say_reward;6599;en ['int'], de ['str'] (Lua formatiert Zahlen mit beiden)
+W-PH;de;gameforge.collect_quest_lv70._270_say;412;en ['% a'], de ['% e']
+W-PH;de;gameforge.collect_quest_lv70._290_sayReward;414;en ['% a'], de ['% u']
+W-PH;de;gameforge.collect_quest_lv80._280_say;446;en ['% a'], de ['% e']
+W-PH;de;gameforge.collect_quest_lv80._300_sayReward;448;en [], de ['% u']
+W-PH;de;gameforge.collect_quest_lv85._315_say;508;en [], de ['% e']
+W-PH;de;gameforge.dragon_soul._1070_say;803;en ['%d'], de []
+W-MISSING;de;gameforge.flame_dungeon._020_select;1089;Please enter 
+W-MISSING;de;gameforge.flame_dungeon._030_select;1090;Maybe later
+W-MISSING;de;gameforge.flame_dungeon._040_notice;1091;You can only go through the maw of the Am-heh, [ENTER]if you
+W-MISSING;de;gameforge.flame_dungeon._050_notice;1092;The waiting period for the reentry in the[ENTER]Red Dragon F
+W-MISSING;de;gameforge.flame_dungeon._060_say;1093;The waiting period for the reentry in the[ENTER]Red Dragon F
+W-MISSING;de;gameforge.flame_dungeon._070_notice;1094;Only a group can attack the Red Dragon[ENTER]Fortress. Also 
+W-MISSING;de;gameforge.flame_dungeon._080_say;1095;I can let you enter only,if you in[ENTER]If you have a passa
+W-MISSING;de;gameforge.flame_dungeon._090_notice;1096;The Level of all group members must [ENTER]to be 100. Otherw
+W-MISSING;de;gameforge.flame_dungeon._100_say;1097;I let you enter when all [ENTER]members of the group are at 
+W-MISSING;de;gameforge.flame_dungeon._110_npcChat;1098;Red Dragon Fortress 
+W-MISSING;de;gameforge.flame_dungeon._120_say;1099;Would you like to enter the Red Dragon Fortress? 
+W-MISSING;de;gameforge.flame_dungeon._130_select;1100;Please enter 
+W-MISSING;de;gameforge.flame_dungeon._140_select;1101;Maybe later 
+W-MISSING;de;gameforge.flame_dungeon._150_say;1102;Only the leader of the group can ask for admittance
+W-MISSING;de;gameforge.flame_dungeon._160_say;1103;I estimate your courage, but without group[ENTER]you cannot 
+W-MISSING;de;gameforge.flame_dungeon._170_notice;1104;At the end of the time the group from the [ENTER]fortress is
+W-MISSING;de;gameforge.flame_dungeon._180_notice;1105;Remaining time: %d Minute(n) 
+W-MISSING;de;gameforge.flame_dungeon._190_notice;1106;Your time has expired. At ten seconds you are tele-put up [E
+W-MISSING;de;gameforge.flame_dungeon._200_notice;1107;At ten seconds the group from the [ENTER]Red Dragon Fortress
+W-MISSING;de;gameforge.flame_dungeon._210_npcChat;1108;Maw of the Am-heh arouse 
+W-MISSING;de;gameforge.flame_dungeon._220_say;1109;Only the leader may the Maw of the Am-heh [ENTER]arouse!
+W-MISSING;de;gameforge.flame_dungeon._230_say;1110;The Maw of the Am-hehwas aroused. Now nobody more comes in [
+W-MISSING;de;gameforge.flame_dungeon._240_say;1111;The gates of the Red Dragon Fortress shut for [ENTER]one hou
+W-MISSING;de;gameforge.flame_dungeon._250_notice;1112;Remaining time: 60 minutes(n)
+W-MISSING;de;gameforge.flame_dungeon._260_say;1113;Task: Venture into the Demon's Ring [ENTE] and emerge the vi
+W-MISSING;de;gameforge.flame_dungeon._270_say;1114;All demons were not defeated yet. 
+W-MISSING;de;gameforge.flame_dungeon._280_sayTitle;1115;Remaining: 
+W-MISSING;de;gameforge.flame_dungeon._290_say;1116;Task: Find the Golden Cog Wheel and use it to[ENTER]trigger 
+W-MISSING;de;gameforge.flame_dungeon._310_say;1118;The mechanism in the Stele Isfet can only[ENTER]with the gol
+W-MISSING;de;gameforge.flame_dungeon._320_notice;1119;Task: Defeat Ignitor, Guardian of the Ember.
+W-MISSING;de;gameforge.flame_dungeon._330_say;1120;Ignator was not defeated yet. Strengt to you in [ENTER]or wi
+W-MISSING;de;gameforge.flame_dungeon._350_say;1122;Task: Search for the Maat Stones and[ENTER]place them on the
+W-MISSING;de;gameforge.flame_dungeon._360_say;1123;If you turn the Maat Stones on the wrong [ENTER]Stele in, he
+W-MISSING;de;gameforge.flame_dungeon._370_say;1124;Psychotics is human! Therefore, chooses wise to solve the [E
+W-MISSING;de;gameforge.flame_dungeon._380_say;1125;Task:Only those who shy not from the singing heat will,[ENTE
+W-MISSING;de;gameforge.flame_dungeon._400_say;1127;Let the Purgatory Fire Metin become ash. [ENTER]returns if t
+W-MISSING;de;gameforge.flame_dungeon._420_notice;1129;All demons were defeated.
+W-MISSING;de;gameforge.flame_dungeon._430_notice;1130;Visits the Maw of the in heh to open another [ENTER]to fate 
+W-MISSING;de;gameforge.flame_dungeon._440_notice;1131;The Stele of the Isfet was destroyed.
+W-MISSING;de;gameforge.flame_dungeon._450_say;1132;This Golden Cog Whee lwas a forgery and was destroyed [ENTER
+W-MISSING;de;gameforge.flame_dungeon._460_notice;1133;Ignator, guard of the glow, was destroyed. 
+W-MISSING;de;gameforge.flame_dungeon._470_say;1134;This was a wise choice. If the next [ENTER]Stele destroys no
+W-MISSING;de;gameforge.flame_dungeon._480_say;1135;This was a wise choice. If the next [ENTER]Stele destroys no
+W-MISSING;de;gameforge.flame_dungeon._490_say;1136;Wrong order. Besides, the Maat Stones was destroyed [ENTER].
+W-MISSING;de;gameforge.flame_dungeon._500_say;1137; This was a wise choice. If the next [ENTER]Stele destroys n
+W-MISSING;de;gameforge.flame_dungeon._510_say;1138;This was a wise choice. If the next [ENTER]Stele destroys no
+W-MISSING;de;gameforge.flame_dungeon._520_say;1139;This was a wise choice. If the next [ENTER]Stele destroys no
+W-MISSING;de;gameforge.flame_dungeon._540_notice;1141;The Metin of the purgatory has been destroyed.
+W-MISSING;de;gameforge.flame_dungeon._550_notice;1142;Razador was destroyed.
+W-MISSING;de;gameforge.flame_dungeon._560_notice;1143;All fighters are teleported up at one minute from the [ENTER
+W-MISSING;de;gameforge.flame_dungeon._570_notice;1144;To go by the Maw of the Ame-heh, your leader at least Level 
+W-MISSING;de;gameforge.flame_dungeon._580_notice;1145;Your strength is not sufficient yet to go by the [ENTER] Maw
+W-MISSING;de;gameforge.flame_dungeon._590_say;1146;You have stayed longer than five minutes before the gates of
+W-MISSING;de;gameforge.flame_dungeon._600_say;1147;The waiting period for the reentry in the [ENTER]Red Dragon 
+W-MISSING;de;gameforge.flame_dungeon._610_say;1148;Attention! To enter into the Red Dragon Fortress, [ENTER]nee
+W-MISSING;de;gameforge.flame_dungeon._630_say;1150;Attention! To enter into the  Red Dragon Fortress, [ENTER]mu
+W-SAME;de;gameforge.flame_dungeon._640_notice;1151;wie Englisch: The group from %s has killed the Razador! 
+W-PH;de;gameforge.forked_road._75_sayInMap;1170;en ['%s'], de []
+W-TYPE;en;gameforge.gamesultan._010_sayTitle;1209;en: Tabelle {}, de: Text 'Nachricht der Turnier-Leitung ' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._015_say;1210;en: Tabelle {}, de: Text 'Willkommen zum großen Metin2-Turnier! In' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._020_say;1211;en: Tabelle {}, de: Text 'Nur die Besten kommen eine Runde weiter!' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._025_say;1212;en: Tabelle {}, de: Text 'Du hast nun alle Herausforderungen gemei' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._030_say;1213;en: Tabelle {}, de: Text 'Bevor der Kampf beginnt, musst du in dei' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._040_say;1214;en: Tabelle {}, de: Text 'Leider sind alle Plätze schon belegt. Wa' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._050_notice_all;1215;en: Tabelle {}, de: Text 'Runde 1: Zerstöre so viele Metinsteine w' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._060_notice_all;1216;en: Tabelle {}, de: Text 'Runde 2: Vernichte so viele Bosse wie mö' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._070_notice_all;1217;en: Tabelle {}, de: Text 'Runde 3: Erledige möglichst viele Gegner' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._080_notice_all;1218;en: Tabelle {}, de: Text 'Du hast noch 10 Minuten. ' (nicht benutzt)
+W-TYPE;en;gameforge.gamesultan._090_notice_all;1219;en: Tabelle {}, de: Text 'Du hast noch eine Minute. Gib alles! ' (nicht benutzt)
+W-PH;de;gameforge.guild_building_npc._20_say;1394;en ['% h', '% d'], de ['% h', '% R']
+W-PH;de;gameforge.guild_building_npc._30_say;1395;en [], de ['% s']
+W-PH;de;gameforge.guild_building_npc._50_say;1397;en ['% h', '% d'], de ['% h', '% R']
+W-PH;de;gameforge.guild_building_npc._80_say;1400;en ['% i'], de ['% s']
+W-PH;de;gameforge.guild_building_npc._90_say;1401;en [], de ['% s']
+W-PH;de;gameforge.guild_war_bet._30_say;1447;en ['% o'], de ['% d']
+W-PH;de;gameforge.guild_war_bet._35_table;1448;en ['%s', '%s'], de []
+W-TYPE;en;gameforge.ingame_message._010_sayTitle;1858;en: Tabelle {}, de: Text 'Eine günstige Gelegenheit ' (nicht benutzt)
+W-TYPE;en;gameforge.ingame_message._020_say;1859;en: Tabelle {}, de: Text 'Eine neue Aktion ist im Item-Shop gestar' (nicht benutzt)
+W-TYPE;en;gameforge.ingame_message._030_sayTitle;1860;en: Tabelle {}, de: Text 'Frisch eingetroffen ' (nicht benutzt)
+W-TYPE;en;gameforge.ingame_message._040_say;1861;en: Tabelle {}, de: Text 'Ergreife die Gelegenheit und rüste dich ' (nicht benutzt)
+W-TYPE;en;gameforge.ingame_message._050_sayTitle;1862;en: Tabelle {}, de: Text 'Ein Geschenk der Götter ' (nicht benutzt)
+W-TYPE;en;gameforge.ingame_message._060_say;1863;en: Tabelle {}, de: Text 'Die Götter sind dir wohlgesonnen: Sie sc' (nicht benutzt)
+W-PH;de;gameforge.levelup._155_say;1900;en ['%s'], de []
+W-SAME;de;gameforge.levelup._210_chat;1909;wie Englisch: show_mob_pos: map_index(%s) < 0 
+W-SAME;de;gameforge.levelup._220_chat;1910;wie Englisch: show_mob_pos: map_index(%s) 
+W-SAME;de;gameforge.levelup._230_chat;1911;wie Englisch: show_mob_pos: special.lvq_map[map_index(%s)] is nil 
+W-PH;de;gameforge.levelup._28_say;1917;en [], de ['% E']
+W-PH;de;gameforge.locale.christmas_santa.hairdye_msg;1990;en ['%d'], de []
+W-PH;de;gameforge.locale.christmas_santa.skill_book_msg;1998;en ['%d'], de []
+W-PH;de;gameforge.locale.gold;2121;en ['%d'], de []
+W-PH;de;gameforge.locale.guild.war_bet_info;2145;en ['% o'], de ['% d']
+W-PH;de;gameforge.locale.neutral_warp.money_need2;2958;en ['%d'], de []
+W-PH;de;gameforge.main_quest_flame_lv103._510_say;4100;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv7._220_sayReward;4842;en ['% g'], de []
+W-PH;de;gameforge.main_quest_lv90._1180_say;4970;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv90._1180_say_count;4971;en [], de ['%s', '%s']
+W-PH;de;gameforge.main_quest_lv90._750_say;5039;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv91._760_say;5139;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv94._1060_say;5292;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv95._760_say;5469;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv96._480_counterName;5521;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv96._570_counterName;5531;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv97._670_counterName;5607;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv98._660_counterName;5680;en ['%s', '%s', '%s', '%s'], de []
+W-PH;de;gameforge.main_quest_lv98._680_counterName;5682;en ['%s', '%s', '%s', '%s'], de []
+W-SAME;de;gameforge.pony_levelup._690_say;6938;wie Englisch: The quest status is strange 
+W-SAME;de;gameforge.questscroll5._210_chat;7054;wie Englisch: select_reward_item.prob_pos=%s 
+W-SAME;de;gameforge.questscroll5._220_chat;7055;wie Englisch: select_reward_item.overflow 
+W-SAME;de;gameforge.questscroll5._240_chat;7057;wie Englisch: questscroll5.reward_MONEY.error type=%s 
+W-SAME;de;gameforge.questscroll5._260_chat;7059;wie Englisch: questscroll5.reward_EXP.error type=%s 
+W-SAME;de;gameforge.snow_dungeon._600_say;7191;wie Englisch: One or more of your group members have been in Nemere's[ENTE
+W-PH;de;gameforge.upgrade_refine_scroll._20_say;8899;en ['% s'], de []
