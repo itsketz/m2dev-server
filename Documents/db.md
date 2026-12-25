@@ -66,6 +66,7 @@
 - Alle 176 Abfragen mit Zeichenketten wurden in 2b geprüft (`[2b-02]`): Namen über `check_name`, Freitexte über `EscapeString`. Einzige Lücke (`BlockChat`) behoben.
 - Für neue Features (Registrierung, HWID-Bann `[F-01]`, GM-Gruppen `[F-02]`): nur escapte Werte oder vorbereitete Abfragen (Prepared Statements) verwenden.
 - Positionsbasierte Zugriffe (`row[n]`) und `SELECT *` sind verbreitet: Spalten nie ohne Prüfung umsortieren oder entfernen (`[1e-03]`).
+- **Wertebereich an den Code anpassen:** `player.exp` war `int(11)`, der Server schreibt aber uint32 (`exp = %u`, ab Stufe 99/100 bis 2.500.000.000). Ohne Strict-Modus wurde still auf 2.147.483.647 gekappt (EXP-Verlust beim Neu-Einloggen), im Strict-Modus wäre das ganze Speichern des Spielers abgelehnt worden. Seit `[F-07b]` `int(10) unsigned`; bestehende DBs: Migration `sql/migration/f07b_player_exp_unsigned.sql`.
 
 ## 6. Sicherung (Backup) und Wiederherstellung
 
@@ -105,4 +106,5 @@
 | `[2d-19]` | `gmlist.mAuthority` ohne Rang `WIZARD` | offen, Entscheidung Projektinhaber (mit `[F-02]`) |
 | `[2b-16]` | Tabelle `player.highscore` fehlte | erledigt (24.12.2026); bestehende DBs: Migration `2b16_highscore.sql` – Projektinhaber |
 | `[2b-19]` | Gildenmitglied: Löschen/Einfügen auf getrennten Verbindungen | erledigt (24.12.2026), eine Warteschlange (`m_mainSQL`) |
+| `[F-07b]` | `player.exp` vorzeichenbehaftet, EXP ab Stufe 100 gekappt | erledigt (25.12.2026); bestehende DBs: Migration `f07b_player_exp_unsigned.sql` – Projektinhaber |
 | – | Backup-Konzept, Log-Aufbewahrung | vor dem Live-Betrieb einrichten |

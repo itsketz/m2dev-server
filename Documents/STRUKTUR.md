@@ -448,6 +448,16 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 **GM-Befehl** `/weekend` (GOD): `status` · `start <typ> [minuten]` (Standard 60, 1–1440) · `stop` (aus bis `auto`/Neustart) · `auto`. Nur auf dem eigenen Kern, nach Neustart wieder Zeitplan.
 
+### 4.12 EXP-Werte und Maximalstufe (seit `[F-07b]`)
+
+**Maximalstufe:** `PLAYER_MAX_LEVEL: 120` in `srv:share/conf/game.txt` (Entscheidung Projektinhaber 25.12.2026; ohne Zeile Code-Standard 99, `src/game/config.cpp`; Obergrenze `PLAYER_MAX_LEVEL_CONST` = 120 in `src/common/length.h`). Auf der Maximalstufe gibt es keine EXP mehr (`PointChange(POINT_EXP)` kehrt sofort zurück), `/level` begrenzt auf 120. Alle stufenabhängigen Tabellen haben 121 Einträge (`exp_table_common`, `party_exp_distribute_table`, `aiExpLossPercents`).
+
+**Wertebereich:** EXP und NEXT_EXP sind **uint32** (0 … 4.294.967.295) – `CHARACTER::GetExp/GetNextExp` (`DWORD`), `TPlayerTable.exp`, DB-Spalte `player.exp int(10) unsigned`. Die EXP-Tabelle braucht ab Stufe 100 mehr als `INT32_MAX` (99: 2.050.000.000, 100: 2.150.000.000 … 120: 2.500.000.000). Ein Tabellenwert über `UINT32_MAX` bricht den Build ab (Narrowing in der Initialisierung, `src/game/constants.cpp`) – dann müssten Paket, DB und Client auf 64 Bit erweitert werden.
+
+**Übertragung an den Client (Paketformat unverändert):** `GC::PLAYER_POINTS` (1.024 Byte, `int32_t points[255]`) und `GC::PLAYER_POINT_CHANGE` (17 Byte, `int32_t amount, value`) tragen EXP/NEXT_EXP als **uint32-Bitmuster** im `int32`-Feld (`CHARACTER::PointsPacket`, `PointChange`). Der Client liest beide Werte vorzeichenlos: `cl:assets/root/uitaskbar.py` (EXP-Leiste), `uicharacter.py` (EXP/Rest), `uiguild.py` (Gilden-EXP-Spende) über `unsigned32(n) = n & 0xFFFFFFFF`. Alte und neue Clients zeigen daher dasselbe; kein Client-Update nötig.
+
+**Rechnungen in 64 Bit** (`[F-07b]`): `PointChange(POINT_EXP)` (Summe `exp + amount`, Stufenaufstieg mit Rest), `quest::PC::Reward` (EXP-Belohnung aus `pc.give_exp`/`give_exp_perc`), `DeathPenalty` (`NextExp × Prozent`), Lua `pc.give_exp2/give_exp/give_exp_perc` (Zahl begrenzt statt `(DWORD)`-Umwandlung), GM `/set <name> exp <n>` (auf `int` begrenzt). Ein einzelner EXP-Zuwachs ist weiter `int` (≤ 2.147.483.647; Monster-EXP zusätzlich ≤ `NextExp/10`).
+
 ---
 
 ## 5. Hotspots

@@ -2101,3 +2101,103 @@ Das Wochenende „Freitag 18:00 bis Sonntag 23:59“ ergibt sich aus `WEEKEND_DA
 - ⚑ **Listen prüfen** (Herleitung oben): Farm-Maps (u. a. ob `70` nusluck01 und die Startkarten `1/21/41` mit 8001–8005 gewollt sind), Feldboss-Karten (u. a. `65` Hwang-Tempel; Spinnen-/Affendungeon und Grotte bewusst ausgenommen), Dungeon-Endbosse (Charon `2597`, Affen-Lords, Königinnenspinne nicht enthalten). Änderung nur in `game.txt`.
 - Deutsche Notice-Texte mit `[F-04]` (TODO-Eintrag). Der GM-Befehl wirkt je Kern; ein kanalweites Erzwingen per P2P wurde bewusst nicht gebaut (Vorschlag „keine P2P-Flut“).
 - **Möglich später** (nicht beauftragt): weitere Phasen-Typen (EXP/Yang, Reichs-Bonus, Feiertage) über denselben Zeitplan.
+
+## `[F-07b]` — EXP über 2³¹ und Maximalstufe 120
+
+- **Durchgang / Zeit:** 1 · 25.12.2026, ca. 10:30–12:30 (Europe/Berlin)
+- **Modell / Rolle:** Claude Opus 5.5 (Unteragent) · nur `[F-07b]` + Maximalstufe 120. Nicht angefasst: EXP-Balancing `[F-07]` (Entscheidung offen), Ausrüstungspfad `[F-09]`, `[F-04]`.
+- **Auftrag (Projektinhaber, 25.12.2026 10:29):** „F-09 das maximal Level soll 120 sein“ – Voraussetzung `[F-07b]` aus `[F-07]`: EXP-Tabelle ab Stufe 100 > 2.147.483.647, Punkte gehen als `int32_t` an den Client.
+- **Branch-Prüfung:** alle vier Repos nur auf `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`, lokal und `origin`).
+- **Commits:** `src@5167e68` (Code, 6 Dateien, +77/−28), `srv@81944e6` (`game.txt` 1 Zeile, `player.sql` 1 Zeile, Migration neu); Doku je Repo separat. Client: kein Code (cl-src DONE „`cl:[F-07b]`“).
+
+### Werte der EXP-Tabelle (Stufe 99–120, `src:src/game/constants.cpp` `exp_table_common`, aktiv für `english`; `exp_table_newcibn` nur Vietnam, 2.000.000.000 je Stufe)
+
+| Stufe | NEXT_EXP | Stufe | NEXT_EXP | Stufe | NEXT_EXP |
+|---|---|---|---|---|---|
+| 99 | 2.050.000.000 | 107 | 2.370.000.000 | 114 | 2.450.000.000 |
+| 100 | 2.150.000.000 | 108 | 2.390.000.000 | 115 | 2.460.000.000 |
+| 101 | 2.210.000.000 | 109 | 2.400.000.000 | 116 | 2.470.000.000 |
+| 102 | 2.250.000.000 | 110 | 2.410.000.000 | 117 | 2.480.000.000 |
+| 103 | 2.280.000.000 | 111 | 2.420.000.000 | 118 | 2.490.000.000 |
+| 104 | 2.310.000.000 | 112 | 2.430.000.000 | 119 | 2.490.000.000 |
+| 105 | 2.330.000.000 | 113 | 2.440.000.000 | 120 | 2.500.000.000 (nicht erreichbar) |
+| 106 | 2.350.000.000 | | | | |
+
+Größter Wert 2.500.000.000: > `INT32_MAX` (2.147.483.647) ab Stufe 100, aber < `UINT32_MAX` (4.294.967.295). Da EXP beim Erreichen von NEXT_EXP auf den Rest zurückfällt, ist auch die aktuelle EXP immer < 2.500.000.000. Alle stufenabhängigen Tabellen haben 121 Einträge (`exp_table_common`, `exp_table_newcibn`, `party_exp_distribute_table`, `aiExpLossPercents`), `GetNextExp` liefert über Stufe 120 2.500.000.000.
+
+### Bestandsaufnahme (alle EXP-Pfade)
+
+| Stelle | Typ / Rechnung vorher | Befund ab Stufe 100 | Jetzt |
+|---|---|---|---|
+| `CHARACTER::GetExp/SetExp/GetNextExp` (`char.h` Z. 632–634), `m_points.exp`, `exp_table` | `DWORD` (uint32) | ok | unverändert |
+| `TPlayerTable.exp` (`common/tables.h` Z. 120), Cache, `db` Speichern `exp = %u` / Laden `str_to_number(uint32)` (`db/ClientManagerPlayer.cpp` Z. 103/490) | uint32 | ok | unverändert |
+| **DB `player.exp`** (`srv:sql/player.sql`) | `int(11)` | **Fehler:** > 2.147.483.647 wird ohne Strict-Modus still gekappt (Test: 2.149.000.000 → 2.147.483.647 nach dem Speichern), im Strict-Modus scheitert das ganze `UPDATE player` (Spieler nicht gespeichert) | `int(10) unsigned` + Migration |
+| `GC::PLAYER_POINTS` (`packet_structs.h` Z. 713, `int32_t points[255]`, 1.024 Byte), `GC::PLAYER_POINT_CHANGE` (`amount`/`value` `int32_t`, 17 Byte) | uint32 → int32 (Bitmuster) | Wert kommt beim Client negativ an; **Client liest EXP/NEXT_EXP aber schon vorzeichenlos** (`unsigned32` in `uitaskbar.py`, `uicharacter.py`, `uiguild.py`) → Anzeige richtig | Format unverändert, Umwandlung jetzt ausdrücklich (`static_cast<int32_t>`) |
+| **`PointChange(POINT_EXP)`** (`char.cpp` Z. ~3107–3205) | `DWORD exp + int amount` | **Fehler:** Summe ≥ 2³² läuft über (Test: Stufe 100, EXP 2.149.000.000, +2.147.483.647 → EXP 1.516.351 statt Stufe 101 mit Rest 2.146.483.647); `-amount` bei `INT_MIN` undefiniert | Summe/Vergleich in `int64_t`, Rest auf `INT32_MAX` begrenzt |
+| Stufenaufstieg, Rest-EXP rekursiv, `LEVEL_STEP` (Viertel `next_exp/4`) | uint32 | ok (Rest ≤ ursprünglicher Zuwachs) | unverändert |
+| **`quest::PC::Reward`** (`questpc.cpp` Z. 637–650; Lua `pc.give_exp`, `pc.give_exp_perc`) | `GetExp() + value1` (uint32), `GetNextExp() - 1 - GetExp()` → `int` | **Fehler:** ab Stufe 100 ist die Begrenzung > `INT32_MAX` → negativ → EXP 0 (Test: `give_exp(3.000.000.000)` auf 116 → EXP 0) | 64 Bit, Zuwachs auf `INT32_MAX` begrenzt |
+| **Lua `pc.give_exp2`** (`questlua_pc.cpp`) | `(DWORD)rint(x)` → `PointChange(int)` | **Fehler:** > `INT32_MAX` wird negativ → EXP-Verlust (Test: `give_exp2(2.500.000.000)` auf 117 → EXP 0) | Zahl auf `[INT32_MIN, INT32_MAX]` begrenzt (negativ = Abzug wie bisher) |
+| **Lua `pc.give_exp_perc`** | `(DWORD)(exp_table[lev] * proc / 100)` (double) | **Fehler:** > `UINT32_MAX` undefiniert (Test 200 % von Stufe 115: 625.032.704) | auf `[0, UINT32_MAX]` begrenzt, dann wie `give_exp` |
+| Lua `pc.give_exp` | `(DWORD)rint(x)` | Werte < 0 oder > `UINT32_MAX` undefiniert | auf `[0, UINT32_MAX]` begrenzt |
+| Lua `pc.get_exp`/`pc.get_next_exp` | `DWORD` → `lua_Number` | ok | unverändert |
+| **Todesstrafe** (`char_battle.cpp` Z. 330) | `GetNextExp() * Prozent` in uint32 | heute ok (ab Stufe 63 1 %), läuft aber bei ≥ 2 % ab NEXT_EXP 2,15 Mrd. über | Produkt in `int64_t` |
+| Monster-EXP `GiveExp` (Deckel `NextExp/10` = max. 250.000.000), Gruppenverteilung (`_iExp × Stufe`, max. Mob-EXP 3.564.000 × 120), `AdjustExpByLevel` (nur > 120) | int/uint32 | ok | unverändert |
+| GM `/set <name> exp <n>` (`cmd_gm.cpp`) | `(int)strtol` | auf Linux wird „2500000000“ negativ → EXP-Verlust | auf `int` begrenzt |
+| Gildenspende `CGuild::OfferExp` (`guild.cpp` Z. 944–962; Client-Eingabe max. 9 Ziffern) | `int amount`, Vergleiche uint32 | ok | unverändert |
+| Skillbuch (`char_skill.cpp` Z. 450/526, 20.000 EXP), Schatz-EXP (`char_item.cpp` Z. 7048) | klein | ok | unverändert |
+| Logs: `LEVELUP … NEXT EXP %d`, `EXP cur %d …`, `AMOUNT < 0 %d` | `%d` | zeigten negative Zahlen | `%u`/`%lld` |
+| `LogManager::LevelLog` (nur Stufe), `QuestRewardLog` (`reward_value1 int unsigned`, `%u`), `player_level tinyint` (≤ 127) | – | ok | unverändert |
+| `/state` | zeigt keine EXP | – | unverändert |
+| Client C++ (`PythonPlayer` `long m_alPoint[]`, `GetStatus` → `int`, `playerGetStatus` `"i"`, `playerGetEXP` `"l"`) | 32 Bit mit Vorzeichen | Bitmuster bleibt erhalten, Python maskiert | unverändert (cl-src DONE) |
+
+### Entscheidung Protokoll
+**Kein Protokollwechsel.** EXP und NEXT_EXP sind serverseitig uint32 und bleiben es; das 4-Byte-Feld transportiert das Bitmuster, der Client wandelt mit `unsigned32` zurück (seit jeher so). Damit bleiben alte und neue Clients gültig, kein Client-Update, keine Änderung an `PacketReadLimit`/Größentabellen. Ein 64-Bit-Feld wäre erst nötig, wenn ein Tabellenwert über 4.294.967.295 läge – das verhindert der Build (Narrowing in der Initialisierung von `exp_table_common`, im Test geprüft: clang bricht mit „cannot be narrowed to type 'DWORD'“ ab; Hinweis-Kommentar in `constants.cpp` Z. 61). Für `[F-07]`: Balancing-Werte ≤ 4.294.967.295.
+
+### Maximalstufe 120
+- `srv:share/conf/game.txt`: neue letzte Zeile `PLAYER_MAX_LEVEL: 120` (sonst nichts geändert). Code-Standard bleibt 99 (`src:src/game/config.cpp` Z. 128), Einlesen Z. 927 mit Begrenzung auf `PLAYER_MAX_LEVEL_CONST` = 120 (`src:src/common/length.h` Z. 39); beim Start `stderr` `PLAYER_MAX_LEVEL: 120`.
+- Weitere Grenzen geprüft (grep `GetLevel() … 99/100`, `PLAYER_MAX_LEVEL`, Tabellenlängen): keine Sperre bei 99 außer `gPlayerMaxLevel`. Stufenschritt-Statuspunkte nur bis Stufe 90 (`char.cpp` Z. ~3220, Absicht wie bisher), `/level` begrenzt auf 120, `FN_should_check_exp` (Skillbücher) nutzt `gPlayerMaxLevel`. Quests mit Stufe 99/100 (`main_quest_flame_lv99/lv100`, Dungeons `< 100`) sind Inhalt, keine Grenze. DB: `player.level tinyint unsigned`, Log-Spalten `tinyint` (≤ 127) – 120 passt. Pferd, Gruppe, Gilde: eigene Stufen, unberührt. Client: Stufe als `BYTE`/`int`, keine 99-Grenze.
+- `PLAYER_DELETE_LEVEL_LIMIT` (`db.txt`) unverändert.
+
+### Geändert (Code `src@5167e68`)
+- `src:src/game/char.cpp` Z. 1609–1615 `PointsPacket` (EXP/NEXT_EXP ausdrücklich als uint32-Bitmuster, Kommentar zum Client), Z. 3080 `LEVELUP … NEXT EXP %u`, Z. 3103 `POINT_NEXT_EXP`, Z. 3132–3141 Abzug (`int64_t`-Vergleich, `SetExp(0)`), Z. 3151–3168 Zuwachs (`int64_t llNewExp`, Rest auf `INT32_MAX` begrenzt, Sonderfall EXP ≥ NEXT_EXP nach Tabellenänderung), Z. 3202/3205.
+- `src:src/game/char_battle.cpp` Z. 330–331 Todesstrafe in 64 Bit.
+- `src:src/game/questpc.cpp` Z. 637–651 `PC::Reward` (64 Bit, Begrenzung `INT32_MAX`, Log `%u`).
+- `src:src/game/questlua_pc.cpp` Z. 36–54 neu `QuestExpArg` (NaN → 0, runden, begrenzen), `pc_give_exp2` Z. 1085–1100, `pc_give_exp` Z. 1103–1121, `pc_give_exp_perc` Z. 1124–1146.
+- `src:src/game/cmd_gm.cpp` Z. 1408–1417 `/set … exp` (`long long`, `std::clamp` auf `int`).
+- `src:src/game/constants.cpp` Z. 61–64 Kommentar Wertebereich.
+- **Server-Daten (`srv@81944e6`):** `share/conf/game.txt` + `PLAYER_MAX_LEVEL: 120`; `sql/player.sql` `player.exp int(10) unsigned NOT NULL DEFAULT 0`; neu `sql/migration/f07b_player_exp_unsigned.sql` (`ALTER TABLE player.player MODIFY exp …`, dazu `ALTER TABLE IF EXISTS player.player_deleted …` für Altinstallationen; Vorprüfung, Backup und Reihenfolge im Kopf; mehrfach ausführbar).
+- Nicht geändert: Paketstrukturen, Client, EXP-Tabelle/Balancing, `GiveExp`-Bonusrechnung.
+
+### Verifikation
+- **Vorher/Nachher am echten Server** (Test-Client `/tmp/f07b/exptest.py`, GM `KiTest`, Kern 1, Laufzeit-`game.txt` vorübergehend mit `PLAYER_MAX_LEVEL: 120`; vorher = Release-Build `e1b8d2b` + alte Spalte `int(11)`, nachher = `5167e68` + Migration). Mitgeschnitten werden `PLAYER_POINTS` (immer 1.024 Byte) und `PLAYER_POINT_CHANGE` (immer 17 Byte); EXP/NEXT_EXP vorzeichenlos gelesen wie im Client.
+
+| Fall | vorher | nachher |
+|---|---|---|
+| `/level 99` → NEXT_EXP | 2.050.000.000 | 2.050.000.000 |
+| +2.000.000.000, +100.000.000 → Aufstieg 99→100, Rest | Stufe 100, 50.000.000, NEXT 2.150.000.000 (roh −2.144.967.296) | gleich |
+| Stufe 100 auf 2.149.000.000 EXP (> `INT32_MAX`) | 2.149.000.000 (roh −2.145.967.296) | gleich |
+| dann +2.147.483.647 (Summe > 2³²) | **Stufe 100, EXP 1.516.351** (Überlauf) | **Stufe 101, Rest 2.146.483.647**, NEXT 2.210.000.000 |
+| Stufe 119 + 2.490.000.000 → 120 | 120, EXP 0, NEXT 2.500.000.000 | gleich |
+| Stufe 120 + 2.000.000.000 | bleibt 120 / 0 (keine Stufe 121) | gleich |
+| `/level 121` | 120 | 120 |
+| Speichern (Abmelden, Server stoppen) bei 100 / 2.149.000.000 → DB | **2.147.483.647** (gekappt, ohne Fehlermeldung) | **2.149.000.000** |
+| Neu laden → `PLAYER_POINTS` | **2.147.483.647** | **2.149.000.000** |
+| Quest `pc.give_exp2(2500000000)` auf 117 (Login-Test-Quest) | **EXP 0** (Log `give exp2 -2147483648`) | 2.147.483.647 |
+| Quest `pc.give_exp("f07b", 3000000000)` auf 116 | **EXP 0** (Log `add -1294967296 next -1824967296`) | 2.147.483.647 |
+| Quest `pc.give_exp_perc("f07b", 115, 200)` auf 115 | **625.032.704** (undefinierte Umwandlung) | 2.147.483.647 |
+| Todesstrafe Stufe 110 (EXP 2.300.000.000, Tod durch Mob 591, `/restart_here`) | – | Verlust 800.000 (`DEATH_PENALTY(KiTest) EXP_LOSS: 800000 percent 1%`; 1 % = 24.100.000, Europa-Deckel 800.000), Stufe bleibt 110 |
+
+  Hinweis: `/set <name> exp -2147483647` zieht bei EXP > 2.147.483.647 nur diesen Betrag ab (ein Zuwachs/Abzug ist `int`) – im Test zweimal ausgeführt.
+- **Migration** (Test-DB, MariaDB 10.11): Vorprüfung 0 negative Werte, Skript zweimal ausgeführt (zweiter Lauf ohne Fehler, `player_deleted` nicht vorhanden → übersprungen), Spalte `int(10) unsigned`, Werte unverändert.
+- **Unit-Test** `/tmp/f07b/ut/ut_pkt.cpp` (nicht im Repo; echte Server-Header, clang 18 + ASan/UBSan): `sizeof(TPacketGCPoints)` 1.024, Feld 4 Byte, `sizeof(packet_point_change)` 17, `amount` Offset 9, `value` Offset 13 (= Client `Packet.h`, `PacketReadLimit`-Tabelle unverändert); Rückwandlung uint32 → int32 → `long` → `int` → `& 0xFFFFFFFF` für alle 22 Tabellenwerte 99–120 verlustfrei – **alle OK**. `/tmp/f07b/ut/ut_client.py`: echtes `unsigned32`/`SetExperience` aus `cl:assets/root/uitaskbar.py` mit den int32-Werten Stufe 99–120 (je EXP 0, ¼, ½, NEXT−1) – Leiste, Tooltip-Prozent, Rest-EXP **88/88 OK**. Narrowing-Schutz: Tabellenwert 4.294.967.296 → Build-Fehler (clang).
+- **ASan/UBSan eigener Test** (gleiche Fälle a/b/q + Todesstrafe, 4 Tode bis zum Abzug): 12/12, 1/1, 3/3 PASS; DB nach Speichern 2.149.000.000; keine UBSan-Laufzeitmeldung; LeakSanitizer Kern 12.814 B/435, Auth 12.814 B/435 bzw. 12.830 B/436 (+16 B `CreateLoginKey`, Anmeldeschlüssel – bekannt, je Login), `db` 784 B/6.
+- **Builds:** Release und ASan/UBSan (clang 18) ohne Warnung. **CI `51768817230`** (`5167e68`) **grün**: FreeBSD clang 23 **0 Warnungen**; MSVC **384** eindeutige Warnstellen (249 C4267, 64 C4244, 49 C4456, 22 C4702) – gleich dem Lauf `51753785002` vor `[F-07b]`, nur Zeilenverschiebungen in `char.cpp`/`char_battle.cpp`, keine neue Stelle.
+- **Client-CI `51769065724`** (Stand `cl-src ki@446f63b`, ohne Code-Änderung) **grün**: nur die 2 Fremdwarnungen (`C4005 WIN32_LEAN_AND_MEAN` FreeType, `LNK4075`), 0 Fehler.
+- **Regression** (`/tmp/f07b/regall.sh`, Test-DB vorher aus dem Stand vor dem Auftrag + Migration) **Release und ASan/UBSan gleich:** `reg5.sh` an: `tload.py` 11/11, `tadmin.py` 38/38, `flow2b.py` (Kernwechsel hin/zurück OK, `view_equip` 426), `actions.py` „alive after 65 commands: True“, keine Rahmungsfehler, `t2d16.py` 51/51, Fuzzer handshake/auth/login/game „alive“; `reg5.sh` aus: `t2d.py all` 51/51; `/tmp/n6/sw.py` 15/15; `/tmp/f03/dup.py` 13 Fälle ohne FAIL; `/tmp/4c/persist.py` OK. ASan/UBSan: 0 Laufzeitmeldungen; LeakSanitizer Kerne 12.814 B/435, Auth 12.862 B/438 bzw. 13.022 B/448, `db` nur Anmelde-Reste – wie `[F-08]`. `syserr`: nur bekannte Zeilen (`SECURITY WARNING` Beispielzugangsdaten, `LOCALE_ERROR` `[2b-14]`, Verbindungsabbau beim Stoppen).
+- **Zurückgesetzt:** Test-DB `account`/`common`/`player`/`log` aus dem Stand vor dem Auftrag, **danach Migration `f07b` angewendet** (Schema = `srv:sql/player.sql`); Laufzeit-`game.txt` wie vorher (ohne `PLAYER_MAX_LEVEL`); Test-Quest `f07b_test` aus `object/` entfernt; Laufzeit-Binaries = Release-Build `5167e68`; Test-MariaDB beendet.
+
+### Offene Punkte
+- ⚑ **Projektinhaber – einspielen** (Pflichtliste im TODO): Server beenden, Backup, `srv:sql/migration/f07b_player_exp_unsigned.sql`, neue `game`-Programme (alle Kerne), `game.txt` mit `PLAYER_MAX_LEVEL: 120`. **Client: kein Update nötig.**
+- ⚑ **Test unter Windows** (Server + vorhandener Client, als GM): (1) `syslog`/Konsole beim Start `PLAYER_MAX_LEVEL: 120`. (2) `/level 99` (EXP vorher 0, sonst zuerst `/set <name> exp -2147483647`), `/set <name> exp 2000000000`, `/set <name> exp 100000000` → Stufe 100, EXP-Leiste ~2 %, Charakterfenster EXP 50000000. (3) `/set <name> exp 2099000000` → EXP 2149000000, Rest 1000000, Leiste fast voll (Tooltip „EXP : 99.95%“). (4) Ausloggen, Server neu starten, einloggen → wieder 2149000000 (prüft die Migration). (5) `/level 119`, zweimal `/set <name> exp 2000000000` → Stufe 120; weitere EXP ändern nichts; `/level 121` → 120. (6) Mit Stufe 110 durch ein Monster sterben und „Hier neu starten“ → EXP sinkt um höchstens 800.000 (in 2 von 3 Fällen „Segen des Drachengottes“ ohne Verlust).
+- **Für `[F-07]`:** EXP-Tabellenwerte ≤ 4.294.967.295 halten; ein einzelner EXP-Zuwachs bleibt `int` (Monster-EXP zusätzlich ≤ NEXT_EXP/10).
+- **Nebenbefund** `[F-07c]` (TODO, nicht geändert): Ehe-Liebespunkte in `GiveExp` rechnen `2000*iExp` in `int` (Überlauf ab ~1,07 Mio. EXP je Monster).
