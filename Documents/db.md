@@ -51,15 +51,16 @@
 
 ## 4. Passwörter der Spieler (Konten)
 
-- **Ist** (`[3b-03]`): Prüfung über MySQL-`PASSWORD()` (SHA1-basiert, veraltet, in MySQL 8 entfernt). Das Klartext-Passwort steht dabei escaped in der SQL-Abfrage (`src:src/game/input_auth.cpp`).
-- **Ziel** (`[F-05]`): ein aktuelles Verfahren (Argon2id über libsodium `crypto_pwhash_str`/`crypto_pwhash_str_verify`) **gemeinsam für Website, Client-Registrierung und Datenbank**:
-  - Spalte `account.password` vergrößern (z. B. `VARCHAR(128)`), Migrationsskript;
-  - alte Hashes beim nächsten erfolgreichen Login automatisch umstellen;
-  - Hash wird im Server berechnet und geprüft, nicht in SQL; Klartext-Passwort nie in Abfragen oder Logs;
-  - Prüfung nicht im Haupt-Thread (Argon2id ist absichtlich langsam);
-  - Registrierung im Client: neues Paket über die bestehende verschlüsselte Verbindung (`SecureCipher`), Name/E-Mail-Prüfung und Rate-Limit wie beim Login (`[2d-10]`).
-- Login-Sperre bei Fehlversuchen ist aktiv: `LOGIN_FAIL_LIMIT` 10, `LOGIN_BLOCK_TIME` 60 s (`[2d-10]`).
-- Lager-Passwort (`player.safebox.password`, `varchar(6)`) wird escaped, aber im Klartext gespeichert – beim Umbau gleich mit betrachten.
+- **Stand seit `[F-05a]` (25.12.2026):** Passwörter werden als **Argon2id** gespeichert (libsodium `crypto_pwhash_str`, String `$argon2id$v=19$m=65536,t=2,p=1$<Salz>$<Hash>`, 97 Zeichen; Parameter und Salz stehen im String). Die Auth prüft **im eigenen Prozess** in Worker-Threads (`src:src/game/auth_password.cpp`, `src:src/common/password_hash.h`); die Abfrage an MariaDB enthält **nur den Login-Namen**, nie das Passwort. MySQL-`PASSWORD()` wird vom Server nicht mehr benutzt (MariaDB 12.3 und MySQL 8 ohne `PASSWORD()` gehen damit beide). Ablauf und Konfiguration: STRUKTUR Kap. 4.14.
+- **Vorher** (`[3b-03]`, bis `main`/`ki` vor `[F-05a]`): `SELECT PASSWORD('<Passwort>'),password,… FROM account WHERE login=…` mit `strcmp` – doppeltes SHA1 ohne Salz, Klartext-Passwort im SQL-Text (General-/Slow-Query-Log, Prozessliste, SQL-Fehlerzeilen im `syserr`).
+- **Spalte:** `account.password` `varchar(255)`, Zeichensatz `ascii`, Sortierung `ascii_bin` (`srv:sql/account.sql`). **Bestehende Datenbanken:** einmal `srv:sql/migration/f05a_account_password_argon2id.sql` (Backup vorher, mehrfach ausführbar). Ohne Migration laufen Logins weiter, aber kein Hash wird umgestellt (`syserr`: „AUTH_PASSWORD: account.password is too narrow …“).
+- **Alte Konten** (`*` + 40 Hex aus `PASSWORD()`): werden weiter angenommen – die Auth rechnet `PASSWORD()` lokal nach (`*` + HEX(SHA1(SHA1(pw))), Vergleich in konstanter Zeit) – und **beim ersten erfolgreichen Login** auf Argon2id umgestellt (`UPDATE account SET password='<neu>' WHERE id=… AND password='<alt>'`; die Bedingung auf den alten Wert lässt eine inzwischen geänderte Spalte, z. B. durch eine Website, unberührt). Ebenso werden `$argon2i$`-Werte und Argon2id-Werte mit anderen Parametern umgestellt (`crypto_pwhash_str_needs_rehash`), z. B. nach einer Anhebung von `AUTH_PASSWORD_OPSLIMIT`. Stand prüfen (nur Anzahlen): `SELECT LEFT(password, 10), COUNT(*) FROM account.account GROUP BY 1;`.
+- **Neue Konten:** nicht mehr mit `PASSWORD('…')` anlegen. Werkzeug **`pwhash`** (wird mit dem Server gebaut, `build/bin/pwhash` bzw. `pwhash.exe`): `./pwhash --sql <login> > neu.sql` (fragt das Passwort zweimal ohne Echo, nie als Argument), dann `mariadb -u <admin-benutzer> -p account < neu.sql`, Datei löschen. `--delete-code <7–13 Ziffern>` setzt `social_id` (letzte 7 Ziffern = Löschcode für Charaktere), sonst wird ein zufälliger 7-stelliger Code angezeigt. Neues Passwort für ein Konto: `./pwhash --update <login>`. Nur den Hash: `./pwhash`. Prüfen: `pwhash --verify` (stdin: Zeile 1 gespeicherter Wert, Zeile 2 Passwort). Login wie die Auth nur `a–z`/`0–9`, 2–30 Zeichen; Passwort 1–16 Zeichen (der Client sendet höchstens 16), ASCII empfohlen (Umlaute kodiert die Konsole evtl. anders als der Client). Die mitgelieferte Zeile `admin` in `account.sql` hat noch das Altformat → vor dem Live-Betrieb mit `pwhash --update admin` ein eigenes Passwort setzen. Gleiches Format für eine spätere Website: PHP `password_hash($pw, PASSWORD_ARGON2ID)` (verifizierbar, Standardparameter von PHP werden beim nächsten Login auf die Server-Parameter umgestellt) oder libsodium.
+- **Parameter** (`srv:share/conf/game.txt`, in der `CONFIG` der Auth überschreibbar): `AUTH_PASSWORD_OPSLIMIT: 2`, `AUTH_PASSWORD_MEMLIMIT_MB: 64` (libsodium `INTERACTIVE`, Empfehlung für interaktive Logins; gemessen ≈ 60–70 ms je Prüfung), `AUTH_PASSWORD_THREADS: 2` (höchstens so viele wie CPU-Kerne; Speicher je Thread = `MEMLIMIT_MB`), `AUTH_PASSWORD_QUEUE: 256`, `AUTH_PASSWORD_PER_IP: 4`. Volle Warteschlange oder zu viele Prüfungen einer Adresse → Antwort `FULL` (Client: „zu viele Spieler“), zählt nicht als Fehlversuch. `pwhash --opslimit/--memlimit-mb` für abweichende Werte (sonst stellt die Auth beim Login um).
+- **Logs:** Passwort und Hash erscheinen nicht in `syslog`/`syserr` (nur Konto-ID und Format, z. B. „password hash upgraded (legacy-mysql -> argon2id)“); SQL-Fehler-/Langsam-Zeilen zeigen Werte nach `password=` als `***`. Im MariaDB-General-Log steht beim Umstellen der neue und alte **Hash** (kein Passwort) – General-Log im Live-Betrieb ohnehin nicht einschalten.
+- Login-Sperre bei Fehlversuchen ist aktiv: `LOGIN_FAIL_LIMIT` 10, `LOGIN_BLOCK_TIME` 60 s (`[2d-10]`); seit `[F-05a]` zählt ein falsches Passwort auch, wenn der Client während der Prüfung trennt.
+- **Offen (`[F-05b]`):** Registrierung im Client (neues Paket über die verschlüsselte Verbindung, Name/E-Mail-Prüfung, Rate-Limit wie Login) – erzeugt dieselben Argon2id-Strings im Server. Website (`[1e-01a]`) mit demselben Format.
+- Lager-Passwort (`player.safebox.password`, `varchar(6)`) wird escaped, aber im Klartext gespeichert – eigenes Thema (nicht in `[F-05a]`, Lager-Passwort wird im Spiel eingegeben und von `db` verglichen); Charakter-Löschcode = letzte 7 Ziffern von `account.social_id` (Klartext, erscheint im `syslog` des Kerns bei `PlayerDelete`).
 
 ## 5. SQL-Injection und Datenqualität
 
@@ -75,7 +76,7 @@
   - `mariabackup` für große Datenbestände (schneller, physische Sicherung).
 - **Aufbewahrung:** mehrere Generationen (z. B. 7 tägliche, 4 wöchentliche), mindestens eine Kopie auf einem anderen Rechner/Speicher; Sicherungen verschlüsseln, wenn sie das Haus verlassen.
 - **Wiederherstellung regelmäßig testen** (in eine Test-Datenbank einspielen und Server dagegen starten – lokal so schon in 1e/2a geübt).
-- **Vor jeder Migration Sicherung** (z. B. `srv:sql/migration/1e_unused_tables_columns.sql`, spätere Passwort-Migration).
+- **Vor jeder Migration Sicherung** (z. B. `srv:sql/migration/1e_unused_tables_columns.sql`, `srv:sql/migration/f05a_account_password_argon2id.sql`).
 - **Binärlog** (`log_bin`) aktivieren, wenn eine Wiederherstellung auf einen genauen Zeitpunkt möglich sein soll (z. B. nach einem Dupe-Bug, `[F-03]`).
 - Die Tabelle `account.gametime*` (altes Bezahlmodell) ist nur noch für eine mögliche Homepage im Schema (`[1e-01a]`) – bei der Homepage-Planung entscheiden.
 
@@ -95,7 +96,7 @@
 |---|---|---|
 | `[2d-05]` | Eigene Zugangsdaten setzen, Rechte einschränken | offen – Projektinhaber (seit 24.12.2026 Startwarnung in `syserr`/`syslog`, solange Beispielwerte, kurze Passwörter oder `root` verwendet werden) |
 | `[3b-02]` | TLS, falls DB auf anderem Rechner | bewertet, bei Bedarf |
-| `[3b-03]` / `[F-05]` | Passwort-Hashing Argon2id (Website, Client, DB) | geplant |
+| `[3b-03]` / `[F-05]` | Passwort-Hashing Argon2id (Website, Client, DB) | Server + DB erledigt (`[F-05a]`, 25.12.2026); bestehende DBs: Migration `f05a_account_password_argon2id.sql` – Projektinhaber; Registrierung im Client `[F-05b]` offen |
 | `[1e-01a]` | `gametime*`-Tabellen | Entscheidung bei Homepage |
 | `[4b-02]` | SQL-Ergebnisse beim Beenden | Schritt 4b |
 | `[3d-05]` / `[3d-08]` | MariaDB 11.8/12.3 LTS, `sql_mode`, getestete Rechteliste | erledigt (Doku), Umsetzung Projektinhaber |

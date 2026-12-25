@@ -36,7 +36,7 @@
 
 | Repo | Inhalt | Größe |
 |---|---|---|
-| `m2dev-server-src` | C++-Quellcode: `game` (Auth + Spielkanäle), `db` (DB-Cache-Server), `qc` (Quest-Compiler), Bibliotheken, eingebettete Lua 5.5.1 (seit 3c; vorher Lua 5.0.3), Vendor-Libs | ~180k LOC eigener Code (davon `game` 133k), 458 Build-Schritte |
+| `m2dev-server-src` | C++-Quellcode: `game` (Auth + Spielkanäle), `db` (DB-Cache-Server), `qc` (Quest-Compiler), `pwhash` (Passwort-Hashes für Konten, seit `[F-05a]`), Bibliotheken, eingebettete Lua 5.5.1 (seit 3c; vorher Lua 5.0.3), Vendor-Libs | ~180k LOC eigener Code (davon `game` 133k), 458 Build-Schritte |
 | `m2dev-server` | Laufzeitverzeichnis: Python-Verwaltungsskripte, `share/` (Konfiguration, Spieldaten, Karten, Quests, Locale), SQL-Dumps | ~7.300 Dateien, ~77 MB |
 
 ### Prozesse zur Laufzeit
@@ -70,7 +70,7 @@
   **Firewall:** von außen nur die Spiel-/Auth-Ports (11xxx) öffnen. P2P (12xxx), DB-Port 9000, MariaDB 3306 und die **Admin-Ports 13xxx nie öffentlich** freigeben (Admin-Ports sind ohnehin nur an `127.0.0.1` gebunden; Fernzugriff per SSH-Tunnel, Kap. 4.7).
 - **Kanal-Layout:** `srv:channels.py` – `MAP_ALLOW_NORMAL` (3 Cores mit je einer Karten-Liste) für Kanal 1–4, `MAP_ALLOW_SPECIAL` (1 Core) für Kanal 99 → **66 aktive Karten**.
 - **Verzeichnisaufbau zur Laufzeit:** `srv:install.py` erzeugt `channels/{db,auth,channelX/coreY}`, legt je Prozess eine `CONFIG` an und verlinkt `share/conf`, `share/data`, `share/locale`, `share/mark` und das Binary aus `share/bin` (Windows: Junctions bzw. Kopie der `.exe`). `start.py`/`stop.py`/`clear.py`/`perms.py` steuern die Prozesse (PIDs in `pids.json`).
-- **Build → Laufzeit:** `game`, `db`, `qc` aus `build/bin` nach `srv:share/bin` kopieren (README); Quests mit `qc` über `share/locale/english/quest/make.py` nach `quest/object/` kompilieren.
+- **Build → Laufzeit:** `game`, `db`, `qc` aus `build/bin` nach `srv:share/bin` kopieren (README); `pwhash` (seit `[F-05a]`) nur für den Betreiber zum Anlegen von Konten (`srv:sql/Readme.txt` Abschnitt 4, Kap. 4.14); Quests mit `qc` über `share/locale/english/quest/make.py` nach `quest/object/` kompilieren.
 
 ---
 
@@ -79,10 +79,10 @@
 | Bereich | Stand | Nachweis |
 |---|---|---|
 | Plattformen | **FreeBSD** (Hauptziel, kqueue) und **Windows** (MSVC, `select`); Linux laut README „nicht voll unterstützt“ – **Testbuild unter Linux erfolgreich** (siehe DONE 0b) | README, `src/libthecore/fdwatch.cpp` |
-| Build-System | CMake ≥ 3.21 (seit 3a; C23); Standard-Build-Typ `Release`, wenn keiner angegeben ist (seit 3b, `[3b-07]`); Ausgabe `build/bin` (`game`, `db`, `qc`), `build/lib` | `CMakeLists.txt` |
+| Build-System | CMake ≥ 3.21 (seit 3a; C23); Standard-Build-Typ `Release`, wenn keiner angegeben ist (seit 3b, `[3b-07]`); Ausgabe `build/bin` (`game`, `db`, `qc`, `pwhash`), `build/lib` | `CMakeLists.txt` |
 | Compiler / Toolchain-Linie (seit 3a) | FreeBSD: **clang 23** aus dem Paket `llvm23` (CI: 23.1.7 auf FreeBSD 15.2; Basissystem-clang dort 21.1.8); Windows: **MSVC 19.52 / VS 2026, Toolset v145** (wie Client; `/utf-8` für C und C++, `/Zc:preprocessor`, `/MP`, statische CRT); Linux-Testbuild: clang 18.1.3 bzw. 20.1.2. Quelltexte UTF-8: `-finput-charset=UTF-8` für GCC/clang | `CMakeLists.txt`, `.github/workflows/main.yml` |
 | C++ / C | **C++23**, **C23** (seit 3a, wie Client; clang `-std=gnu++23`/`gnu23`, MSVC `stdcpp23`/`stdclatest`). Seit 3b ohne Ausnahme, auch MariaDB Connector/C 3.4.12 als C23 (`[3b-05]`); spdlog `-std=c++23` | `CMakeLists.txt`, `vendor/CMakeLists.txt` |
-| Warnstufe (seit 3a) | eigene Targets (`libgame`, `libpoly`, `libsql`, `libthecore`, `game`, `db`, `qc`): `-Wall -Wextra -Wno-unused-parameter -Winvalid-utf8` (clang) bzw. `/W4 /wd4100 /wd4996` (MSVC); Fremdcode (`liblua`, `minilzo.c`, `vendor/`) ohne Zusatzwarnungen. Stand `[F-12b]`: clang (Linux, FreeBSD-CI) **0** Warnungen im eigenen Code, MSVC 401 (bewusst behaltene Kategorien C4267/C4244/C4456/C4702, `TODO.md` `[3a-08]`). Neue Warnungen gleich beheben | `src/CMakeLists.txt` |
+| Warnstufe (seit 3a) | eigene Targets (`libgame`, `libpoly`, `libsql`, `libthecore`, `game`, `db`, `qc`, `pwhash`): `-Wall -Wextra -Wno-unused-parameter -Winvalid-utf8` (clang) bzw. `/W4 /wd4100 /wd4996` (MSVC); Fremdcode (`liblua`, `minilzo.c`, `vendor/`) ohne Zusatzwarnungen. Stand `[F-12b]`: clang (Linux, FreeBSD-CI) **0** Warnungen im eigenen Code, MSVC 401 (bewusst behaltene Kategorien C4267/C4244/C4456/C4702, `TODO.md` `[3a-08]`). Neue Warnungen gleich beheben | `src/CMakeLists.txt` |
 | Plattformmakros (seit `[F-12b]`) | `M2_OS_WINDOWS`, `M2_OS_FREEBSD`, `M2_OS_LINUX`, `M2_OS_MACOS` (global per `add_compile_definitions` nach `PLATFORM_ID`); früher `OS_*` – `OS_WINDOWS` kollidierte mit `shlwapi.h` (`[3a-11]`) | `CMakeLists.txt` |
 | Formatprüfung (`[2a-12]`, `[2a-16]`) | `M2_PRINTF_FORMAT(fmt, args)` an allen eigenen printf-artigen Funktionen (`sys_err`/`sys_log`, `ChatPacket`, `Query`-Familie, `QuestError`, `SendNotice`, `perf::Emit` …; bei Methoden zählt `this` als 1), `M2_FORMAT_ARG(1)` an `locale_find` (`LC_TEXT`) – Platzhalter werden gegen den Übersetzungsschlüssel geprüft; daher Formatfehler an `LC_TEXT` über das Argument beheben, nicht über den Schlüssel. Nur clang/GCC (MSVC leer) | `src/libthecore/log.h`, `src/game/locale.hpp` |
 | Lua | **Lua 5.5.1** (seit 3c; unveränderte Upstream-Dateien aus dem offiziellen Git-Mirror `lua/lua`, Tag `v5.5.1`, Commit `7579fc9`; ohne `lua.c`/`ltests.*`/`onelua.c`; Unix mit `LUA_USE_POSIX`). Bis 3b: von Ymir veränderte Lua 5.0.3 (2006). 5.0-Verhalten für Quests: `game/lua_incl.h` + `game/questlua_compat.cpp`; `qc` liest die Quest-Sprache mit eigenem Lexer (`qc/qc_lexer.*`) – Kap. 4.8 | `src/liblua/CMakeLists.txt`, `src/liblua/src/lua.h` |
@@ -118,7 +118,7 @@
 - FreeBSD 15.2 (CI-Lauf `49481290486`): `db`/`game` → `libthr.so.3`, `libm.so.5`, `libssl.so.35`, `libcrypto.so.35`, `libc++.so.1`, `libcxxrt.so.1`, `libgcc_s.so.1`, `libc.so.7`; `qc` → ohne `libthr`/OpenSSL. Alles Basissystem, kein Paket nötig; nach einem FreeBSD-Major-Update neu bauen.
 - Linux (lokal): `libssl.so.3`, `libcrypto.so.3`, `libm.so.6`, `libstdc++.so.6`, `libgcc_s.so.1`, `libc.so.6`.
 
-**Datenbank-Eigenheiten, die eine Server-Version erfüllen muss:** `PASSWORD()` (Login, `[3b-03]` – in MariaDB 12.3 vorhanden, in MySQL 8 nicht), `INSERT DELAYED` auf 7 MyISAM-Log-Tabellen (nur MyISAM erlaubt, `[3d-09]`), `REPLACE`, `inet_aton`, Benutzervariablen (`SET @i`), `SHOW CREATE TABLE` (Hotbackup), Mehrfach-Anweisungen (`CLIENT_MULTI_STATEMENTS`). Zeichensätze stehen je Tabelle fest (`ascii`, `latin1`, `big5`, Altlasten `euckr`/`gb2312`); der neue `utf8mb4`-Standard ab MariaDB 11.8 wirkt nur auf neue Datenbanken/Tabellen ohne Angabe.
+**Datenbank-Eigenheiten, die eine Server-Version erfüllen muss:** ~~`PASSWORD()`~~ seit `[F-05a]` nicht mehr nötig (die Auth prüft Passwörter selbst, Kap. 4.14), `INSERT DELAYED` auf 7 MyISAM-Log-Tabellen (nur MyISAM erlaubt, `[3d-09]`), `REPLACE`, `inet_aton`, Benutzervariablen (`SET @i`), `SHOW CREATE TABLE` (Hotbackup), Mehrfach-Anweisungen (`CLIENT_MULTI_STATEMENTS`). Zeichensätze stehen je Tabelle fest (`ascii`, `latin1`, `big5`, Altlasten `euckr`/`gb2312`); der neue `utf8mb4`-Standard ab MariaDB 11.8 wirkt nur auf neue Datenbanken/Tabellen ohne Angabe.
 
 ---
 
@@ -133,7 +133,8 @@ m2dev-server-src/
 ├── vendor/             libsodium (1.0.23), mariadb-connector-c-3.4.12, spdlog-1.17.0
 └── src/
     ├── common/         Gemeinsame Header für game + db: packet_headers.h (CG/GC/GD/DG/…), tables.h (DB-Strukturen),
-    │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable
+    │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable,
+    │                   password_hash.h (Argon2id/Altformat PASSWORD() prüfen, seit [F-05a])
     ├── libthecore/     Laufzeitkern: Heartbeat (Pulse/Sek.), fdwatch (kqueue/select), Sockets, Ring-Puffer,
     │                   Logging, Signale, getopt/dirent-Ersatz für Windows, Hangul-Hilfen
     ├── libsql/         CAsyncSQL (eigener Thread je Verbindung, Query-Queue), Statement
@@ -142,7 +143,8 @@ m2dev-server-src/
     ├── liblua/         Lua 5.5.1 (unverändert, seit 3c)
     ├── game/           Spielserver (262 Dateien) – Details 3.2
     ├── db/             DB-Server (49 Dateien) – Details 3.3
-    └── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (eigener Lexer qc_lexer.*, liblua nur zur Syntaxprüfung)
+    ├── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (eigener Lexer qc_lexer.*, liblua nur zur Syntaxprüfung)
+    └── pwhash/         Werkzeug: Argon2id-Hash für account.password (neue Konten, Passwort setzen/prüfen), seit [F-05a]
 ```
 
 | Modul | Typ | LOC | Abhängigkeiten |
@@ -156,6 +158,7 @@ m2dev-server-src/
 | **game** | exe | 133k | common, libgame, libpoly, libsql, libthecore, liblua, mariadbclient, sodium (+ pthread/md bzw. ws2_32) |
 | **db** | exe | 15k | common, libgame, libpoly, libsql, libthecore, mariadbclient |
 | **qc** | exe | 1,7k | liblua |
+| **pwhash** | exe | 0,3k | common (`password_hash.h`), sodium |
 
 ### 3.2 `src/game` nach Bereichen
 
@@ -172,7 +175,8 @@ m2dev-server-src/
 | Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks), `weekend_schedule.cpp` + `weekend_event.cpp` (Wochenend-Events `[F-08]`, Kap. 4.11) |
 | Texte/Sprachen | `locale.cpp` + `locale_text.h` (Server-Texte je Sprache, `LC_TEXT`, Mehrsprachen-Text, `[F-04a]`, Kap. 4.13), `locale_service.cpp` (Locale-Dienst aus `common.locale`, Pfade/Zeichensatz) |
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
-| DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log), `log.cpp` |
+| DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log; Abschluss des Auth-Logins `FinishAuthLogin`), `log.cpp` |
+| Auth-Passwörter | `auth_password.cpp/.h` (Worker-Threads der Passwortprüfung, Warteschlange, Grenze je IP, `AUTH_PASSWORD_*`, seit `[F-05a]`, Kap. 4.14) |
 
 ### 3.3 `src/db`
 
@@ -263,7 +267,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - **Header-Definitionen** in `common/packet_headers.h`: Namespaces `CG`, `GC` (Client), `GD`, `DG` (Game↔DB), P2P u. a. – 374 Konstanten. **Die 183 `CG`/`GC`-Header sind identisch mit dem Client** (`cl:src/UserInterface/Packet.h` + `EterLib/ControlPackets.h`).
 
 ### 4.4 Auth ↔ DB ↔ Game
-1. Client → Auth: `LOGIN3` → `CInputAuth::Login` escaped Login/Passwort und fragt `account` direkt per `DBManager` (MariaDB) ab; Passwortvergleich über MySQL-`PASSWORD()`.
+1. Client → Auth: `LOGIN3` → `CInputAuth::Login` fragt `account` per `DBManager` (MariaDB) **nur mit dem Login-Namen** ab (seit `[F-05a]`; vorher stand das Passwort in `SELECT PASSWORD('…')`). Die Passwortprüfung (Argon2id, Altformat `PASSWORD()` lokal nachgerechnet) läuft in Worker-Threads der Auth, danach `DBManager::FinishAuthLogin` im Hauptthread – Kap. 4.14.
 2. Auth erzeugt einen Login-Key (`DESC_MANAGER::CreateLoginKey`, `input_auth.cpp`) und gibt die Login-Daten an den DB-Server weiter (`db.cpp`); `account.last_play` schreibt sie seit 5c asynchron (`[5c-07]`). Der Client verbindet sich dann mit dem Kanal und sendet `CG::LOGIN2` mit dem Key; `CInputLogin::LoginByKey` fragt den DB-Server per `GD::LOGIN_BY_KEY` (`input_login.cpp`).
 3. Game ↔ DB über GD/DG-Pakete: Spieler laden (`PLAYER_LOAD`), speichern (`PLAYER_SAVE` im Heartbeat), Items, Gilden, Event-Flags. Der DB-Server cached und schreibt verzögert in MariaDB. Quest-Flags (`GD::QUEST_SAVE`, nur geänderte Flags) schreibt die `db` seit 5c je Paket als ein mehrzeiliges `REPLACE` plus ein `DELETE` für Wert 0 (`[5c-06]`).
 4. Beim Verbinden schickt der DB-Server per `BOOT` alle Tabellen (Mob-/Item-Proto, Shops, Skills, Refine …) an den Game-Server.
@@ -480,6 +484,20 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 **Quest-Texte (seit `[F-04b]`, `src/game/quest_language.cpp/.h`):** ein Lua-Zustand; `translate.lua` = `en` und Rückfall, für jede weitere Sprache `translate_<xx>.lua` daneben (Untertabellen fallen per `__index` auf Englisch zurück), `quest/locale.lua` je Sprache. Die Globalen `gameforge` und `locale` sind Stellvertreter: `__index` liefert die Tabelle der Textsprache = erzwungene Sprache (`lang::ScopedTextLanguage`) > Sprache von `CQuestManager::GetCurrentCharacterPtr()` (also auch nach `pc.select`/`begin_other_pc_block`) > `locale_text::GetCurrentLanguage()`. `RunState` setzt `ScopedLanguage` der Textsprache (LC_TEXT in Quest-Timern/Login-Ereignissen). Texte an viele Spieler (`notice_all`, `notice_in_map`, `say_in_map`, `d.notice`, `d.say_diff_by_item_group`, `party.chat/syschat`, `notice_multiline` über `multilang_lines`, Monster-Sprüche) werden per `lang::ToMulti` zum Mehrsprachen-Text, wenn sie genau ein `gameforge`/`locale`-Text sind oder das Ergebnis eines der letzten 32 `string.format`-Aufrufe mit solchem Format (Argumente, die bekannte Texte sind, werden mit übersetzt); andere Texte (z. B. per `..` verkettet) bleiben unverändert. Leere Fassung eines Mehrsprachen-Texts sendet `ChatPacketV` nicht. Mit nur einer Sprache: keine Stellvertreter, `string.format` unverändert (Verhalten wie vorher). Start-Log `QUEST_LANGUAGE: …` (Texte je Sprache, Speicher). Einzelheiten `srv:Documents/uebersetzung/f04b_quest_texte.md`.
 
 **Nicht abgedeckt** (`[F-04c]`–`[F-04e]`): Item-/Mob-Namen in Server- und Quest-Texten (nur Englisch), weitere Sprachen, OX-Quiz, im Kontext eines Spielers in Puffer formatierte Texte an andere Empfänger, gespeicherte Texte (Gildenrang-Namen, Pferdename), mit `..` verkettete Quest-Ansagen. Einzelheiten `srv:Documents/uebersetzung/f04a_mehrsprachigkeit.md`, `f04b_quest_texte.md`.
+
+### 4.14 Passwortprüfung der Auth (seit `[F-05a]`)
+
+**Ablauf:** `CInputAuth::Login` (`input_auth.cpp`) → `SELECT password,social_id,id,status,… FROM account WHERE login='…'` (kein Passwort im SQL) → `DBManager::AnalyzeReturnQuery` (`QID_AUTH_LOGIN`, `db.cpp`) legt einen `SAuthPasswordJob` an (gespeicherter Hash, Passwort aus dem Login-Paket, Kontodaten) → `authpw::Submit` → Worker-Thread prüft (`common/password_hash.h`) und berechnet bei Bedarf den neuen Hash → Ergebnis-Warteschlange, Wecken über den Weck-Socket (`thecore_wakeup_signal`, wie SQL-Ergebnisse seit `[5c-13]`; ohne Weck-Socket am nächsten Puls) → `DBManager::Process` → `FinishAuthLogin` (Hauptthread): falsches Passwort → `WRONGPWD` + Fehlversuch (`[2d-10]`), sonst wie bisher `NOTAVAIL`/`ALREADY`/Status/`BLKLOGIN` und Login. Die Verbindung wird über den Login-Schlüssel gesucht; ist der Client während der Prüfung gegangen, zählt ein Fehlversuch trotzdem und ein Hash wird trotzdem umgestellt. Während der Prüfung bleibt die Verbindung „Login offen“ (`DESC::IsLoginPending`, kein zweiter Versuch).
+
+**Formate in `account.password`:** `$argon2id$v=19$m=…,t=…,p=1$…` (libsodium `crypto_pwhash_str`, Prüfung `crypto_pwhash_str_verify`; gleiches Format wie PHP `password_hash(…, PASSWORD_ARGON2ID)`), `$argon2i$…` (wird geprüft und umgestellt), Altformat `*` + 40 Hex = MySQL-`PASSWORD()` (`*`+HEX(SHA1(SHA1(pw))), lokal mit eigener SHA-1 nachgerechnet, Vergleich `sodium_memcmp`). Leer/unbekannt → Login abgelehnt + `syserr`. **Upgrade-on-Login:** Altformat, Argon2i und Argon2id mit anderen Parametern (`crypto_pwhash_str_needs_rehash`) → neuer Argon2id-Hash, `UPDATE account SET password='<neu>' WHERE id=… AND password='<alt>'`. Beim Start prüft die Auth die Breite von `account.password` (`information_schema`); unter 127 Zeichen (vor `srv:sql/migration/f05a_account_password_argon2id.sql`) wird nichts umgestellt (`syserr`-Hinweis), Logins gehen weiter.
+
+**Konfiguration** (`game.txt`, in `CONFIG` der Auth überschreibbar; Grenzen, außerhalb → Grenzwert + `syserr`): `AUTH_PASSWORD_OPSLIMIT` 2 (1–10) und `AUTH_PASSWORD_MEMLIMIT_MB` 64 (8–1024) = libsodium `INTERACTIVE`; `AUTH_PASSWORD_THREADS` 2 (1–16, nicht mehr als CPU-Kerne – sonst `syserr`-Hinweis); `AUTH_PASSWORD_QUEUE` 256 (1–4096, Aufträge gleichzeitig; voll → `FULL`, kein Fehlversuch); `AUTH_PASSWORD_PER_IP` 4 (0 = aus, bis 64; ausgenommen `CONNECT_LIMIT_EXEMPT_IP`/`PROXY_IP`; darüber `FULL`). Start-Log: `AUTH_PASSWORD: argon2id opslimit 2 memlimit 64 MiB, 2 thread(s) (peak memory 128 MiB), queue 256, per IP 4`. Speicher: je arbeitendem Thread `MEMLIMIT_MB`. Gemessen (2 Kerne): Prüfung ≈ 60–70 ms je Login, 2 Threads ≈ 30 Logins/s.
+
+**Geheimnisse:** Passwort im Eingangspuffer, in der Paketkopie und im Auftrag wird nach Gebrauch mit `sodium_memzero` gelöscht, nicht mehr in `TAccountTable.passwd` der Auth abgelegt. SQL-Log-Zeilen von `CAsyncSQL` (Fehler, langsame Abfrage, `QUERY_FLUSH`, „not written“) zeigen Werte nach `password=` als `***`. Kein Passwort/Hash in `syslog`/`syserr` (nur Konto-ID und Format).
+
+**Werkzeug `pwhash`** (`src/pwhash/main.cpp`): Hash bzw. fertige `INSERT`-/`UPDATE`-Zeile für neue Konten / neues Passwort, `--verify` zum Prüfen; Passwort nur ohne Echo von der Konsole oder aus stdin, nie als Argument; 1–16 Zeichen (der Client sendet höchstens 16, `PASSWD_MAX_LEN`). Bedienung `srv:sql/Readme.txt` Abschnitt 4, `db.md` Abschnitt 4.
+
+**Nicht Teil von `[F-05a]`:** Registrierung im Client (`[F-05b]`), Website (gleiches Hash-Format), Lager-Passwort (`player.safebox.password`, Klartext, `db.md` Abschnitt 4).
 
 ---
 

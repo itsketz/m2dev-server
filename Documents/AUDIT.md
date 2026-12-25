@@ -88,7 +88,7 @@
 | **P1** | Sicherheit/Crash | Paketgröße wird nicht gegen die registrierte Struktur geprüft → Handler lesen über das Paketende | `[2a-01]`, `[2d-01]` |
 | **P1** | Protokoll | `VIEW_EQUIP` und `PLAYER_CREATE_FAILURE` mit falscher Größe → Client-Empfangsstrom bricht | `[2b-03]`, `[2b-04]` |
 | P2 | DDoS | kein Verbindungslimit pro IP, keine Accept-Rate, kein Paket-Rate-Limit | `[2d-03]`, `[2d-01]` |
-| P2 | Sicherheit | Passwörter über MySQL-`PASSWORD()` (SHA1-basiert) | `[3b-03]` |
+| P2 | Sicherheit | Passwörter über MySQL-`PASSWORD()` (SHA1-basiert) | `[3b-03]` → erledigt in `[F-05a]` (25.12.2026, Argon2id) |
 | P2 | Konfiguration | Standard-Zugangsdaten im Klartext, `bind-address = *`, SQL-User mit allen Rechten | `[2d-05]` |
 | P2 | Crash | `-I`/`-p` lesen `argv[optind]` ungeprüft | `[2a-02]` |
 | P2 | Leaks | ~240 Roh-Allokationen (`M2_NEW`/`M2_DELETE`), ASan-Lauf ausstehend | `[4a-01]` |
