@@ -85,12 +85,12 @@ Prüfskript **`check_translate.py`** (neu, dieser Ordner): liest die Dateien wie
 | `translate.lua` | `guild_war_bet._80_say` | Platzhalter an Aufruf (1 Argument): „It seems that guild[ENTER]%s has a good chance of winning.[ENTER]Which guild do you want to bet on?“ | ungeprüft |
 | `translate.lua` | `levelup._90_sayReward` | „Received: %s piece(s).“ (Aufruf übergibt „Name Anzahl“) | ungeprüft |
 | `translate.lua` | `questscroll5._150_sayReward` | „(Remaining: %s %s)“ (2 Argumente, wie Deutsch) | ungeprüft |
-| `translate_de.lua` | 56 × `flame_dungeon.*` | französisch → auskommentiert (Zeile bleibt mit Hinweis stehen), Rückfall Englisch; **deutsche Übersetzung offen** (Liste: `f04b_pruefliste.csv`, Art `W-MISSING`) | offen |
+| `translate_de.lua` | 56 × `flame_dungeon.*` | französisch → in `[F-04b]` auskommentiert, seit `[F-04b-1]` (25.12.2026) deutsch aus dem Englischen übersetzt, französische Zeilen ersetzt (im Git-Verlauf); Liste: `f04b_pruefliste.csv`, Art `UNGEPRUEFT` | ungeprüft |
 | `translate_de.lua` | `locale.cancel` | „Annuler“ → „Abbrechen“ (wie `locale.guild.cancel`) | eindeutig |
 | `translate_de.lua` | `main_quest_flame_lv99._430_say` | „Level 100“ → „Level %d“ | eindeutig |
 | `translate_de.lua` | `pre_event_heavens_cave._340_say_title`, `_350_say_reward` | neu „Größte Spender:“, „%d. %d Yang“ | ungeprüft |
 
-**Abdeckung danach:** en 8.560 Texte; de 8.521 eigene Texte – von den 8.560 englischen Schlüsseln fehlen in de **56** (alle `flame_dungeon`, Rückfall Englisch). Dazu 17 Schlüssel nur deutsch (`W-TYPE`, englisch `{}`, von keiner Quest benutzt: `gamesultan`, `ingame_message`, `collect_quest_lv90._240_2_say`… nicht benutzt), 10 deutsche Texte gleich dem englischen (`W-SAME`, fast nur Debug-Ausgaben).
+**Abdeckung nach `[F-04b]`** (seit `[F-04b-1]`: de 8.577 Texte, kein `W-MISSING`): en 8.560 Texte; de 8.521 eigene Texte – von den 8.560 englischen Schlüsseln fehlen in de **56** (alle `flame_dungeon`, Rückfall Englisch). Dazu 17 Schlüssel nur deutsch (`W-TYPE`, englisch `{}`, von keiner Quest benutzt: `gamesultan`, `ingame_message`, `collect_quest_lv90._240_2_say`… nicht benutzt), 10 deutsche Texte gleich dem englischen (`W-SAME`, fast nur Debug-Ausgaben).
 
 **Nur gemeldet, nicht geändert** (`f04b_pruefliste.csv`): 55 × `W-ARGS en` (englischer Text zeigt Angaben nicht, die die Quest übergibt – z. B. „Task:“ statt „Auftrag %s“; deutsch vollständig), 35 × `W-PH` (Texte ohne `string.format` mit `%`-Folgen; meist englische Texte wie „Yang: %d“, die per `..` verkettet werden und `%d` wörtlich zeigen – die deutschen sind an die Verkettung angepasst), 8 × `W-INTSTR` (`%d` ↔ `%s`, Anzeige gleich), 1 × `W-CALL` (`main_quest_flame_lv100.quest` Z. 96 übergibt 1 statt 2 Argumente an `main_quest_lv98._670_sayReward` → Lua-Fehler in allen Sprachen; Quest-Fehler → `[F-06]`). In `main_quest_flame_lv103.quest` Z. 216 steht ein CP949-Literal (koreanischer Mob-Name) statt `mob_name()` → `[F-04c]`/`[F-06]`.
 
@@ -104,4 +104,4 @@ Laufzeitkopie `/tmp/rt` mit `LOCALE_LANGUAGES: en de`, aktuellen Text-/`locale_s
 - Mit `..` verkettete Texte an viele Spieler (1 Stelle `snow_dungeon.quest` Z. 1271) und Formate, deren Ergebnis vor der Ansage weiterverarbeitet wird, bleiben in der Sprache des Auslösers. Abhilfe bei Bedarf in der Quest (`string.format` bzw. zwei Ansagen) → `[F-06]`.
 - Namen in Quest-Texten (`mob_name`, `item_name`, `pc.name` ist ein Spielername) → `[F-04c]`.
 - OX-Quiz (`oxquiz.lua`/`oxquiz_germany.lua`) und weitere Sprachen (`translate_<xx>.lua` für cz … tr: dieselben Exportfehler zu erwarten, `translate_fr.lua` enthält u. a. deutsche Texte) → `[F-04d]`; vor Aufnahme in `LOCALE_LANGUAGES` `check_translate.py --lang <xx>`.
-- Englische Textfehler (`W-ARGS en`, `W-PH`) und die 56 `flame_dungeon`-Texte auf Deutsch: Durchsicht/Übersetzung Projektinhaber.
+- Englische Textfehler (`W-ARGS en`, `W-PH`) und die 56 deutschen `flame_dungeon`-Texte (`[F-04b-1]`, ungeprüft): Durchsicht Projektinhaber.

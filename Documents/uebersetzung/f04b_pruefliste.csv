@@ -69,62 +69,62 @@ W-PH;de;gameforge.collect_quest_lv80._280_say;446;en ['% a'], de ['% e']
 W-PH;de;gameforge.collect_quest_lv80._300_sayReward;448;en [], de ['% u']
 W-PH;de;gameforge.collect_quest_lv85._315_say;508;en [], de ['% e']
 W-PH;de;gameforge.dragon_soul._1070_say;803;en ['%d'], de []
-W-MISSING;de;gameforge.flame_dungeon._020_select;1089;Please enter 
-W-MISSING;de;gameforge.flame_dungeon._030_select;1090;Maybe later
-W-MISSING;de;gameforge.flame_dungeon._040_notice;1091;You can only go through the maw of the Am-heh, [ENTER]if you
-W-MISSING;de;gameforge.flame_dungeon._050_notice;1092;The waiting period for the reentry in the[ENTER]Red Dragon F
-W-MISSING;de;gameforge.flame_dungeon._060_say;1093;The waiting period for the reentry in the[ENTER]Red Dragon F
-W-MISSING;de;gameforge.flame_dungeon._070_notice;1094;Only a group can attack the Red Dragon[ENTER]Fortress. Also 
-W-MISSING;de;gameforge.flame_dungeon._080_say;1095;I can let you enter only,if you in[ENTER]If you have a passa
-W-MISSING;de;gameforge.flame_dungeon._090_notice;1096;The Level of all group members must [ENTER]to be 100. Otherw
-W-MISSING;de;gameforge.flame_dungeon._100_say;1097;I let you enter when all [ENTER]members of the group are at 
-W-MISSING;de;gameforge.flame_dungeon._110_npcChat;1098;Red Dragon Fortress 
-W-MISSING;de;gameforge.flame_dungeon._120_say;1099;Would you like to enter the Red Dragon Fortress? 
-W-MISSING;de;gameforge.flame_dungeon._130_select;1100;Please enter 
-W-MISSING;de;gameforge.flame_dungeon._140_select;1101;Maybe later 
-W-MISSING;de;gameforge.flame_dungeon._150_say;1102;Only the leader of the group can ask for admittance
-W-MISSING;de;gameforge.flame_dungeon._160_say;1103;I estimate your courage, but without group[ENTER]you cannot 
-W-MISSING;de;gameforge.flame_dungeon._170_notice;1104;At the end of the time the group from the [ENTER]fortress is
-W-MISSING;de;gameforge.flame_dungeon._180_notice;1105;Remaining time: %d Minute(n) 
-W-MISSING;de;gameforge.flame_dungeon._190_notice;1106;Your time has expired. At ten seconds you are tele-put up [E
-W-MISSING;de;gameforge.flame_dungeon._200_notice;1107;At ten seconds the group from the [ENTER]Red Dragon Fortress
-W-MISSING;de;gameforge.flame_dungeon._210_npcChat;1108;Maw of the Am-heh arouse 
-W-MISSING;de;gameforge.flame_dungeon._220_say;1109;Only the leader may the Maw of the Am-heh [ENTER]arouse!
-W-MISSING;de;gameforge.flame_dungeon._230_say;1110;The Maw of the Am-hehwas aroused. Now nobody more comes in [
-W-MISSING;de;gameforge.flame_dungeon._240_say;1111;The gates of the Red Dragon Fortress shut for [ENTER]one hou
-W-MISSING;de;gameforge.flame_dungeon._250_notice;1112;Remaining time: 60 minutes(n)
-W-MISSING;de;gameforge.flame_dungeon._260_say;1113;Task: Venture into the Demon's Ring [ENTE] and emerge the vi
-W-MISSING;de;gameforge.flame_dungeon._270_say;1114;All demons were not defeated yet. 
-W-MISSING;de;gameforge.flame_dungeon._280_sayTitle;1115;Remaining: 
-W-MISSING;de;gameforge.flame_dungeon._290_say;1116;Task: Find the Golden Cog Wheel and use it to[ENTER]trigger 
-W-MISSING;de;gameforge.flame_dungeon._310_say;1118;The mechanism in the Stele Isfet can only[ENTER]with the gol
-W-MISSING;de;gameforge.flame_dungeon._320_notice;1119;Task: Defeat Ignitor, Guardian of the Ember.
-W-MISSING;de;gameforge.flame_dungeon._330_say;1120;Ignator was not defeated yet. Strengt to you in [ENTER]or wi
-W-MISSING;de;gameforge.flame_dungeon._350_say;1122;Task: Search for the Maat Stones and[ENTER]place them on the
-W-MISSING;de;gameforge.flame_dungeon._360_say;1123;If you turn the Maat Stones on the wrong [ENTER]Stele in, he
-W-MISSING;de;gameforge.flame_dungeon._370_say;1124;Psychotics is human! Therefore, chooses wise to solve the [E
-W-MISSING;de;gameforge.flame_dungeon._380_say;1125;Task:Only those who shy not from the singing heat will,[ENTE
-W-MISSING;de;gameforge.flame_dungeon._400_say;1127;Let the Purgatory Fire Metin become ash. [ENTER]returns if t
-W-MISSING;de;gameforge.flame_dungeon._420_notice;1129;All demons were defeated.
-W-MISSING;de;gameforge.flame_dungeon._430_notice;1130;Visits the Maw of the in heh to open another [ENTER]to fate 
-W-MISSING;de;gameforge.flame_dungeon._440_notice;1131;The Stele of the Isfet was destroyed.
-W-MISSING;de;gameforge.flame_dungeon._450_say;1132;This Golden Cog Whee lwas a forgery and was destroyed [ENTER
-W-MISSING;de;gameforge.flame_dungeon._460_notice;1133;Ignator, guard of the glow, was destroyed. 
-W-MISSING;de;gameforge.flame_dungeon._470_say;1134;This was a wise choice. If the next [ENTER]Stele destroys no
-W-MISSING;de;gameforge.flame_dungeon._480_say;1135;This was a wise choice. If the next [ENTER]Stele destroys no
-W-MISSING;de;gameforge.flame_dungeon._490_say;1136;Wrong order. Besides, the Maat Stones was destroyed [ENTER].
-W-MISSING;de;gameforge.flame_dungeon._500_say;1137; This was a wise choice. If the next [ENTER]Stele destroys n
-W-MISSING;de;gameforge.flame_dungeon._510_say;1138;This was a wise choice. If the next [ENTER]Stele destroys no
-W-MISSING;de;gameforge.flame_dungeon._520_say;1139;This was a wise choice. If the next [ENTER]Stele destroys no
-W-MISSING;de;gameforge.flame_dungeon._540_notice;1141;The Metin of the purgatory has been destroyed.
-W-MISSING;de;gameforge.flame_dungeon._550_notice;1142;Razador was destroyed.
-W-MISSING;de;gameforge.flame_dungeon._560_notice;1143;All fighters are teleported up at one minute from the [ENTER
-W-MISSING;de;gameforge.flame_dungeon._570_notice;1144;To go by the Maw of the Ame-heh, your leader at least Level 
-W-MISSING;de;gameforge.flame_dungeon._580_notice;1145;Your strength is not sufficient yet to go by the [ENTER] Maw
-W-MISSING;de;gameforge.flame_dungeon._590_say;1146;You have stayed longer than five minutes before the gates of
-W-MISSING;de;gameforge.flame_dungeon._600_say;1147;The waiting period for the reentry in the [ENTER]Red Dragon 
-W-MISSING;de;gameforge.flame_dungeon._610_say;1148;Attention! To enter into the Red Dragon Fortress, [ENTER]nee
-W-MISSING;de;gameforge.flame_dungeon._630_say;1150;Attention! To enter into the  Red Dragon Fortress, [ENTER]mu
+UNGEPRUEFT;de;gameforge.flame_dungeon._020_select;1089;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._030_select;1090;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._040_notice;1091;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._050_notice;1092;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._060_say;1093;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._070_notice;1094;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._080_say;1095;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._090_notice;1096;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._100_say;1097;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._110_npcChat;1098;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._120_say;1099;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._130_select;1100;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._140_select;1101;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._150_say;1102;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._160_say;1103;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._170_notice;1104;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._180_notice;1105;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._190_notice;1106;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._200_notice;1107;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._210_npcChat;1108;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._220_say;1109;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._230_say;1110;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._240_say;1111;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._250_notice;1112;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._260_say;1113;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._270_say;1114;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._280_sayTitle;1115;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._290_say;1116;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._310_say;1118;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._320_notice;1119;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._330_say;1120;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._350_say;1122;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._360_say;1123;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._370_say;1124;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._380_say;1125;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._400_say;1127;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._420_notice;1129;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._430_notice;1130;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._440_notice;1131;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._450_say;1132;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._460_notice;1133;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._470_say;1134;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._480_say;1135;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._490_say;1136;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._500_say;1137;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._510_say;1138;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._520_say;1139;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._540_notice;1141;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._550_notice;1142;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._560_notice;1143;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._570_notice;1144;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._580_notice;1145;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._590_say;1146;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._600_say;1147;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._610_say;1148;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
+UNGEPRUEFT;de;gameforge.flame_dungeon._630_say;1150;ungeprüft: deutsche Übersetzung aus dem Englischen ergänzt ([F-04b-1])
 W-SAME;de;gameforge.flame_dungeon._640_notice;1151;wie Englisch: The group from %s has killed the Razador! 
 W-PH;de;gameforge.forked_road._75_sayInMap;1170;en ['%s'], de []
 W-TYPE;en;gameforge.gamesultan._010_sayTitle;1209;en: Tabelle {}, de: Text 'Nachricht der Turnier-Leitung ' (nicht benutzt)
