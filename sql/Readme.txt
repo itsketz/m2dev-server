@@ -84,3 +84,25 @@ mysql -u root -p log < /path/to/sql/log.sql
 (It will ask for your local root password, if it's empty then just press enter)
 
 b.) Or use navicat: right click to the connection -> new database, once you created then right click to it -> execute sql file and select the .sql file.
+
+4.: Accounts and passwords (step F-05a, 25.12.2026):
+
+Account passwords are stored as Argon2id hashes ("$argon2id$v=19$m=65536,t=2,p=1$...", libsodium,
+same format as PHP password_hash(..., PASSWORD_ARGON2ID)). The auth server checks them itself;
+MySQL/MariaDB PASSWORD() is no longer used by the server files (it does not exist in MySQL 8).
+- Existing databases: run sql/migration/f05a_account_password_argon2id.sql once (backup first, see
+  the script header). It widens account.password to varchar(255). Old hashes created with
+  PASSWORD() keep working and are converted to Argon2id at the next successful login.
+- New accounts: do NOT use PASSWORD('...') any more. Create the hash with the tool "pwhash" (built
+  with the server, next to game/db in the bin folder). It asks for the password twice without echo
+  and never takes it as a command line argument:
+    ./pwhash --sql <login> > new_account.sql     (login: a-z and 0-9, 2 to 30 characters)
+    mariadb -u <admin-user> -p account < new_account.sql
+    rm new_account.sql
+  --delete-code <7 to 13 digits> sets social_id (the last 7 digits are the code for deleting a
+  character), otherwise a random 7-digit code is printed on the screen.
+  New password for an existing account: ./pwhash --update <login> (prints an UPDATE line).
+  Passwords: 1 to 16 characters (the client sends at most 16), ASCII recommended.
+- The account "admin" in account.sql still has an old PASSWORD() hash (converted at its first login);
+  set your own password for it with pwhash --update before going live.
+- Details (parameters, configuration AUTH_PASSWORD_* in share/conf/game.txt): Documents/db.md section 4.
