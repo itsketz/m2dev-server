@@ -17,6 +17,7 @@
 > Ergänzt 25.12.2026 (`[F-08]`): Wochenend-Events (Zeitplan deutscher Zeit, doppelter Drop je Phase), Schlüssel `WEEKEND_*`, GM-Befehl `/weekend`, `BonusInfo`-Eintrag `wkdrop` → Kap. 3.2, 4.11, 6.
 > Ergänzt 25.12.2026 (`[F-04a]`): Mehrsprachigkeit je Spieler (Sprache im Login-Paket, `LOCALE_LANGUAGES`/`LOCALE_DEFAULT_LANGUAGE`, `LC_TEXT` je Empfänger, Mehrsprachen-Notices über P2P) → Kap. 3.2, 4.3, 4.13, 6.
 > Ergänzt 25.12.2026 (`[F-04b]`): Quest-Texte je Spielersprache (`translate_<xx>.lua` je Sprache, `gameforge`/`locale` als Stellvertreter je Quest-Charakter, Quest-Ansagen als Mehrsprachen-Text, `quest_language.cpp`) → Kap. 3.2, 4.1, 4.6, 4.8, 4.13.
+> Ergänzt 26.12.2026 (`[F-05b]`): Registrierung im Client (Pakete `CG::ACCOUNT_REGISTER`/`GC::ACCOUNT_REGISTER_RESULT`, `account_register.cpp`, Regeln `common/account_rules.h`, Status `UNCONF`, Mail-Warteschlange, `REGISTER_*`) → Kap. 3.1, 3.2, 4.4, 4.15, 6; Vertrag mit der Website `db.md` Abschnitt 4a.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -134,7 +135,8 @@ m2dev-server-src/
 └── src/
     ├── common/         Gemeinsame Header für game + db: packet_headers.h (CG/GC/GD/DG/…), tables.h (DB-Strukturen),
     │                   length.h, item_length.h, service.h (Feature-Schalter), singleton/pool/noncopyable,
-    │                   password_hash.h (Argon2id/Altformat PASSWORD() prüfen, seit [F-05a])
+    │                   password_hash.h (Argon2id/Altformat PASSWORD() prüfen, seit [F-05a]),
+    │                   account_rules.h (Regeln Login/Passwort/E-Mail neuer Konten, seit [F-05b])
     ├── libthecore/     Laufzeitkern: Heartbeat (Pulse/Sek.), fdwatch (kqueue/select), Sockets, Ring-Puffer,
     │                   Logging, Signale, getopt/dirent-Ersatz für Windows, Hangul-Hilfen
     ├── libsql/         CAsyncSQL (eigener Thread je Verbindung, Query-Queue), Statement
@@ -177,6 +179,7 @@ m2dev-server-src/
 | Schutz | `spam.cpp` (Chat-Spam-DB), Speed-/Combo-Hack-Prüfung in `input_main.cpp`, `banword.cpp` |
 | DB-Anbindung | `db.cpp` (`DBManager`, Queries an MariaDB für Auth/Log; Abschluss des Auth-Logins `FinishAuthLogin`), `log.cpp` |
 | Auth-Passwörter | `auth_password.cpp/.h` (Worker-Threads der Passwortprüfung, Warteschlange, Grenze je IP, `AUTH_PASSWORD_*`, seit `[F-05a]`, Kap. 4.14) |
+| Registrierung | `account_register.cpp/.h` (Konto anlegen über die Auth, Rate-Limits `REGISTER_*`, Mail-Warteschlange, seit `[F-05b]`, Kap. 4.15) |
 
 ### 3.3 `src/db`
 
@@ -267,7 +270,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - **Header-Definitionen** in `common/packet_headers.h`: Namespaces `CG`, `GC` (Client), `GD`, `DG` (Game↔DB), P2P u. a. – 374 Konstanten. **Die 183 `CG`/`GC`-Header sind identisch mit dem Client** (`cl:src/UserInterface/Packet.h` + `EterLib/ControlPackets.h`).
 
 ### 4.4 Auth ↔ DB ↔ Game
-1. Client → Auth: `LOGIN3` → `CInputAuth::Login` fragt `account` per `DBManager` (MariaDB) **nur mit dem Login-Namen** ab (seit `[F-05a]`; vorher stand das Passwort in `SELECT PASSWORD('…')`). Die Passwortprüfung (Argon2id, Altformat `PASSWORD()` lokal nachgerechnet) läuft in Worker-Threads der Auth, danach `DBManager::FinishAuthLogin` im Hauptthread – Kap. 4.14.
+1. Client → Auth: `LOGIN3` (bzw. seit `[F-05b]` `ACCOUNT_REGISTER` für ein neues Konto, Kap. 4.15) → `CInputAuth::Login` fragt `account` per `DBManager` (MariaDB) **nur mit dem Login-Namen** ab (seit `[F-05a]`; vorher stand das Passwort in `SELECT PASSWORD('…')`). Die Passwortprüfung (Argon2id, Altformat `PASSWORD()` lokal nachgerechnet) läuft in Worker-Threads der Auth, danach `DBManager::FinishAuthLogin` im Hauptthread – Kap. 4.14.
 2. Auth erzeugt einen Login-Key (`DESC_MANAGER::CreateLoginKey`, `input_auth.cpp`) und gibt die Login-Daten an den DB-Server weiter (`db.cpp`); `account.last_play` schreibt sie seit 5c asynchron (`[5c-07]`). Der Client verbindet sich dann mit dem Kanal und sendet `CG::LOGIN2` mit dem Key; `CInputLogin::LoginByKey` fragt den DB-Server per `GD::LOGIN_BY_KEY` (`input_login.cpp`).
 3. Game ↔ DB über GD/DG-Pakete: Spieler laden (`PLAYER_LOAD`), speichern (`PLAYER_SAVE` im Heartbeat), Items, Gilden, Event-Flags. Der DB-Server cached und schreibt verzögert in MariaDB. Quest-Flags (`GD::QUEST_SAVE`, nur geänderte Flags) schreibt die `db` seit 5c je Paket als ein mehrzeiliges `REPLACE` plus ein `DELETE` für Wert 0 (`[5c-06]`).
 4. Beim Verbinden schickt der DB-Server per `BOOT` alle Tabellen (Mob-/Item-Proto, Shops, Skills, Refine …) an den Game-Server.
@@ -497,7 +500,23 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 **Werkzeug `pwhash`** (`src/pwhash/main.cpp`): Hash bzw. fertige `INSERT`-/`UPDATE`-Zeile für neue Konten / neues Passwort, `--verify` zum Prüfen; Passwort nur ohne Echo von der Konsole oder aus stdin, nie als Argument; 1–16 Zeichen (der Client sendet höchstens 16, `PASSWD_MAX_LEN`). Bedienung `srv:sql/Readme.txt` Abschnitt 4, `db.md` Abschnitt 4.
 
-**Nicht Teil von `[F-05a]`:** Registrierung im Client (`[F-05b]`), Website (gleiches Hash-Format), Lager-Passwort (`player.safebox.password`, Klartext, `db.md` Abschnitt 4).
+**Nicht Teil von `[F-05a]`:** Registrierung im Client (`[F-05b]`, Kap. 4.15), Website (gleiches Hash-Format), Lager-Passwort (`player.safebox.password`, Klartext, `db.md` Abschnitt 4).
+
+### 4.15 Registrierung im Client (seit `[F-05b]`)
+
+**Pakete** (nur Auth; Header in `common/packet_headers.h`, Strukturen `game/packet_structs.h`, Client `Packet.h` gleich, Größen per `static_assert` auf beiden Seiten): `CG::ACCOUNT_REGISTER` `0x010D`, feste Länge **125** (`login[31]`, `passwd[17]`, `email[65]`, `language[8]`, Felder NUL-terminiert, sonst ungültig; längere Rahmen erlaubt wie bei anderen Paketen, kürzere → Verbindung zu). `GC::ACCOUNT_REGISTER_RESULT` `0x010E`, **9** Byte (`bResult`, `dwDeleteCode`). Ergebniscodes `EAccountRegisterResult`: 0 `OK` (angelegt, `UNCONF`), 1 `OK_NO_CONFIRM`, 2 `DISABLED`, 3 `INVALID_LOGIN`, 4 `INVALID_PASSWORD`, 5 `INVALID_EMAIL`, 6 `LOGIN_TAKEN`, 7 `EMAIL_TAKEN`, 8 `RATE_LIMIT`, 9 `BUSY`, 10 `ERROR` – kein Freitext (Texte im Client, `locale_game.txt` `REGISTER_*`). Registriert ist der Header nur im Handler-Verzeichnis von `CInputAuth` (`PHASE_AUTH`, also **nach dem Schlüsseltausch**, verschlüsselt); in `PHASE_HANDSHAKE` meldet `CInputHandshake` „does not handle packet“ und ignoriert es, die Kerne kennen den Header in ihrer Phase nicht. Alte Clients senden ihn nie; alte Server kennen ihn nicht (Client wartet dann bis zur Zeitgrenze, 30 s).
+
+**Ablauf** (`game/account_register.cpp`; alles im Hauptthread außer dem Hashen): `HandleRequest` → je Verbindung **eine** Registrierung (zweite Anfrage oder Anfrage während eines Logins → Verbindung zu, `DESC::IsRegisterUsed`) → `REGISTER_ENABLE` → Rate-Limits (unten, inkl. Login-Sperre `[2d-10]` der Adresse) → Prüfung nach `common/account_rules.h` (Login 4–16 `a-z0-9`, klein; Passwort 8–16 druckbares ASCII mit Buchstabe + Ziffer, ohne Login-Namen; E-Mail trim + klein, Regeln `db.md` Abschnitt 4a) → Reservierung von Login und E-Mail gegen gleichzeitige Anfragen derselben Auth → `SELECT login, email FROM account WHERE login=… OR email=…` (`QID_REGISTER_CHECK`) → vergeben → Antwort; sonst Argon2id im Passwort-Worker (`authpw::Submit`, Job mit `bRegister`, gleiche Warteschlange/Grenzen wie der Login, Kap. 4.14) → `OnHashDone` (aus `DBManager::ProcessAuthPasswordResults`): Client noch da → `INSERT INTO account SET login=…, password='<argon2id>', email=…, social_id='<7 Ziffern zufällig>', status='UNCONF'|'OK', create_time=NOW()` (`QID_REGISTER_INSERT`) → Erfolg: bei `REGISTER_EMAIL_CONFIRM: 1` eine Zeile `account_mail_queue` (`type='verify'`, Adresse, Sprache aus dem Paket, falls in `LOCALE_LANGUAGES`, sonst Standardsprache), Antwort `OK` + Löschcode; Fehler 1062 (Name/Adresse inzwischen z. B. über die Website vergeben) → erneute Prüfung, Antwort `LOGIN_TAKEN`/`EMAIL_TAKEN`. Client vor dem Hash oder vor dem `INSERT` getrennt → **kein** Konto. Die Verbindung bleibt währenddessen „Login offen“ (`DESC::IsLoginPending`).
+
+**Login:** Status `UNCONF` → nach richtigem Passwort `LoginFailure("UNCONF")` (`db.cpp` `FinishAuthLogin`; falsches Passwort weiter `WRONGPWD`, der Status wird nicht verraten); Client: „Bitte bestätige zuerst deine E-Mail-Adresse.“ Bei `REGISTER_EMAIL_CONFIRM: 0` dürfen `UNCONF`-Konten sich anmelden. Bestätigen: Website/Mailer (`db.md` Abschnitt 4a) oder von Hand `pwhash --confirm <login>` (`srv:sql/Readme.txt` Abschnitt 5).
+
+**Konfiguration** (`game.txt`, in `CONFIG` der Auth überschreibbar; außerhalb der Grenzen → Grenzwert + `syserr`): `REGISTER_ENABLE` 1; `REGISTER_EMAIL_CONFIRM` 1; `REGISTER_IP_ATTEMPTS` 10 (Anfragen je Adresse im Fenster, alle Anfragen zählen, 0 = aus, bis 1000) und `REGISTER_IP_WINDOW` 600 s (10–86400); `REGISTER_IP_ACCOUNTS` 3 (neue Konten je Adresse in 24 h, 0 = aus); `REGISTER_GLOBAL_PER_MINUTE` 30 (gültige Anfragen, die die Datenbank erreichen, gesamt je Minute, 0 = aus). `CONNECT_LIMIT_EXEMPT_IP`/`PROXY_IP` sind von den Grenzen je Adresse ausgenommen (nicht von der globalen). Zähler nur im Speicher (nach einem Neustart der Auth leer). Start-Log: `ACCOUNT_REGISTER: enabled, e-mail confirmation required (new accounts UNCONF), per IP 10 request(s)/600 s and 3 account(s)/24 h, global 30/min`.
+
+**Geheimnisse/Logs:** Passwort im Eingangspuffer, in der Reservierung und im Job mit `sodium_memzero` gelöscht; im SQL nur der Hash in der Form `password='…'` (Fehler-/Langsam-Zeilen zeigen `***`, Kap. 4.14). `syslog`: `ACCOUNT_REGISTER: <ip> login <name> -> <ERGEBNIS>` und `account <id> created (login …, status …)` – keine E-Mail-Adresse, kein Passwort/Hash. Bei Fehler 1062 steht in `syserr` die MariaDB-Meldung „Duplicate entry '<wert>'“ (kann eine Adresse enthalten, nur bei gleichzeitiger Anlage über die Website).
+
+**Abwägung Auskunft:** „Name vergeben“/„E-Mail vergeben“ werden gemeldet (Benutzbarkeit; Begründung und Alternative `db.md` Abschnitt 4a). **Passwortlänge:** höchstens 16 Zeichen, weil der Login (`CG::LOGIN3`, `PASSWD_MAX_LEN`/Client `PASS_MAX_NUM`) nur 16 überträgt – längere Passwörter erfordern eine Protokolländerung in Client **und** Server (Login- und Registrierungspaket gemeinsam).
+
+**Client** (`cl:assets/root/uiregister.py`, `cl:assets/uiscript/uiscript/registerwindow.py`, Knopf `RegisterButton` im Login-Fenster, `cl-src:src/UserInterface/AccountConnector.cpp` `ConnectForRegister`, Python `net.ConnectToAccountServerForRegister`): prüft dieselben Regeln vorab plus Passwort-Wiederholung, eigene Verbindung zur Auth der gewählten Region (erst nach der Serverwahl), Ergebnis über `OnRegisterResult(result, deleteCode)`; Erfolg füllt den Kontonamen im Login-Feld und zeigt den Löschcode einmal an.
 
 ---
 
@@ -527,7 +546,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Compiler | clang 23 (FreeBSD-CI), clang 18/20 (Linux-Test), MSVC 19.52 / v145 (Windows-CI) | MSVC 19.52 (VS 2026, v145), x64 | Windows-Linie gleich |
 | libsodium | 1.0.23 (seit 24.12.2026) | 1.0.23 | **gleich** `[3b-11]`; `SecureCipher`-Wire-Format unverändert |
 | LZO | minilzo 2.10 (eingebettet) | LZO 2.10 (vendor) | gleiche Version, `lzo1x_1`-Ausgabe byteweise gleich `[3b-08]` |
-| Paket-IDs CG/GC | 70 / 113 | 70 / 113 | **identisch** (Name + Wert) |
+| Paket-IDs CG/GC | 71 / 114 (seit `[F-05b]`) | 71 / 114 | **identisch** (Name + Wert) |
 | Paket-Strukturgrößen | – | – | 144 von 148 zugeordneten Paketen gleich; Abweichungen `VIEW_EQUIP` `[2b-03]`, `PLAYER_CREATE_FAILURE` `[2b-04]`, `STATE_CHECKER` `[2d-06]`, `GUILD` (Unterpakete, ok) |
 | Längen-Konstanten | `WEAR_MAX_NUM = 32` | `WEAR_MAX_NUM = 11` | Ursache von `[2b-03]`; übrige 18 gemeinsame Konstanten gleich |
 | Rahmung | `[header:2][length:2]`, `pack(1)` | gleich | gleich |
@@ -541,6 +560,7 @@ Stand Client: `m2dev-client-src@ki` / `m2dev-client@ki` (12.12.2026). Vollständ
 | Proto-Dateien | `share/conf/*_proto.txt` | binär via `DumpProto` in `assets/locale/locale/<xx>/` | müssen nach Server-Änderungen neu erzeugt werden |
 | Bonus-Anzeige (`[2a-21]`) | Server-Befehl `BonusInfo` (`base_bonus.cpp`) | `game.py` `__BonusInfo`, `uiaffectshower.py` `BonusInfoImage` | Text über `CHAT_TYPE_COMMAND`, keine Paketänderung; alter Client: `Unknown Server Command` in `syserr.txt`, sonst ohne Folgen |
 | Wochenend-Event-Anzeige (`[F-08]`) | `BonusInfo`-Eintrag `wkdrop:<typ>:<prozent>:<rest>` (`weekend_event.cpp`) | `uiaffectshower.py` `_BonusWeekendLine`, Texte `BONUS_WEEKEND_*` | alter Client (`[2a-21]`) zeigt den Eintrag roh („fieldboss: wkdrop +100%“), keine Fehler |
+| Registrierung (`[F-05b]`) | `CG::ACCOUNT_REGISTER` (125 Byte) / `GC::ACCOUNT_REGISTER_RESULT` (9 Byte), nur Auth nach dem Schlüsseltausch, Kap. 4.15 | `Packet.h` `TPacketCGAccountRegister`/`TPacketGCAccountRegisterResult`, `CAccountConnector::ConnectForRegister`, `uiregister.py` | gleich (beidseitig `static_assert`); Login-Fehler `UNCONF` → `LOGIN_FAILURE_UNCONFIRMED` (alter Client: „unbekannter Fehler UNCONF“) |
 | Sprache des Spielers (`[F-04a]`) | `CG::LOGIN2` + 8 Byte `TPacketCGLogin2Language` (Mindestlänge 39 bleibt registriert), `LOCALE_LANGUAGES` | `Packet.h` `TPacketCGLogin2WithLanguage` (47 Byte, `SendLoginPacketNew`), Code aus `config/locale.cfg`; Sprachwahl im Login-Fenster mit Neustart (`app.RestartClient`) | beidseitig abwärtskompatibel (alter Client → Standardsprache, alter Server ignoriert den Anhang) |
 
 **Client-Schnittstellen (Fundstellen):** Paket-IDs `cl-src:src/UserInterface/Packet.h` (+ `EterLib/ControlPackets.h`), Empfangstabellen `cl-src:src/UserInterface/PythonNetworkStream.cpp` (`h[GC::…]`), Rahmung/Dispatch `PythonNetworkStream.cpp` (`DispatchPacket`), Verschlüsselung `cl-src:src/EterBase/SecureCipher.*`, LZO `cl-src:src/EterBase/lzo.cpp`, Server-Adressen `cl:assets/root/serverinfo.py`, Karten `cl:assets/root/atlasinfo.txt`.
