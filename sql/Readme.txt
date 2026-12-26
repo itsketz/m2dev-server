@@ -106,3 +106,26 @@ MySQL/MariaDB PASSWORD() is no longer used by the server files (it does not exis
 - The account "admin" in account.sql still has an old PASSWORD() hash (converted at its first login);
   set your own password for it with pwhash --update before going live.
 - Details (parameters, configuration AUTH_PASSWORD_* in share/conf/game.txt): Documents/db.md section 4.
+
+5.: Registration in the client and e-mail confirmation (step F-05b, 26.12.2026):
+
+Players can create an account in the login window of the client (button "Register"). The auth
+server checks the input, hashes the password (Argon2id) and creates the account with
+status 'UNCONF' (e-mail not confirmed yet); the login answers "UNCONF" until the address is
+confirmed. Existing accounts are not affected (they keep status 'OK').
+- Existing databases: run sql/migration/f05b_account_registration.sql once (backup first, see the
+  script header; requires f05a). It makes account.email unique (NULL = no address; empty values
+  become NULL, duplicates keep the address only on the lowest id, every changed value is saved in
+  account.account_email_f05b_backup) and creates account_mail_queue and account_verification.
+- The confirmation mail is sent by the mailer of the website (step W-01). Until it exists,
+  confirm an account by hand:
+    ./pwhash --confirm <login> | mariadb -u <admin-user> -p account
+  or directly in SQL (same effect):
+    UPDATE account.account SET status='OK' WHERE login='<login>' AND status='UNCONF';
+    UPDATE account.account_mail_queue q JOIN account.account a ON a.id=q.account_id
+       SET q.status='cancelled' WHERE a.login='<login>' AND q.status IN ('pending','sending');
+  Or switch the confirmation off for now: REGISTER_EMAIL_CONFIRM: 0 in share/conf/game.txt
+  (new accounts start with 'OK', 'UNCONF' accounts may log in).
+- Unconfirmed accounts (only counts): SELECT COUNT(*) FROM account.account WHERE status='UNCONF';
+- Rules, rate limits (REGISTER_* in share/conf/game.txt) and the contract with the website:
+  Documents/db.md section 4a, Documents/STRUKTUR.md chapter 4.15.
