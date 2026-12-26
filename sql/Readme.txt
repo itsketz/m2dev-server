@@ -123,7 +123,8 @@ confirmed. Existing accounts are not affected (they keep status 'OK').
   or directly in SQL (same effect):
     UPDATE account.account SET status='OK' WHERE login='<login>' AND status='UNCONF';
     UPDATE account.account_mail_queue q JOIN account.account a ON a.id=q.account_id
-       SET q.status='cancelled' WHERE a.login='<login>' AND q.status IN ('pending','sending');
+       SET q.status='cancelled' WHERE a.login='<login>' AND q.type='verify'
+       AND q.status IN ('pending','sending');
   Or switch the confirmation off for now: REGISTER_EMAIL_CONFIRM: 0 in share/conf/game.txt
   (new accounts start with 'OK', 'UNCONF' accounts may log in).
 - Unconfirmed accounts (only counts): SELECT COUNT(*) FROM account.account WHERE status='UNCONF';
