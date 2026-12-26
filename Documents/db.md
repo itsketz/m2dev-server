@@ -59,8 +59,60 @@
 - **Parameter** (`srv:share/conf/game.txt`, in der `CONFIG` der Auth überschreibbar): `AUTH_PASSWORD_OPSLIMIT: 2`, `AUTH_PASSWORD_MEMLIMIT_MB: 64` (libsodium `INTERACTIVE`, Empfehlung für interaktive Logins; gemessen ≈ 60–70 ms je Prüfung), `AUTH_PASSWORD_THREADS: 2` (höchstens so viele wie CPU-Kerne; Speicher je Thread = `MEMLIMIT_MB`), `AUTH_PASSWORD_QUEUE: 256`, `AUTH_PASSWORD_PER_IP: 4`. Volle Warteschlange oder zu viele Prüfungen einer Adresse → Antwort `FULL` (Client: „zu viele Spieler“), zählt nicht als Fehlversuch. `pwhash --opslimit/--memlimit-mb` für abweichende Werte (sonst stellt die Auth beim Login um).
 - **Logs:** Passwort und Hash erscheinen nicht in `syslog`/`syserr` (nur Konto-ID und Format, z. B. „password hash upgraded (legacy-mysql -> argon2id)“); SQL-Fehler-/Langsam-Zeilen zeigen Werte nach `password=` als `***`. Im MariaDB-General-Log steht beim Umstellen der neue und alte **Hash** (kein Passwort) – General-Log im Live-Betrieb ohnehin nicht einschalten.
 - Login-Sperre bei Fehlversuchen ist aktiv: `LOGIN_FAIL_LIMIT` 10, `LOGIN_BLOCK_TIME` 60 s (`[2d-10]`); seit `[F-05a]` zählt ein falsches Passwort auch, wenn der Client während der Prüfung trennt.
-- **Offen (`[F-05b]`):** Registrierung im Client (neues Paket über die verschlüsselte Verbindung, Name/E-Mail-Prüfung, Rate-Limit wie Login) – erzeugt dieselben Argon2id-Strings im Server. Website (`[1e-01a]`) mit demselben Format.
+- **Registrierung im Client (`[F-05b]`, 26.12.2026):** neues Paket über die verschlüsselte Auth-Verbindung, Hash im Server (Argon2id, Worker-Threads), E-Mail eindeutig, Konto startet `UNCONF` bis zur Bestätigung per Mail – Regeln und Vertrag mit der Website: Abschnitt 4a. Website (`[W-01]`, `[1e-01a]`) mit demselben Format.
 - Lager-Passwort (`player.safebox.password`, `varchar(6)`) wird escaped, aber im Klartext gespeichert – eigenes Thema (nicht in `[F-05a]`, Lager-Passwort wird im Spiel eingegeben und von `db` verglichen); Charakter-Löschcode = letzte 7 Ziffern von `account.social_id` (Klartext, erscheint im `syslog` des Kerns bei `PlayerDelete`).
+
+## 4a. Registrierung und E-Mail-Bestätigung – Vertrag Server ↔ Website/Mailer (seit `[F-05b]`)
+
+> Verbindlich für die Website (`[W-01]`) und ihren Mailer. Server-Seite: STRUKTUR Kap. 4.15. Schema: `srv:sql/account.sql`, bestehende DBs `srv:sql/migration/f05b_account_registration.sql` (Backup vorher, mehrfach ausführbar). **Konto auf der Website = Spielkonto** (dieselbe Zeile in `account.account`).
+
+**Spalten in `account.account`**
+- `login` varchar(30), eindeutig, **klein gespeichert**. Neue Konten (Client und Website): `^[a-z0-9]{4,16}$` (Eingabe darf Großbuchstaben enthalten, wird vor Prüfung/Speichern klein gemacht – der Login macht dasselbe). Bestehende Konten mit 2–3 oder 17–30 Zeichen funktionieren weiter.
+- `password` Argon2id-String (`$argon2id$v=19$m=65536,t=2,p=1$…`, libsodium `crypto_pwhash_str` bzw. PHP `password_hash($pw, PASSWORD_ARGON2ID, ['memory_cost'=>65536,'time_cost'=>2,'threads'=>1])`; andere Parameter stellt die Auth beim nächsten Login um). **Regeln für neue Passwörter:** 8–16 Zeichen (der Client sendet beim Login höchstens 16 – `PASSWD_MAX_LEN`; längere Passwörter bräuchten eine Protokolländerung in Client **und** Server), nur druckbares ASCII `0x20–0x7E`, mindestens ein Buchstabe **und** eine Ziffer, darf den Login-Namen nicht enthalten (ohne Groß-/Kleinschreibung).
+- `email` varchar(64) **NULL** (= keine Adresse, alte Konten), **eindeutig** (Index `email`, Sortierung `ascii_general_ci` → Groß-/Kleinschreibung egal). Immer `trim` + **klein** speichern. Regeln: 6–64 Zeichen, genau ein `@`; lokaler Teil 1–64 Zeichen aus `a-z 0-9 . _ % + -`, nicht mit `.` beginnend/endend, kein `..`; Domain mindestens zwei Teile mit `.`, jeder Teil 1–63 Zeichen `a-z 0-9 -`, nicht mit `-` beginnend/endend, letzter Teil ≥ 2 Buchstaben. Nur ASCII (Spalte `ascii`; keine Umlaut-Domains). Doppelte Adresse → Ablehnung „E-Mail bereits vergeben“ (Datenbank erzwingt es zusätzlich; bei gleichzeitigen Anlagen gewinnt die erste, die zweite bekommt Fehler 1062 → als „vergeben“ melden).
+- `status` varchar(8): **`UNCONF`** = registriert, E-Mail **nicht bestätigt** – die Auth lehnt den Login (nach richtigem Passwort) mit `UNCONF` ab (Client: „Bitte bestätige zuerst deine E-Mail-Adresse.“), solange `REGISTER_EMAIL_CONFIRM: 1` (Standard). `OK` = aktiv. Andere Werte (`BLOCK` …) wie bisher. **Bestehende Konten bleiben `OK`** (Migration ändert keinen Status).
+- `social_id` varchar(13): Löschcode für Charaktere = letzte 7 Ziffern. Die Registrierung im Client erzeugt einen zufälligen 7-stelligen Code und zeigt ihn einmal an; die Website soll ebenso einen 7-stelligen Zufallscode (`random_int(0, 9999999)`, mit Nullen auf 7 Stellen) setzen und anzeigen. `create_time` = `NOW()` bei Anlage.
+
+**Tabelle `account.account_mail_queue`** (schreibt der **Server** bzw. die Website; verschickt der **Mailer**)
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | int unsigned, fortlaufend |
+| `account_id` | → `account.id` (Fremdschlüssel, `ON DELETE CASCADE`) |
+| `type` | `verify` = Bestätigungsmail nach der Registrierung (einziger Typ, den der Server anlegt; die Website darf für „erneut senden“ ebenfalls `verify` anlegen) |
+| `email` | Adresse zum Zeitpunkt der Anlage (klein) |
+| `language` | Sprache für den Mailtext (`en`, `de`, … – Client-Sprache bei der Registrierung, sonst `en`) |
+| `status` | `pending` (neu) → `sending` (vom Mailer beansprucht) → `sent` / `failed`; `cancelled` = nicht mehr nötig |
+| `attempts`, `locked_at`, `sent_at`, `last_error` | Verwaltung des Mailers (`last_error` nie mit Token) |
+
+Der Server legt **keinen Token** an und speichert nirgends einen Klartext-Token. Bei `REGISTER_EMAIL_CONFIRM: 0` legt er keine Zeile an (Konto sofort `OK`).
+
+**Tabelle `account.account_verification`** (schreibt **nur der Mailer/die Website**)
+
+| Spalte | Bedeutung |
+|---|---|
+| `account_id` | → `account.id` (`ON DELETE CASCADE`) |
+| `purpose` | `register` |
+| `token_hash` | `char(64)` `ascii_bin`, eindeutig: **SHA-256 (klein, hex) des Token-Strings** – PHP `hash('sha256', $token)`, SQL `SHA2('<token>', 256)` |
+| `created_at`, `expires_at` | Gültigkeit **24 Stunden** ab Erzeugung |
+| `used_at` | gesetzt beim Bestätigen (danach ungültig) |
+
+**Token:** 32 Zufallsbytes (`random_bytes(32)`), als 64 Zeichen Hex klein (`bin2hex`) = Token-String. Der Klartext existiert **nur im Speicher des Mailers und in der Mail** (Link `{BASE_URL}/verify?token=<64 hex>`), nie in der Datenbank oder in Logs.
+
+**Ablauf Mailer** (z. B. PHP-CLI per Cron, jede Minute):
+1. Kandidaten: `SELECT id FROM account_mail_queue WHERE status='pending' OR (status='sending' AND locked_at < NOW() - INTERVAL 10 MINUTE) ORDER BY id LIMIT 20`.
+2. Je Zeile beanspruchen: `UPDATE account_mail_queue SET status='sending', locked_at=NOW(), attempts=attempts+1 WHERE id=? AND (status='pending' OR (status='sending' AND locked_at < NOW() - INTERVAL 10 MINUTE))` – nur bei 1 geänderter Zeile weiter (mehrere Mailer möglich).
+3. Konto prüfen: `SELECT status, email FROM account WHERE id=?` – nicht mehr `UNCONF` oder andere Adresse → `status='cancelled'`.
+4. Token erzeugen, alte unbenutzte Tokens des Kontos löschen (`DELETE FROM account_verification WHERE account_id=? AND used_at IS NULL`), `INSERT INTO account_verification (account_id, purpose, token_hash, expires_at) VALUES (?, 'register', ?, NOW() + INTERVAL 24 HOUR)`.
+5. Mail senden (Sprache `language`, Link mit Token). Erfolg → `status='sent', sent_at=NOW()`; Fehler → `status = IF(attempts >= 5, 'failed', 'pending')`, `last_error` (ohne Token), Token-Zeile wieder löschen.
+
+**Ablauf Bestätigung** (`{BASE_URL}/verify?token=…`): Token muss `^[0-9a-f]{64}$` sein, sonst Fehlerseite. In einer Transaktion: `SELECT id, account_id FROM account_verification WHERE token_hash=SHA-256(token) AND purpose='register' AND used_at IS NULL AND expires_at > NOW() FOR UPDATE` → `UPDATE account SET status='OK' WHERE id=? AND status='UNCONF'` → `UPDATE account_verification SET used_at=NOW() WHERE id=?` → Commit. Abgelaufen/unbekannt → Hinweis + „Mail erneut senden“. Ein gesperrtes Konto (`BLOCK`) wird durch Bestätigen **nicht** entsperrt (Bedingung `status='UNCONF'`).
+
+**Erneut senden / Aufräumen (Website):** „erneut senden“ legt für ein `UNCONF`-Konto eine neue `verify`-Zeile an (Rate-Limit der Website, z. B. 1 je 5 min und 5 je Tag). Empfehlung: unbestätigte Konten nach 7 Tagen löschen (`DELETE FROM account WHERE status='UNCONF' AND create_time < NOW() - INTERVAL 7 DAY` – Warteschlange und Tokens fallen per Fremdschlüssel mit weg; frei gewordene Namen/Adressen sind wieder registrierbar). Erledigte Warteschlangen-Zeilen (`sent`/`cancelled`/`failed`) nach 30 Tagen löschen.
+
+**Bis die Website existiert:** Konto von Hand bestätigen – `./pwhash --confirm <login>` gibt die passende SQL-Zeile aus (`… | mariadb -u <admin-benutzer> -p account`), oder direkt `UPDATE account.account SET status='OK' WHERE login='<login>' AND status='UNCONF'; UPDATE account.account_mail_queue q JOIN account.account a ON a.id=q.account_id SET q.status='cancelled' WHERE a.login='<login>' AND q.status IN ('pending','sending');` (`srv:sql/Readme.txt` Abschnitt 5). Alternativ vorübergehend `REGISTER_EMAIL_CONFIRM: 0` (neue Konten sofort `OK`, `UNCONF`-Konten dürfen sich dann anmelden).
+
+**Abwägung Auskunft („Name/E-Mail vergeben“):** Die Registrierung meldet „Name vergeben“ und „E-Mail vergeben“ ausdrücklich (Benutzbarkeit). Der Login-Name verrät nichts Neues (der Login unterscheidet schon immer `NOID`/`WRONGPWD`); „E-Mail vergeben“ verrät, dass zu einer Adresse ein Konto existiert. Begrenzt durch die Rate-Limits (`REGISTER_IP_*`, `REGISTER_GLOBAL_PER_MINUTE`, STRUKTUR 4.15). Spätere Alternative ohne Auskunft: Antwort „Mail gesendet“ und an die vorhandene Adresse eine Hinweis-Mail (neuer `type` im Mailer) – nicht umgesetzt.
 
 ## 5. SQL-Injection und Datenqualität
 
@@ -96,7 +148,7 @@
 |---|---|---|
 | `[2d-05]` | Eigene Zugangsdaten setzen, Rechte einschränken | offen – Projektinhaber (seit 24.12.2026 Startwarnung in `syserr`/`syslog`, solange Beispielwerte, kurze Passwörter oder `root` verwendet werden) |
 | `[3b-02]` | TLS, falls DB auf anderem Rechner | bewertet, bei Bedarf |
-| `[3b-03]` / `[F-05]` | Passwort-Hashing Argon2id (Website, Client, DB) | Server + DB erledigt (`[F-05a]`, 25.12.2026); bestehende DBs: Migration `f05a_account_password_argon2id.sql` – Projektinhaber; Registrierung im Client `[F-05b]` offen |
+| `[3b-03]` / `[F-05]` | Passwort-Hashing Argon2id (Website, Client, DB) | Server + DB erledigt (`[F-05a]`, 25.12.2026); Registrierung im Client erledigt (`[F-05b]`, 26.12.2026, Abschnitt 4a); bestehende DBs: Migrationen `f05a_account_password_argon2id.sql` und `f05b_account_registration.sql` – Projektinhaber; Website `[W-01]` offen |
 | `[1e-01a]` | `gametime*`-Tabellen | Entscheidung bei Homepage |
 | `[4b-02]` | SQL-Ergebnisse beim Beenden | Schritt 4b |
 | `[3d-05]` / `[3d-08]` | MariaDB 11.8/12.3 LTS, `sql_mode`, getestete Rechteliste | erledigt (Doku), Umsetzung Projektinhaber |
