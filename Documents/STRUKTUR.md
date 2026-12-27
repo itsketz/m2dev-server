@@ -18,6 +18,7 @@
 > Ergänzt 25.12.2026 (`[F-04a]`): Mehrsprachigkeit je Spieler (Sprache im Login-Paket, `LOCALE_LANGUAGES`/`LOCALE_DEFAULT_LANGUAGE`, `LC_TEXT` je Empfänger, Mehrsprachen-Notices über P2P) → Kap. 3.2, 4.3, 4.13, 6.
 > Ergänzt 25.12.2026 (`[F-04b]`): Quest-Texte je Spielersprache (`translate_<xx>.lua` je Sprache, `gameforge`/`locale` als Stellvertreter je Quest-Charakter, Quest-Ansagen als Mehrsprachen-Text, `quest_language.cpp`) → Kap. 3.2, 4.1, 4.6, 4.8, 4.13.
 > Ergänzt 26.12.2026 (`[F-05b]`): Registrierung im Client (Pakete `CG::ACCOUNT_REGISTER`/`GC::ACCOUNT_REGISTER_RESULT`, `account_register.cpp`, Regeln `common/account_rules.h`, Status `UNCONF`, Mail-Warteschlange, `REGISTER_*`) → Kap. 3.1, 3.2, 4.4, 4.15, 6; Vertrag mit der Website `db.md` Abschnitt 4a.
+> Ergänzt 27.12.2026 (`[F-15]`): Won als zweite Geldbörse (`player.won`, `POINT_WON` 138, Umtausch beim Lagerverwalter per `pc.yang_to_won`/`pc.won_to_yang`, Handel und Privatladen mit Won) → Kap. 4.16.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -521,6 +522,18 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 **Abwägung Auskunft:** „Name vergeben“/„E-Mail vergeben“ werden gemeldet (Benutzbarkeit; Begründung und Alternative `db.md` Abschnitt 4a). **Passwortlänge:** höchstens 16 Zeichen, weil der Login (`CG::LOGIN3`, `PASSWD_MAX_LEN`/Client `PASS_MAX_NUM`) nur 16 überträgt – längere Passwörter erfordern eine Protokolländerung in Client **und** Server (Login- und Registrierungspaket gemeinsam).
 
 **Client** (`cl:assets/root/uiregister.py`, `cl:assets/uiscript/uiscript/registerwindow.py`, Knopf `RegisterButton` im Login-Fenster, `cl-src:src/UserInterface/AccountConnector.cpp` `ConnectForRegister`, Python `net.ConnectToAccountServerForRegister`): prüft dieselben Regeln vorab plus Passwort-Wiederholung, eigene Verbindung zur Auth der gewählten Region (erst nach der Serverwahl), Ergebnis über `OnRegisterResult(result, deleteCode)`; Erfolg füllt den Kontonamen im Login-Feld und zeigt den Löschcode einmal an.
+
+### 4.16 Won – zweite Geldbörse (seit `[F-15]`)
+
+**Daten:** `player.won int unsigned` (auch `player_deleted`, Archivliste `c_szPlayerArchiveColumns`) → `TPlayerTable.won` (`common/tables.h`) → `CHARACTER_POINT::won` (`GetWon`/`SetWon`). Grenzen `WON_MAX` 999.999 und Kurs `WON_YANG_RATE` 100.000.000 in `common/length.h` (Konstanten, Client kennt dieselben Werte). Yang bleibt < `GOLD_MAX`.
+
+**Punkte:** `POINT_WON` = 138 (Server `game/char.h`, Client `Packet.h`); Punkte-Paket `points[138]`, Änderung per `PLAYER_POINT_CHANGE`; `PointChange(POINT_WON)` bucht nur, wenn das Ergebnis in 0..`WON_MAX` liegt (sonst `[OVERFLOW_WON]`). GM `/set <name> won <n>`.
+
+**Umtausch:** Quest `won_exchange.quest` am Lagerverwalter 9005; Lua `pc.get_won()`, `pc.yang_to_won(n)`, `pc.won_to_yang(n)` (`game/questlua_pc.cpp`) prüfen und buchen in C++ (Ergebniscodes 0–5, Log `WON_FROM_YANG`/`WON_TO_YANG`, sofort speichern).
+
+**Handel:** `ExchangeSub::CG::WON_ADD`/`GC::WON_ADD`/`GC::LESS_WON`; `CExchange::AddWon`, Grenzprüfung vor jeder Buchung in `Accept`, Log `EXCHANGE_WON_GIVE`/`_TAKE`.
+
+**Privatladen:** `TShopItemTable.won_price` (CG `MYSHOP`), `packet_shop_item.won_price` (GC `SHOP`), `ShopSub::GC::NOT_ENOUGH_WON`; Prüfung beim Öffnen (`CHARACTER::OpenMyShop`) und Kauf (`CShop::Buy`: Käufer-Bestand, Verkäufer-Grenze, gleicher Steuersatz), Log `SHOP_WON_BUY`/`_SELL`. NPC-Läden und ShopEx immer `won_price = 0`; die ShopEx-„Zweitwährung“ (Gegenstand) ist davon unabhängig.
 
 ---
 

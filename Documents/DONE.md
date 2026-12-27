@@ -2590,3 +2590,89 @@ Archiviert wird nur die Zeile aus `player`. Gelöscht werden: Gegenstände des C
 
 ### ⚑ Projektinhaber
 `sql/migration/g16_player_deleted.sql` ausführen; neue `db` **und** `game` aus demselben Build. Falls `1e_unused_tables_columns.sql` auf einer Datenbank mit Archivdaten lief, stehen die alten Einträge nur noch im Backup von davor.
+
+---
+
+## `[F-15]` — Won als zweite Geldboerse
+
+Stand 27.12.2026 · Claude (Unteragent) · nur `[F-15]` (Unterschritte a–e, je eigener Commit). Entscheidungen Projektinhaber 27.12.2026: „100000000 Yang sollen umgewandelt werden können in 1 Won beim Lagerverwalter“; Form „Als eigene Geldbörse“; Rücktausch „Ja, in beide Richtungen“; „Won Preise auch möglich als Angabe bei Spielerläden bspw 10 won 5000000 Yang etc, und auch im handelfenster“.
+
+- **Branch-Prüfung:** nur `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`, lokal und `origin`).
+- **Commits:** a `src@89b70e4` + `srv@fd4aeaf` · b `src@56d91d4` + `srv@db526cc` · c `src@673a143` + `srv@b70c5f8` · d `src@d500281` + `srv@4ae33a8` · e `cl-src@50ec5b0` (C++), `cl-src@71b699b` (Werkzeuge), `cl@aaf80883` (Python/Bilder/Texte); Doku.
+- **Abgrenzung `[G-17]`/`shopEx`:** Die vorhandene „Zweitwährung“ der `shop_table_ex`-Läden (`SHOP_COIN_TYPE_SECONDARY_COIN`, Einheit `MONETARY_UNIT_JUN` = „Won“ seit `[G-17]`) bezahlt mit einem **Gegenstand** und wird nicht benutzt – unverändert gelassen (`shopEx.cpp` setzt nur `won_price = 0`). `[F-15]` ist eine eigene Geldbörse (`player.won`), die nichts mit diesem Gegenstand zu tun hat. Der Client zeigt beide mit derselben Einheit „Won“ an.
+
+### Festlegungen
+| Wert | Festlegung | Ort |
+|---|---|---|
+| Bestand je Charakter | 0 … **999.999 Won** (`WON_MAX`, Konstante, nicht konfigurierbar – Client kennt denselben Wert) | `src/common/length.h` Z. 69 ff. |
+| Kurs | **1 Won = 100.000.000 Yang** (`WON_YANG_RATE`) | ebd. |
+| Yang-Grenze | unverändert `GOLD_MAX` = 2.000.000.000 (Yang bleibt **< GOLD_MAX**, höchstens 1.999.999.999) | ebd. |
+| Speicher | `player.won int(10) unsigned NOT NULL DEFAULT 0` (auch `player_deleted`) | `sql/player.sql`, `sql/migration/f15_won.sql` |
+| Fallenlassen/Aufheben | **nicht vorgesehen** (keine Won-Drops, kein Won-„Haufen“); Won bewegt sich nur über Umtausch, Handel, Privatladen und GM-`/set` | – |
+
+### a) Speicher und Punkte (`src@89b70e4`, `srv@fd4aeaf`)
+- `TPlayerTable.won` (`common/tables.h` Z. 122, nach `gold`; game↔db, beide Programme zusammen tauschen), `CHARACTER_POINT::won`, `GetWon/SetWon` (`game/char.h` Z. 370/1174).
+- Laden/Speichern in `db`: `CreatePlayerSaveQuery` `won = %d` (`db/ClientManagerPlayer.cpp` Z. 103), Laden `…,horse_skill_point,won FROM player` (Z. 371, Spalte zuletzt, Z. 526), Archiv `c_szPlayerArchiveColumns` + `won` (Z. 1061, Regel `[G-16]`). Neue Charaktere: Spaltenvorgabe 0. Beim Laden in `game` auf 0..`WON_MAX` begrenzt (`char.cpp` Z. 1827).
+- **`POINT_WON = 138`** (`game/char.h` Z. 290; erster freier Index, Punkte-Feld hat 255 Plätze). Das Punkte-Paket (`TPacketGCPoints`, 255 × int32) trägt Won in `points[138]` (`char.cpp` Z. 1655, nach der `GetPoint`-Schleife); Änderungen per `PLAYER_POINT_CHANGE` (Typ 138, int32 reicht). **Paketgrößen unverändert.**
+- `PointChange(POINT_WON)` (`char.cpp` Z. 3467): Ergebnis außerhalb 0..`WON_MAX` → nichts gebucht, `syserr` `[OVERFLOW_WON]`, `log.log` `OVERFLOW_WON` (what = Bestand, hint = Änderung).
+- GM: `/set <name> won <n>` (Änderung wie `gold`, `cmd_gm.cpp` Z. 1347/1458), Log `WON_GM_SET` (what = neuer Bestand, hint = GM + Änderung).
+- SQL: `player.sql` (beide Tabellen + Beispielzeilen um eine Spalte ergänzt), `migration/f15_won.sql` (`ADD COLUMN IF NOT EXISTS`, `player_deleted` nur wenn vorhanden; mehrfach ausführbar, auf der Testdatenbank zweimal ausgeführt; `player.sql` in leere Datenbank eingespielt: OK).
+- Website: `player.won` steht für das Charakterprofil zur Verfügung (Website ist ein eigenes ZIP, nicht geändert).
+
+### b) Umtausch beim Lagerverwalter (`src@56d91d4`, `srv@db526cc`)
+- NPC **9005 „Lagerverwalter“** (`warehouse_keeper`), neue Quest `share/locale/english/quest/won_exchange.quest` (eigene Quest, `warehouse.quest` unverändert; in `locale_list` eingetragen). Menüpunkt „Yang und Won tauschen“ → Kurs und Bestand, Auswahl „Yang in Won tauschen“ / „Won in Yang tauschen“ / „Abbrechen“ → Anzahl eingeben (Höchstwert wird angezeigt) → Bestätigung Ja/Nein → Ergebnis.
+- **Neue Lua-Funktionen** (`game/questlua_pc.cpp` Z. 996 ff., in `quest_functions` eingetragen; Sandbox `[3c-06]` unverändert – normale `pc.*`-Funktionen): `pc.get_won()` → Bestand; **`pc.yang_to_won(n)`** und **`pc.won_to_yang(n)`** → Ergebniscode `0` OK, `1` ungültige Anzahl (keine ganze Zahl 1..999.999), `2` zu wenig Yang bzw. Won, `3` Grenze (Won > 999.999 bzw. Yang ≥ 2.000.000.000), `4` Handel/Laden/Lager/Würfel offen, `5` db-Verbindung getrennt. Prüfung und Buchung beider Geldbörsen in **einem** C++-Aufruf (64-Bit-Rechnung, kein Lua dazwischen); die Grenzen in der Quest dienen nur der Anzeige.
+- Log: `log.log` `WON_FROM_YANG` / `WON_TO_YANG` (what = Anzahl Won, hint `won a->b yang x->y`), `money_log` Typ `MISC` (vnum = Spieler-ID, ±Yang; wie bei Quest-Gold stündlich zusammengefasst von `db` geschrieben). Danach **sofort speichern** (`SaveAndFlushTrade`, wie `[F-03]`).
+- Texte en (`translate.lua`) und de (`translate_de.lua`), 19 Schlüssel `gameforge.won_exchange.*`; andere Sprachen fallen auf Englisch zurück (`[F-04b]`). `check_translate.py`: 0 Fehler, Warnungen unverändert (55/1/8/35/10/17).
+- qc: die Quest benutzt nur Funktionen aus `quest_functions` (`string.sub` steht nicht darin → qc bricht ab; deshalb Tausenderpunkte mit `math.mod`). **Kompletter Quest-Build** (`make.py` mit dem `qc` aus dem Build, 240 Quests) in einer Kopie: Exit 0.
+
+### c) Handelsfenster (`src@673a143`, `srv@b70c5f8`)
+- **Protokoll:** nur neue Unterbefehle, **keine Größenänderung**: `ExchangeSub::CG::WON_ADD` = 6 (arg1 = Won), `GC::WON_ADD` = 8 (arg1, `is_me` wie Yang), `GC::LESS_WON` = 9 (`common/packet_headers.h` Z. 650/661).
+- `CExchange::AddWon` (`exchange.cpp` Z. 299): 1..`WON_MAX`, Bestand, setzt die Annahme beider Seiten zurück, „nur einmal je Handel“ wie Yang (`LC_IsEurope`/`LC_IsCanada`). Eingang `input_main.cpp` Z. 1266: Partner-Bestand + Angebot > `WON_MAX` → abgelehnt mit Meldung; nach der Annahme des Partners ignoriert (wie Yang).
+- Abschluss: `Check()` prüft den Won-Bestand (Z. 336), `Accept()` prüft beide Seiten Bestand + Zugang ≤ `WON_MAX` **vor jeder Buchung** (Z. 653, Meldung an beide, `syserr` `[OVERFLOW_WON]`), `Done()` bucht und protokolliert **jede** Übergabe (`EXCHANGE_WON_GIVE`/`EXCHANGE_WON_TAKE`, Z. 559); danach sofort speichern wie Yang (`[F-03]`).
+- 2 neue Servertexte (en/de) in `locale_string*.txt`.
+
+### d) Privatladen (`src@d500281`, `srv@4ae33a8`)
+- **Protokoll (Client muss mit):** `TShopItemTable.won_price` (uint32, am Ende; Eintrag im CG `MYSHOP` 13 → **17 Byte**), `packet_shop_item.won_price` (am Ende, 43 → **47 Byte**; `TPacketGCShopStart` 4 + 40 × 47, `UpdateItem` 48, ShopEx-Reiter 1.913 Byte), `ShopSub::GC::NOT_ENOUGH_WON` = 12. `db` (NPC-Ladentabelle) und `game` zusammen tauschen.
+- Öffnen (`char.cpp` Z. 608): jeder Won-Preis 0..`WON_MAX`, Bestand + Summe aller Won-Preise ≤ `WON_MAX` (wie die Yang-Prüfung davor), sonst kein Laden + Meldung.
+- Kauf (`shop.cpp` Z. 249 ff.): Won-Anteil nur im Privatladen (NPC-Läden `won_price = 0`); Käufer zu wenig Won → `NOT_ENOUGH_WON`; **Verkäufer würde `WON_MAX` überschreiten → Kauf abgelehnt** (wie Yang `[F-03a]`, Meldung an beide, nichts gebucht); Käufer zahlt Yang und Won, Verkäufer erhält beides im selben Aufruf; Steuer (`personal_shop`-Ereignisflag) mit demselben Satz auf den Won-Anteil (ganzzahlig abgerundet); Log `SHOP_WON_BUY`/`SHOP_WON_SELL` (hint: Item-ID, Partner, bezahlt/erhalten), `sys_log` `SHOP: BUY … won`; sofort speichern (`[F-03]`).
+- Preisliste der `db` (`myshop_pricelist`, „Seidenbündel“ 71049) speichert weiter nur Yang (keine DB-Änderung); der Client merkt sich den letzten Won-Preis je Gegenstand nur für die Sitzung.
+- 3 neue Servertexte (en/de).
+
+### e) Client – siehe `cl-src:Documents/DONE.md` „`cl:[F-15]`“
+Inventar mit Won-Zeile (eigenes Symbol), Handelsfenster Won je Seite, Preisdialog Won + Yang, Tooltip/Kauffrage „10 Won 5.000.000 Yang“.
+
+### Protokoll-Zusammenfassung (Server und Client gemeinsam tauschen)
+| Paket | vorher | jetzt |
+|---|---|---|
+| `TPacketGCPoints` | 1.024 Byte | unverändert, `points[138]` = Won |
+| `PLAYER_POINT_CHANGE` | 17 Byte | unverändert, Typ 138 |
+| `CG/GC EXCHANGE` | 13 / 50 Byte | unverändert, neue Unterbefehle 6 / 8, 9 |
+| `CG MYSHOP` je Gegenstand | 13 Byte | **17 Byte** |
+| `packet_shop_item` (`SHOP` START/UPDATE_ITEM/START_EX) | 43 Byte | **47 Byte** |
+| `SHOP` Unterbefehl | – | `NOT_ENOUGH_WON` = 12 |
+| `TPlayerTable` (game↔db) | 2.853 Byte | 2.857 Byte (`won` @106) |
+Größen-Prüfprogramm mit den echten Headern (Server: clang mit den Build-Flags; Client: Headers aus dem Repo mit dem Stub aus `/tmp/cl2b10`): alle Größen, Feld-Offsets (`won_price` @13 bzw. @43), `POINT_WON` und die Unterbefehl-Nummern **identisch** (einzige Abweichung `TPacketGCShopStart` 1.884 ↔ 1.880 ist Bestand: der Client liest `owner_vid` getrennt, 4 + 1.880).
+
+### Tests (Linux, Test-MariaDB, Testclient)
+Builds: Release (`build/server`, clang, 0 Warnungen) und ASan/UBSan (`build/server-asan`). TSan nicht nötig (keine Threads berührt – alles im Hauptthread). Testskripte `/tmp/f15/t/` (nicht im Repo); KiTest (GM) und KiEmp2 für Handel/Laden auf Karte 1 nebeneinander gesetzt.
+
+| Test | Release | ASan/UBSan | Inhalt |
+|---|---|---|---|
+| `ta.py` (+ Neustart) | 9/9 | 9/9 | Punkte-Paket `points[138]`, `/set won` (+/−, unter 0, über 999.999, 5·10⁹ → abgelehnt), Speichern beim Abmelden, Laden nach Neuanmeldung und nach **Serverneustart** |
+| `tb.py` | 28/28 | 28/28 | Umtausch en/de: Menü, Kurs, Yang→Won und Won→Yang, **sofort in der DB** (ohne Abmelden), Logs, zu wenig Yang/Won, ungültige Eingaben (`abc`, `0`, zu viel, `1.5`, `-1`, leer), Nein, Won-Grenze 999.999, Yang-Grenze (1.950.000.000 + 1 Won abgelehnt, 1.899.999.999 + 1 Won = 1.999.999.999), **Bestand zwischen Eingabe und „Ja“ per GM geändert** → Codes 2/3 vom Server, Handel offen → Code 4, Umlaute UTF-8, **„Ja“ 3× in einem TCP-Segment** → genau ein Umtausch |
+| `tb_k9.py` | 2/2 | 2/2 | Umtausch, 0,15 s danach `kill -9` des Kerns → DB hat den neuen Stand |
+| `tc.py` (Handel) | 20/20 | 20/20 | Won + Waffe gegen Yang, beide bieten Won, Anzeige beim Partner (`is_me`), `LESS_WON`, `WON_ADD` 0/1.000.000/2³¹/2³²−1 abgelehnt, Partner an der Grenze (Eintragen und erst beim Abschluss), Geber hat beim Abschluss zu wenig, Abbruch, **ACCEPT 3× beide Seiten + WON_ADD im selben Segment** → genau einmal, `WON_ADD` nach Partner-Annahme ignoriert, zweites Angebot (gilt wie bei Yang nur das erste), **Geber trennt im selben Segment wie die Annahme** (Summe erhalten, DB = Spiel), **`kill -9` direkt nach dem Handel** (DB beider Seiten aktuell), Logs |
+| `td.py` (Privatladen) | 16/16 | 16/16 | Preise im Ladenfenster (`won_price`), Kauf 10 Won + 5.000.000 Yang, nur Won, nur Yang, sofort in der DB, Logs, `NOT_ENOUGH_WON`, Won reicht/Yang nicht, **BUY 3× in einem Segment**, Verkäufer an der Won-Grenze (abgelehnt, nichts bewegt), Öffnen mit Bestand + Preisen > 999.999 / Preis 1.000.000 / 0xFFFFFFFF abgelehnt, Steuer 10 % (25 → 23 Won), Verkäufer bewegt/wirft das Item im selben Moment, **`kill -9` direkt nach dem Kauf** |
+| Größenprüfung | identisch | – | Server/Client-Header (siehe Protokoll-Tabelle) |
+| `fuzz.py` handshake/login/game | Server lebt | Server lebt | (auch in `reg5.sh`) |
+
+**Regression** (Test-DB vorher auf den Stand vor `[F-15]` + Migration zurückgesetzt), Release / ASan+UBSan: `reg5.sh` on – `tload` 11/11, `tadmin` 38/38, `flow2b` ok, `actions.py` 65 Befehle ohne Framing-Fehler, `t2d16` 51/51, Fuzzing Server lebt – und off – `t2d.py all` 51/51; `dup.py` 13/13, `t16.py` 10/10 (Archiv mit Spalte `won`), `g05.py` 17/17 (+ cleanup), `t05b.py all` 47/47, `sw.py` 15/15, `f04atest.py` 16/16, `f04btest.py` 33/33 (Testquest nur in der Laufzeitkopie), `exptest.py` a 12/12 + b 1/1 – jeweils in beiden Builds. `syserr` nur bekannte Einträge (Mob-Gruppen, Zugangsdaten-Warnung, `NOT EXIST NPC RACE VNUM[9004]`/`wrong QUEST_WAIT` aus `dup.py`/Tests wie vorher). ASan/UBSan: keine Laufzeitfehler; LeakSanitizer beim Beenden wie bisher (Kerne 12.814/435 Byte/Allokationen, `db` Login-Daten), kein Eintrag aus geänderten Dateien. Nicht mehr passend: `/tmp/f03/myshop.py` (altes 13-Byte-Format des `MYSHOP`-Eintrags; `td.py` ersetzt es).
+**CI `ki`** (Lauf `52111719540`, `src@d500281`): grün, FreeBSD clang **0** Warnungen, Windows MSVC unverändert gegenüber dem Lauf vor `[F-15]` (`52099700740`, gleiche Zählung, identische Meldungsliste). Client-CI siehe `cl:[F-15]`.
+Laufzeitkopie `/tmp/rt` (Programme, `game.txt`, `locale/english`) und Test-DB danach zurückgesetzt (Test-DB: Stand vorher **plus** Migration `f15_won.sql`, weil die `ki`-Programme die Spalte brauchen), Test-MariaDB beendet.
+
+### Nicht im Umfang (Folgepunkte, TODO)
+- `[F-15-1]` NPC-Läden mit Won-Preisen; `[F-15-2]` Won im Lager (Lagerverwalter lagert kein Won); `[F-15-3]` Website: Won im Charakterprofil/Ranking anzeigen (`player.won`), Itemshop; `[F-15-4]` Preisliste `myshop_pricelist` um Won erweitern (DB-Spalte); `[F-15-5]` Won fallen lassen/aufheben – bewusst nicht vorgesehen.
+
+### ⚑ Projektinhaber
+(1) **Backup**, dann `sql/migration/f15_won.sql` **vor** dem Start der neuen Programme; (2) neue **`db` und `game`** (alle Kerne + Auth) aus demselben Build (`TPlayerTable`, `TShopItemTable`, Paketgrößen); (3) aus `srv:ki` `share/locale/english/quest/won_exchange.quest`, `locale_list`, `quest_functions`, `translate.lua`, `translate_de.lua`, `locale_string.txt`, `locale_string_de.txt`, dann Quests mit dem **neuen** `qc` übersetzen (`make.py`, `[3c-05]`); (4) Client: neue `Metin2.exe` (CI-Artefakt) **und** Packs `root`, `uiscript`, `locale`, `ETC` – Server und Client nur zusammen (Privatladen-Pakete geändert); (5) im Spiel prüfen: Umtausch beim Lagerverwalter (de/en), Handel mit Won, Privatladen mit Won-Preis, Inventaranzeige.

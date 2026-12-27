@@ -131,6 +131,7 @@ Der Server legt **keinen Token** an und speichert nirgends einen Klartext-Token.
 - **Vor jeder Migration Sicherung** (z. B. `srv:sql/migration/1e_unused_tables_columns.sql`, `srv:sql/migration/f05a_account_password_argon2id.sql`).
 - **Binärlog** (`log_bin`) aktivieren, wenn eine Wiederherstellung auf einen genauen Zeitpunkt möglich sein soll (z. B. nach einem Dupe-Bug, `[F-03]`).
 - Die Tabelle `account.gametime*` (altes Bezahlmodell) ist nur noch für eine mögliche Homepage im Schema (`[1e-01a]`) – bei der Homepage-Planung entscheiden.
+- **Won (`[F-15]`):** Spalte `player.won` (`int unsigned`, 0 … 999.999, auch in `player_deleted`; Migration `srv:sql/migration/f15_won.sql`, **vor** den neuen Programmen ausführen). Bewegungen stehen in `log.log` (`WON_FROM_YANG`, `WON_TO_YANG`, `EXCHANGE_WON_GIVE/TAKE`, `SHOP_WON_BUY/SELL`, `WON_GM_SET`, `OVERFLOW_WON`); für die Website (Charakterprofil) lesbar wie `gold`.
 - **Archiv gelöschter Charaktere (`[G-16]`):** `db` kopiert vor jedem Löschen die Zeile aus `player.player` nach `player.player_deleted` (ohne die Tabelle lässt sich nichts löschen; Migration `srv:sql/migration/g16_player_deleted.sql`). Nur die Charakterzeile – Gegenstände und Quest-Flags werden gelöscht (Wiederherstellung dafür nur aus dem Backup). Die Tabelle wächst unbegrenzt und enthält `ip` und `account_id` → Aufbewahrungsfrist festlegen (Datenschutz). Neue Spalte in `player` → auch in `player_deleted` und in `c_szPlayerArchiveColumns`.
 
 ## 7. Betrieb und Überwachung
@@ -162,3 +163,4 @@ Der Server legt **keinen Token** an und speichert nirgends einen Klartext-Token.
 | `[2b-19]` | Gildenmitglied: Löschen/Einfügen auf getrennten Verbindungen | erledigt (24.12.2026), eine Warteschlange (`m_mainSQL`) |
 | `[F-07b]` | `player.exp` vorzeichenbehaftet, EXP ab Stufe 100 gekappt | erledigt (25.12.2026); bestehende DBs: Migration `f07b_player_exp_unsigned.sql` – Projektinhaber |
 | – | Backup-Konzept, Log-Aufbewahrung | vor dem Live-Betrieb einrichten |
+| `[F-15]` | Spalte `player.won` (zweite Geldbörse) | Migration `f15_won.sql` – Projektinhaber, vor dem Einspielen von `db`/`game` |
