@@ -28,7 +28,8 @@ DROP TABLE IF EXISTS `player`.`monarch_candidacy`;
 DROP TABLE IF EXISTS `player`.`monarch_election`;
 DROP TABLE IF EXISTS `player`.`object_proto_original`;  -- Kopie von object_proto, nie geladen
 DROP TABLE IF EXISTS `player`.`pcbang_ip`;
-DROP TABLE IF EXISTS `player`.`player_deleted`;
+-- player.player_deleted wird NICHT entfernt: db archiviert dort geloeschte Charaktere ([G-16],
+-- g16_player_deleted.sql); ohne die Tabelle laesst sich kein Charakter loeschen.
 DROP TABLE IF EXISTS `player`.`sms_pool`;
 
 -- player: Spalten jenseits von ITEM_SOCKET_MAX_NUM (= 3) bzw. ohne Lese-/Schreibzugriff

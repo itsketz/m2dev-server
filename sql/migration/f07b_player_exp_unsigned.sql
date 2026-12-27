@@ -34,8 +34,9 @@
 ALTER TABLE `player`.`player`
   MODIFY `exp` int(10) unsigned NOT NULL DEFAULT 0;
 
--- Altinstallationen, die die Tabelle player_deleted noch haben ([1e-01] hat sie
--- aus dem Schema entfernt): gleiche Spalte gleich anpassen, sonst scheitert das
--- Kopieren beim Loeschen eines Charakters mit mehr als 2.147.483.647 EXP.
+-- Archivtabelle player_deleted ([G-16], g16_player_deleted.sql): falls vorhanden,
+-- gleiche Spalte gleich anpassen, sonst wird beim Archivieren eines Charakters mit
+-- mehr als 2.147.483.647 EXP gekappt bzw. (Strict-Modus) das Loeschen abgelehnt.
+-- g16 macht dieselbe Aenderung; die Reihenfolge beider Skripte ist beliebig.
 ALTER TABLE IF EXISTS `player`.`player_deleted`
   MODIFY `exp` int(10) unsigned NOT NULL DEFAULT 0;

@@ -107,6 +107,9 @@ MySQL/MariaDB PASSWORD() is no longer used by the server files (it does not exis
   set your own password for it with pwhash --update before going live.
 - Details (parameters, configuration AUTH_PASSWORD_* in share/conf/game.txt): Documents/db.md section 4.
 
+Existing databases: run sql/migration/g16_player_deleted.sql once (archive table player.player_deleted;
+without it no character can be deleted).
+
 5.: Registration in the client and e-mail confirmation (step F-05b, 26.12.2026):
 
 Players can create an account in the login window of the client (button "Register"). The auth
