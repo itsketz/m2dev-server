@@ -2510,3 +2510,12 @@
 
 "You cannot trade: your trade partner would have more than %d Won.";
 "Handel nicht möglich: Dein Handelspartner hätte danach mehr als %d Won.";
+
+"You cannot buy this: the seller would have more than %d Won.";
+"Kauf nicht möglich: Der Verkäufer hätte danach mehr als %d Won.";
+
+"You cannot sell: you would have more than %d Won.";
+"Verkauf nicht möglich: Du hättest danach mehr als %d Won.";
+
+"You cannot open the shop: you would have more than %d Won.";
+"Laden kann nicht geöffnet werden: Du hättest danach mehr als %d Won.";
