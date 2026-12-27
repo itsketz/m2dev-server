@@ -5,6 +5,7 @@
 > Grundlage: vorhandene Doku (`AUDIT.md`, `STRUKTUR.md`, `DONE.md`, `TODO.md`, `db.md`, `audit_subbranches.md`, `cl:audit_client_2026-12.md`) – bereits erledigte Punkte werden nicht erneut gemeldet.
 > Kürzel: `src:` = `m2dev-server-src`, `srv:` = `m2dev-server`, `cl-src:` = `m2dev-client-src`, `cl:` = `m2dev-client`. IDs `[G-nn]` = neu in diesem Audit, `[xx-nn]`/`[F-nn]` = vorhandene TODO-Einträge.
 > Modell: Claude Opus 5.5. Prüfwerkzeuge nur in der Arbeitsumgebung (`/tmp/audit27/`), nicht im Repo.
+> **Status 27.12.2026 (nach dem Audit):** `[G-01]`, `[G-03]`, `[G-04]` (Trennen), `[G-05]`, `[G-06]` und der Log-Teil von `[G-11]` sind **erledigt** (Einzelheiten `src:Documents/DONE.md` „`[G-01]`…`[G-06]` — Sicherheitsfixes aus dem Gesamtaudit“). Dabei neu gefunden: `[G-16]` (Charakter löschen scheitert immer, Tabelle `player_deleted` fehlt), `[G-17]` (Client: `MONETARY_UNIT_JUN` fehlt), Folgepunkt `[G-04b]` (Bezugszeit der Speedhack-Prüfung, Begehbarkeitsprüfung) – siehe TODO. Der Befundtext unten ist der Stand des Audits.
 
 ---
 
@@ -15,7 +16,7 @@
 |---|---|---|---|---|
 | 1 | `[A-01]` (cl) | **Der `ki`-Client wurde noch nie gestartet.** `cl:Metin2.exe`, `config.exe`, `assets/PackMaker.exe` stammen unverändert aus `main` (letzte Änderung `cl@208baa32`); die Python-Stände seit `[F-04a]`/`[F-05b]` brauchen die neue `Metin2.exe` (z. B. `app.RestartClient`, `net.ConnectToAccountServerForRegister`). CI-Artefakt `output_win` (Lauf `51997413349`, = `cl-src@2bb7df9`, grün) einspielen, alle Packs neu bauen, Windows-Starttest. | bekannt | ½–1 Tag (Projektinhaber) |
 | 2 | `[3c-05]` | **Quest-Compiler ersetzen:** `srv:share/locale/english/quest/qc` ist weiter das alte FreeBSD-Binary (letzte Änderung nur Dateimodus, `srv@4bfb829`), `qc.exe` ebenso. Mit dem alten `qc` laden 32 Quests nicht. Danach `make.py`. | bekannt | 15 min |
-| 3 | `[G-01]` | **Lager-Passwort per `/safebox_change_password` beliebig schnell durchprobierbar** (nachgestellt: 200 Versuche in 3,3 s, jede mit eigener DB-Abfrage). | **NEU** | S (~1 h) |
+| 3 | `[G-01]` ✅ erledigt (`src@55cd04f`) | **Lager-Passwort per `/safebox_change_password` beliebig schnell durchprobierbar** (nachgestellt: 200 Versuche in 3,3 s, jede mit eigener DB-Abfrage). | **NEU** | S (~1 h) |
 | 4 | `[G-02]` ⚑ | **Registrierung im Client ist ab Werk an, aber es gibt noch keinen Mailer und keinen Aufräumjob** → unbestätigte Konten bleiben für immer, Namen und **fremde E-Mail-Adressen** lassen sich dauerhaft blockieren. Bis Mailer + Aufräumen laufen: `REGISTER_ENABLE: 0` oder bewusst von Hand bestätigen. | **NEU** | Entscheidung / S |
 | 5 | `[2d-05]` | Eigene SQL-Zugangsdaten, eingeschränkter DB-Benutzer, `ADMINPAGE_PASSWORD` ≥ 16 Zeichen; `srv:sql/Readme.txt` Abschnitt 2 (Z. 25–45) empfiehlt weiterhin `GRANT ALL PRIVILEGES ON *.* … WITH GRANT OPTION` mit dem Passwort „password“ – **nicht befolgen**, stattdessen `db.md` Abschnitt 2. | bekannt | 30 min |
 | 6 | `[F-05a]` (6) | Konto `admin` aus `srv:sql/account.sql` (Altformat) mit `./pwhash --update admin` auf ein eigenes Passwort setzen oder löschen. | bekannt | 5 min |
@@ -25,12 +26,12 @@
 ### Bald (vor öffentlichem Betrieb empfohlen)
 | ID | Was | Neu/bekannt | Aufwand |
 |---|---|---|---|
-| `[G-03]` | Slash-Befehle umgehen den Chat-Zähler – bis 300 Befehle/s je Verbindung (Grenze nur `PACKET_RATE_LIMIT`). | **NEU** | S |
-| `[G-04]` ⚑ | Bewegungsprüfung: Speedhack wird nur protokolliert, keine Begehbarkeitsprüfung (Wand-/Blockflächen), Teleport-Prüfung nur je Paket. | **NEU** | M–L |
+| `[G-03]` ✅ erledigt (`src@973ad43`) | Slash-Befehle umgehen den Chat-Zähler – bis 300 Befehle/s je Verbindung (Grenze nur `PACKET_RATE_LIMIT`). | **NEU** | S |
+| `[G-04]` ⚑ – Trennen erledigt (`src@50fed8e`), Rest `[G-04b]` offen | Bewegungsprüfung: Speedhack wird nur protokolliert, keine Begehbarkeitsprüfung (Wand-/Blockflächen), Teleport-Prüfung nur je Paket. | **NEU** | M–L |
 | `[2d-c1]` | Schlüsseltausch ohne Server-Authentisierung (aktiver Mittelsmann) – betrifft seit `[F-05b]` auch Registrierungsdaten (Passwort, E-Mail). | bekannt | ~1 Tag |
-| `[G-05]` | Löschcode für Charaktere ohne Fehlversuchsgrenze. | **NEU** | S |
-| `[G-06]` | Client: zwei Texte beim Einsetzen von Steinen fehlen in allen Sprachen → `NameError` (`uiinventory.py` Z. 910/916). | **NEU** | S (15 min) |
-| `[G-11]` | Lager-Passwort im Klartext und ohne Groß-/Kleinschreibung verglichen; Löschcode im `syslog`. | bekannt (`db.md` Abschn. 4), **ohne TODO-ID** | M |
+| `[G-05]` ✅ erledigt (`src@47b41fc`) | Löschcode für Charaktere ohne Fehlversuchsgrenze. | **NEU** | S |
+| `[G-06]` ✅ erledigt (`cl@03144f7e`) | Client: zwei Texte beim Einsetzen von Steinen fehlen in allen Sprachen → `NameError` (`uiinventory.py` Z. 910/916). | **NEU** | S (15 min) |
+| `[G-11]` – Log-Teil erledigt (`src@47b41fc`) | Lager-Passwort im Klartext und ohne Groß-/Kleinschreibung verglichen; Löschcode im `syslog`. | bekannt (`db.md` Abschn. 4), **ohne TODO-ID** | M |
 | `[2c-07]` (cl) | Item-Mall: Server sendet `http://<WEB_MALL_URL>/ishop…` (HTTP) – mit der Website auf HTTPS umstellen. | bekannt | S |
 | `[4c-11]` | Nur bei Windows-Hosting: geordnetes Beenden testen. | bekannt | 1 h (Projektinhaber) |
 
@@ -41,7 +42,7 @@
 | ID | Frage |
 |---|---|
 | `[G-02]` | Registrierung im Client bis zum Mailer **abschalten** (`REGISTER_ENABLE: 0`) oder an lassen und von Hand bestätigen? Aufräumen unbestätigter Konten (Vorschlag `db.md` 4a: nach 7 Tagen) durch Website-Cronjob oder durch den Server? |
-| `[G-04]` | Anti-Cheat-Strategie Bewegung: nur protokollieren (heute), Spieler zurücksetzen oder trennen? Zusammen mit `[F-01]` (HWID) planen. |
+| `[G-04]` | Anti-Cheat-Strategie Bewegung: nur protokollieren (heute), Spieler zurücksetzen oder trennen? Zusammen mit `[F-01]` (HWID) planen. **→ Entschieden 27.12.2026: „speedhack trennen wenn geloggt“, umgesetzt (`src@50fed8e`).** |
 | `[G-08]` | Registrierung meldet „E-Mail vergeben“ – bequem, verrät aber, ob eine Adresse registriert ist. So lassen oder neutrale Antwort („Prüfe dein Postfach“)? |
 | `[G-09]` | Passwörter höchstens 16 Zeichen (Protokollgrenze). Auf 64 erweitern (Client + Server + Website, Protokolländerung)? |
 | `[2d-13]` | P2P absichern – zurückgestellt (23.12.2026); bei einem Rechner unkritisch. |
@@ -68,7 +69,7 @@ Zusätzlich in Kap. 4 die weiter gültigen bekannten Punkte (mit TODO-ID, nachge
 
 ## 2. Neue Befunde (Einzelheiten)
 
-### `[G-01]` MITTEL – Lager-Passwort ohne Fehlversuchsgrenze beim Ändern · **NEU** · Sofort
+### `[G-01]` MITTEL – Lager-Passwort ohne Fehlversuchsgrenze beim Ändern · **NEU** · Sofort · ✅ erledigt 27.12.2026 (`src@55cd04f`, `srv@a14200d`)
 - **Bereich:** Sicherheit, Server (`game` + `db`).
 - **Beleg:** `src:src/game/cmd_general.cpp` Z. 896–937 (`do_safebox_change_password`): keine Zeit- oder Versuchsgrenze, jeder Aufruf schickt `GD::SAFEBOX_CHANGE_PASSWORD`. `src:src/db/ClientManager.cpp` Z. 957–967 (je Aufruf ein `SELECT password FROM safebox …`), Z. 980 Vergleich mit `strcasecmp` (Groß-/Kleinschreibung egal). Zum Vergleich: Öffnen per `/safebox_password` nur alle 10 s (`src:src/game/char.cpp` Z. 5690), Item-Mall ebenso (`cmd_general.cpp` Z. 958).
 - **Nachweis:** Test-MariaDB + Release-Build (`/home/claude/build/server`, Kern 1), Testclient (`/tmp/audit27/scripts/sbpw.py`): 200 × `/safebox_change_password <Versuch> 999999` → **200 Befehle in 3,25 s, `Com_select` +200, Verbindung bleibt bestehen.** Das Testkonto hat kein Lager – es wurde nichts geändert. Hochgerechnet bei `PACKET_RATE_LIMIT: 300`: alle 10⁶ Ziffern-Passwörter in < 1 h je Verbindung.
@@ -83,27 +84,27 @@ Zusätzlich in Kap. 4 die weiter gültigen bekannten Punkte (mit TODO-ID, nachge
 - **Vorschlag:** bis Mailer + Aufräumen produktiv laufen `REGISTER_ENABLE: 0` (Knopf meldet dann „deaktiviert“) **oder** bewusst von Hand bestätigen. Aufräumen als Cronjob (SQL aus `db.md` 4a) – sinnvoll unabhängig von der Website, z. B. als Teil von `srv:` Betriebsskripten.
 - **Aufwand:** Konfiguration 1 min; Cronjob S · **Entscheidung:** ja (siehe Kap. 0).
 
-### `[G-03]` MITTEL – Slash-Befehle ohne eigene Ratenbegrenzung · **NEU** · Bald
+### `[G-03]` MITTEL – Slash-Befehle ohne eigene Ratenbegrenzung · **NEU** · Bald · ✅ erledigt 27.12.2026 (`src@973ad43`, `srv@469abbe`)
 - **Bereich:** Sicherheit/DoS, Server.
 - **Beleg:** `src:src/game/input_main.cpp` Z. 688–692: Befehle (`/…`) gehen direkt an `interpret_command`, **bevor** der Chat-Zähler `IncreaseChatCounter()` (Z. 695, Trennung ab 10) greift. Einzige Grenze ist `PACKET_RATE_LIMIT: 300` (`srv:share/conf/game.txt` Z. 24).
 - **Auswirkung:** Jeder Spieler kann bis zu ~300 Befehle/s auslösen. Gezeigt mit `[G-01]`; jeder Befehl mit DB- oder P2P-Arbeit (z. B. `/safebox_change_password`) wird so zum Verstärker gegen `db`/MariaDB.
 - **Vorschlag:** Befehlszähler je Charakter (Token-Bucket, z. B. 10/s, Burst 20) für Spieler ohne GM-Rang; Überschreitung verwerfen + einmal loggen.
 - **Aufwand:** S · **Entscheidung:** nein.
 
-### `[G-04]` MITTEL – Bewegung wird kaum geprüft (Speed-/Wandhack) · **NEU** · Bald ⚑
+### `[G-04]` MITTEL – Bewegung wird kaum geprüft (Speed-/Wandhack) · **NEU** · Bald ⚑ · Trennen bei Speedhack ✅ erledigt 27.12.2026 (`src@50fed8e`, `srv@fba42a9`); Begehbarkeit/Bezugszeit offen → `[G-04b]`
 - **Bereich:** Client-Vertrauen / Anti-Cheat, Server.
 - **Beleg:** `src:src/game/input_main.cpp` Z. 1578–1595: einzige Grenze ist der Abstand **je Paket** (25 m zu Fuß, 40 m beritten); Z. 1600–1621: Speedhack-Erkennung schreibt nur `SPEEDHACK: DETECTED`, die Trennung ist auskommentiert. `CHARACTER::Move`/`Sync` (`src:src/game/char.cpp` Z. 2884–2895, 2616–2683) setzen die vom Client gemeldete Position ohne Prüfung auf Blockflächen (`ATTR_BLOCK`/`IsMovablePosition`); `CHARACTER::Goto` Z. 2698 „TODO: Distance check required“. `SyncPosition` (Z. 1839 ff.) ist dagegen gut begrenzt.
 - **Auswirkung:** Mehrere 25-m-Schritte kurz hintereinander (Speedhack) und Laufen durch Wände/Blockflächen werden angenommen; nur das Log zeigt es.
 - **Vorschlag:** (1) Weg je Zeitfenster gegen `POINT_MOV_SPEED` prüfen (Summe der Abstände / Zeit, Toleranz für Lag), bei Überschreitung zurücksetzen (`Show` + `Stop` wie bei der Teleport-Prüfung); (2) Zielzelle per `SECTREE_MANAGER::IsMovablePosition` prüfen; (3) Trennung erst nach mehreren Treffern. Vorher mit echten Clients messen (Fehlalarme bei Lag).
 - **Aufwand:** M–L · **Entscheidung:** ja (Strategie: loggen / zurücksetzen / trennen).
 
-### `[G-05]` NIEDRIG – Löschcode ohne Fehlversuchsgrenze · **NEU** · Bald
+### `[G-05]` NIEDRIG – Löschcode ohne Fehlversuchsgrenze · **NEU** · Bald · ✅ erledigt 27.12.2026 (`src@47b41fc`, `srv@c916978`)
 - **Beleg:** `src:src/game/input_login.cpp` Z. 455–497 (`PlayerDelete`, keine Zeit-/Versuchsgrenze, Z. 472 schreibt den eingegebenen Code ins `syslog`); `src:src/db/ClientManagerPlayer.cpp` Z. 1003–1010 (Vergleich der letzten 7 Ziffern).
 - **Auswirkung:** Mit Kontozugang lassen sich die 10⁷ Codes bei ≤ 300 Paketen/s in im Mittel ~4,6 h durchprobieren → Charakter löschen; jeder Versuch steht im `syslog`.
 - **Vorschlag:** Fehlversuchszähler je Konto (z. B. 5 → Trennen + 10 min Sperre); Code nicht mehr loggen (siehe `[G-11]`).
 - **Aufwand:** S.
 
-### `[G-06]` NIEDRIG – Client: Texte beim Einsetzen von Steinen fehlen → `NameError` · **NEU** · Bald
+### `[G-06]` NIEDRIG – Client: Texte beim Einsetzen von Steinen fehlen → `NameError` · **NEU** · Bald · ✅ erledigt 27.12.2026 (`cl@03144f7e`, Schlüssel in allen 17 Sprachen in `…0` umbenannt)
 - **Beleg:** `cl:assets/root/localeinfo.py` Z. 361–362 und 368–369 verwenden `REFINE_FAILURE_CAN_NOT_ATTACH0` und `REFINE_FAILURE_NO_GOLD_SOCKET0`; in `locale_game.txt` heißen die Schlüssel ohne `0` (z. B. `cl:assets/locale/locale/en/locale_game.txt` Z. 475, 482). `…_CAN_NOT_ATTACH0` gibt es nur in `ae`, `…_NO_GOLD_SOCKET0` in **keiner** der 17 Sprachen. Aufrufer: `cl:assets/root/uiinventory.py` Z. 910 und 916.
 - **Auswirkung:** Stein auf ein unpassendes Item bzw. ohne Goldfassung ziehen → Python-Ausnahme (`NameError`; nach einem Sprach-Neuladen per `LoadLocaleData` überschreibt der gleichnamige Text die Funktion → `TypeError`), die Meldung erscheint nicht, Eintrag in `syserr.txt`.
 - **Vorschlag:** in `localeinfo.py` die vorhandenen Schlüssel benutzen (oder `…0`-Zeilen in allen Sprachen ergänzen). Gefunden per Skript (alle in `def`-Rümpfen benutzten Großbuchstaben-Namen gegen jede `locale_game.txt`); pyflakes erkennt das nicht.
@@ -129,7 +130,7 @@ Zusätzlich in Kap. 4 die weiter gültigen bekannten Punkte (mit TODO-ID, nachge
 - **Auswirkung:** Ein Fehler wie `while true do end` in einer eigenen Quest hält den ganzen Kern an (alle Spieler des Kerns). Quests stammen vom Betreiber – kein Angriff, aber ein Betriebsrisiko beim geplanten Quest-Bau.
 - **Vorschlag:** Befehlszähler-Hook (z. B. 10⁷ Anweisungen je Aufruf → Abbruch mit `syserr` und Quest-Name). **Aufwand:** S–M.
 
-### `[G-11]` NIEDRIG – Lager-Passwort im Klartext, Löschcode im Log · bekannt (`db.md` Abschnitt 4), **bisher ohne TODO-ID** · Bald
+### `[G-11]` NIEDRIG – Lager-Passwort im Klartext, Löschcode im Log · bekannt (`db.md` Abschnitt 4), **bisher ohne TODO-ID** · Bald · Teil (1) Log ✅ erledigt 27.12.2026 (`src@47b41fc`, auch `social_id` in der `AUTH_LOGIN`-Zeile der `db`); Teil (2) offen
 - **Beleg:** `player.safebox.password` `varchar(6)` Klartext, Vergleich in `src:src/db/ClientManager.cpp` Z. 639–640 (Laden, `strcmp`) und Z. 980 (Ändern, `strcasecmp` – uneinheitlich); Löschcode = letzte 7 Ziffern von `account.social_id` (Klartext), eingegebener Code in `syslog` (`src:src/game/input_login.cpp` Z. 472).
 - **Auswirkung:** Wer die DB oder die Logs liest, kennt Lager-Passwörter und Löschcodes; Logs mit Löschcodes sind personenbezogene Geheimnisse.
 - **Vorschlag:** (1) Log-Zeile ohne Code (sofort, S); (2) Lager-Passwort und Löschcode als Argon2id/HMAC speichern (Migration ähnlich `[F-05a]`, Upgrade beim nächsten richtigen Eingeben), dabei `[G-01]`/`[G-05]` mit lösen. **Aufwand:** M.
