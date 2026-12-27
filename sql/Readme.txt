@@ -133,3 +133,14 @@ confirmed. Existing accounts are not affected (they keep status 'OK').
 - Unconfirmed accounts (only counts): SELECT COUNT(*) FROM account.account WHERE status='UNCONF';
 - Rules, rate limits (REGISTER_* in share/conf/game.txt) and the contract with the website:
   Documents/db.md section 4a, Documents/STRUKTUR.md chapter 4.15.
+
+6.: Inventory with 4 pages (step F-16, 27.12.2026) - REQUIRED for existing databases:
+
+The inventory has 4 pages (180 cells instead of 90). Equipped items are stored with their wear index
+and do not move; the belt inventory moves from cells 152..167 to 224..239.
+- Existing databases: stop db/game (old programs), backup, then run
+  sql/migration/f16_inventory_4pages.sql once BEFORE starting the new db/game. It moves belt items and
+  quickslot entries on belt cells and creates the table player.schema_migration with the entry
+  'f16_inventory_4pages'. The new db refuses to start without this entry (syserr: "[F-16] ...").
+  New installations: player.sql already contains the table and the entry.
+- Server (db + game) and client (Metin2.exe + packs) must be updated together.
