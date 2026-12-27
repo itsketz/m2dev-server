@@ -2504,3 +2504,9 @@
 
 "You are sending commands too fast. Please wait a moment.";
 "Du sendest Befehle zu schnell. Bitte warte einen Moment.";
+
+"You cannot trade: you would have more than %d Won.";
+"Handel nicht möglich: Du hättest danach mehr als %d Won.";
+
+"You cannot trade: your trade partner would have more than %d Won.";
+"Handel nicht möglich: Dein Handelspartner hätte danach mehr als %d Won.";

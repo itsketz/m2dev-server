@@ -2522,3 +2522,9 @@
 
 "You are sending commands too fast. Please wait a moment.";
 "You are sending commands too fast. Please wait a moment.";
+
+"You cannot trade: you would have more than %d Won.";
+"You cannot trade: you would have more than %d Won.";
+
+"You cannot trade: your trade partner would have more than %d Won.";
+"You cannot trade: your trade partner would have more than %d Won.";
