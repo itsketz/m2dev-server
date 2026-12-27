@@ -2558,3 +2558,35 @@ Start-Log je Kern: `NETGUARD: command_rate 10/s burst 30 …`, `NETGUARD: speedh
 
 ### ⚑ Projektinhaber
 Einspielen: neue `game` (alle Kerne + Auth) **und** `db` aus demselben Build; `share/conf/game.txt` (10 neue Zeilen, siehe Tabelle) und `share/locale/english/locale_string.txt` + `locale_string_de.txt` (3 neue Texte) aus `srv@c916978`; Client: Pack `locale` neu bauen (`cl@03144f7e`). Kein DB-Skript, kein Protokollwechsel. Prüfen unter Windows: Lager öffnen/Passwort ändern wie gewohnt; 5 × falsches Lager-Passwort → Sperrmeldung; Metinstein auf unpassenden Gegenstand ziehen → Chat-Meldung statt Fehler in `syserr.txt`. Nach den ersten Live-Tagen `syslog` auf `CMD_FLOOD` und `SPEEDHACK:` prüfen (Fehlalarme melden; Rückfall `SPEEDHACK_DISCONNECT: 0` bzw. höhere `COMMAND_RATE_*`).
+
+---
+
+## `[G-16]` — Charakter löschen (Archivtabelle `player_deleted`)
+
+Stand 27.12.2026 · Claude (Unteragent) · Entscheidung Projektinhaber 27.12.2026 11:58: „G-16 Variante A“ (Tabelle wieder anlegen, gelöschte Charaktere bleiben archiviert).
+
+**Commits:** `src@e1a7cd1` (Code), `srv` (SQL, Commit „[G-16] Archivtabelle …“).
+
+### Ursache
+`[1e-01]` hat `player.player_deleted` als „ungenutzt“ entfernt. `db` baut den Namen aber dynamisch (`player%s_deleted`) und kopierte jeden Charakter vor dem Löschen per `INSERT INTO player%s_deleted SELECT * FROM player%s WHERE id=%d` (`db/ClientManagerPlayer.cpp`, `__RESULT_PLAYER_DELETE`). Fehler 1146 → Ablehnung. Der Client zeigt dann „Du kannst den Charakter nicht löschen.“ (Paket `PLAYER_DELETE_WRONG_SOCIAL_ID`), und seit `[G-05]` zählte das als falscher Löschcode. Weitere Zugriffe auf die Tabelle (Code, Quests, Lua, SQL, Werkzeuge in beiden Server-Repos): keine.
+
+### Tabelle
+`player.player_deleted` = dieselben 49 Spalten wie `player.player` (inkl. `exp int unsigned`, `[F-07b]`), InnoDB, Indizes `account_id_idx`, `name_idx`, `id_idx`. Keine Zusatzspalten (der Code schreibt keine, auch keinen Löschzeitpunkt). `id` ist **bewusst nicht eindeutig**: ein vorhandener Archiveintrag (Abbruch nach dem Kopieren, neu eingespielte `player`-Tabelle) blockiert das Löschen nicht und wird nicht überschrieben.
+
+### Änderungen
+- `src:src/db/ClientManagerPlayer.cpp`: `c_szPlayerArchiveColumns` (Z. 1053 ff.) – Kopie mit Spaltenliste statt `SELECT *`, damit eine zusätzliche Spalte in nur einer der beiden Tabellen das Löschen nicht wieder bricht. **Regel:** neue Spalte in `player` → auch in `player_deleted` und in diese Liste, sonst wird sie nicht archiviert.
+- Vor dem Kopieren wird ein vorhandener Spieler-Cache der `db` mit `CreatePlayerSaveQuery` synchron geschrieben (dieselbe Verbindung wie die Kopie), sonst könnte das Archiv einen älteren Stand enthalten (Verbindung im Spiel getrennt → Stand nur im Cache).
+- Serverfehler (Kopie scheitert, `player_index` nicht aktualisiert, SQL-Fehler beim Nachsehen) → neues Paket `DG::PLAYER_DELETE_ERROR` (`common/packet_headers.h`, 0x9149); `game` (`input_db.cpp` `HandlePlayerDeleteError`) sendet dem Client dasselbe allgemeine Fehlerpaket, **ohne** Zähler/Sperre `[G-05]`. Der Client kennt kein eigenes Ergebnis dafür; keine Client-Änderung. `syserr` der `db`: „PLAYER_DELETE FAILED <pid> CANNOT INSERT TO player_deleted (errno …), character kept“. Stufengrenzen und falscher Code zählen weiter wie bisher.
+- `srv:sql/player.sql` (Tabelle), neu `srv:sql/migration/g16_player_deleted.sql` (mehrfach ausführbar; gleicht auch eine noch vorhandene Alttabelle an: Primärschlüssel weg, `hp`/`mp`/`part_*`/`exp` verbreitert), `1e_unused_tables_columns.sql` entfernt die Tabelle **nicht mehr** (ein erneuter Lauf hätte den Fehler zurückgebracht), Hinweis in `f07b_player_exp_unsigned.sql` (dessen `ALTER TABLE IF EXISTS player_deleted` bleibt; Reihenfolge beliebig), `sql/Readme.txt`.
+
+### Was beim Löschen mit den Daten passiert (unverändert)
+Archiviert wird nur die Zeile aus `player`. Gelöscht werden: Gegenstände des Charakters (Inventar, Ausrüstung, Gürtel, Drachenstein-Inventar; Lager und Itemshop-Lager gehören dem Konto und bleiben), Quest-Flags, Affekte, Gildenmitgliedschaft, Privatladen-Preisliste, Freundesliste. Ein wiederhergestellter Charakter hat also keine Gegenstände und keinen Quest-Stand.
+
+### Tests (Linux, Test-MariaDB 10.11, Testclient)
+- Migration zweimal auf der Test-DB; Ergebnis identisch mit der Definition in `player.sql`; Alttabelle von vor `[1e-01]` mit Datenzeile zweimal migriert (Zeile bleibt).
+- `/tmp/g16/t16.py` (Release) 10/10: Tabelle weggenommen → 6 × richtiger Code abgelehnt, 6 × `syserr`, Charakter/Item/Quest unverändert, danach 4 × falscher Code ohne Sperre; dann richtiger Code löscht, neue Archivzeile neben einem vorhandenen Eintrag mit gleicher `id`, Archiv enthält den Stand aus dem Cache, Item und Quest-Flag gelöscht.
+- Regression (ASan/UBSan-Build): `t05b.py all` 47/47, `actions.py` 65 Befehle ohne Framing-Fehler, `t2d.py all` 51/51, `sw.py` 14/14, `dup.py` 13/13, `fuzz.py` handshake/login/game ohne Absturz, `g05.py` 17/17. Keine ASan-/UBSan-Fehler; LeakSanitizer meldet beim Beenden Lecks in unveränderten Stellen, darunter `[G-16a]`.
+- CI (`gh workflow run build --ref ki`, Lauf `52099700740`): grün, FreeBSD clang 0 Warnungen, Windows MSVC 378 (243 × C4267, 64 × C4244, 49 × C4456, 22 × C4702 – unverändert).
+
+### ⚑ Projektinhaber
+`sql/migration/g16_player_deleted.sql` ausführen; neue `db` **und** `game` aus demselben Build. Falls `1e_unused_tables_columns.sql` auf einer Datenbank mit Archivdaten lief, stehen die alten Einträge nur noch im Backup von davor.

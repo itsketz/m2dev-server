@@ -131,6 +131,7 @@ Der Server legt **keinen Token** an und speichert nirgends einen Klartext-Token.
 - **Vor jeder Migration Sicherung** (z. B. `srv:sql/migration/1e_unused_tables_columns.sql`, `srv:sql/migration/f05a_account_password_argon2id.sql`).
 - **Binärlog** (`log_bin`) aktivieren, wenn eine Wiederherstellung auf einen genauen Zeitpunkt möglich sein soll (z. B. nach einem Dupe-Bug, `[F-03]`).
 - Die Tabelle `account.gametime*` (altes Bezahlmodell) ist nur noch für eine mögliche Homepage im Schema (`[1e-01a]`) – bei der Homepage-Planung entscheiden.
+- **Archiv gelöschter Charaktere (`[G-16]`):** `db` kopiert vor jedem Löschen die Zeile aus `player.player` nach `player.player_deleted` (ohne die Tabelle lässt sich nichts löschen; Migration `srv:sql/migration/g16_player_deleted.sql`). Nur die Charakterzeile – Gegenstände und Quest-Flags werden gelöscht (Wiederherstellung dafür nur aus dem Backup). Die Tabelle wächst unbegrenzt und enthält `ip` und `account_id` → Aufbewahrungsfrist festlegen (Datenschutz). Neue Spalte in `player` → auch in `player_deleted` und in `c_szPlayerArchiveColumns`.
 
 ## 7. Betrieb und Überwachung
 
