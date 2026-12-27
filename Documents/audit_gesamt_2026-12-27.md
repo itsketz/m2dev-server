@@ -6,6 +6,7 @@
 > Kürzel: `src:` = `m2dev-server-src`, `srv:` = `m2dev-server`, `cl-src:` = `m2dev-client-src`, `cl:` = `m2dev-client`. IDs `[G-nn]` = neu in diesem Audit, `[xx-nn]`/`[F-nn]` = vorhandene TODO-Einträge.
 > Modell: Claude Opus 5.5. Prüfwerkzeuge nur in der Arbeitsumgebung (`/tmp/audit27/`), nicht im Repo.
 > **Status 27.12.2026 (nach dem Audit):** `[G-01]`, `[G-03]`, `[G-04]` (Trennen), `[G-05]`, `[G-06]` und der Log-Teil von `[G-11]` sind **erledigt** (Einzelheiten `src:Documents/DONE.md` „`[G-01]`…`[G-06]` — Sicherheitsfixes aus dem Gesamtaudit“). Dabei neu gefunden: `[G-16]` (Charakter löschen scheitert immer, Tabelle `player_deleted` fehlt), `[G-17]` (Client: `MONETARY_UNIT_JUN` fehlt), Folgepunkt `[G-04b]` (Bezugszeit der Speedhack-Prüfung, Begehbarkeitsprüfung) – siehe TODO. Der Befundtext unten ist der Stand des Audits.
+> **`[G-17]` erledigt 27.12.2026:** Zweitwährung „Won“ in allen 17 `locale_game.txt` (`cl@cdf9b6e4`, `cl@4433309e`; `cl-src:Documents/DONE.md`). ⚑ Packs `locale` und `root` neu bauen.
 
 ---
 
