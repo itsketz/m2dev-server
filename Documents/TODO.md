@@ -6,6 +6,8 @@
 > Erledigte Punkte werden abgehakt (`- [x]`) und in `Documents/DONE.md` referenziert.
 > Gliederung nach der vollständigen Arbeitsanweisung vom 12.12.2026 (`WORKFLOW.md`). Prioritäten und Begründungen: `AUDIT.md`.
 
+> **Gesamtaudit 27.12.2026:** neue Befunde `[G-01]`–`[G-15]` und nachgeprüfte offene Punkte mit Prioritätsliste („Sofort vor Live-Betrieb“, „Bald“, „Später“, „Entscheidung Projektinhaber“) in `Documents/audit_gesamt_2026-12-27.md` (in allen vier Repos identisch). Noch nicht umgesetzt.
+
 ---
 
 ## ⚑ Zu tun durch den Projektinhaber (Stand 26.12.2026, nach `[F-05b]` Registrierung im Client)
