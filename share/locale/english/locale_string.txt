@@ -2519,3 +2519,6 @@
 
 "[Storeroom] Please wait %d seconds before changing the password again.";
 "[Storeroom] Please wait %d seconds before changing the password again.";
+
+"You are sending commands too fast. Please wait a moment.";
+"You are sending commands too fast. Please wait a moment.";

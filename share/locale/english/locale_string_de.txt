@@ -2501,3 +2501,6 @@
 
 "[Storeroom] Please wait %d seconds before changing the password again.";
 "[Lager] Bitte warte %d Sekunden, bevor du das Passwort erneut änderst.";
+
+"You are sending commands too fast. Please wait a moment.";
+"Du sendest Befehle zu schnell. Bitte warte einen Moment.";
