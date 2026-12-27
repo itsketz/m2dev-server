@@ -589,3 +589,6 @@ q.end_other_pc_block
 get_special_item_group
 say_npc
 pc.change_name
+pc.get_won
+pc.yang_to_won
+pc.won_to_yang

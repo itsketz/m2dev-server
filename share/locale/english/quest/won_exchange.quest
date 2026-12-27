@@ -1,0 +1,99 @@
+-- [F-15] Won (zweite Geldboerse): Umtausch beim Lagerverwalter (warehouse_keeper, 9005)
+-- 100.000.000 Yang <-> 1 Won, beide Richtungen. Pruefung und Buchung macht der Server in C++
+-- (pc.yang_to_won / pc.won_to_yang, Ergebniscodes siehe questlua_pc.cpp); die Grenzen hier
+-- dienen nur der Anzeige (WON_YANG_RATE, WON_MAX, GOLD_MAX aus src/common/length.h).
+quest won_exchange begin
+	state start begin
+		function fmt(n)
+			-- 1234567 -> "1.234.567" (nur Funktionen aus quest_functions, qc prueft das)
+			n = math.floor(n)
+			local out = ""
+			while n >= 1000 do
+				out = "." .. string.format("%03d", math.mod(n, 1000)) .. out
+				n = math.floor(n / 1000)
+			end
+			return string.format("%d", n) .. out
+		end
+
+		function read_count(maxn)
+			local n = tonumber(input())
+			if n == nil or n < 1 or n > maxn or n ~= math.floor(n) then
+				say_title(gameforge.subquest_26._30_sayTitle)
+				say(gameforge.won_exchange._90_say)
+				return 0
+			end
+			return n
+		end
+
+		function show_result(r)
+			say_title(gameforge.subquest_26._30_sayTitle)
+			if r == 0 then
+				say(string.format(gameforge.won_exchange._150_say, won_exchange.fmt(pc.get_gold()), won_exchange.fmt(pc.get_won())))
+			elseif r == 2 then
+				say(gameforge.won_exchange._160_say)
+			elseif r == 3 then
+				say(gameforge.won_exchange._170_say)
+			elseif r == 4 then
+				say(gameforge.won_exchange._180_say)
+			else
+				say(gameforge.won_exchange._190_say)
+			end
+		end
+
+		when warehouse_keeper.chat.gameforge.won_exchange._10_npcChat begin
+			local RATE = 100000000
+			local WON_MAX = 999999
+			local GOLD_MAX = 2000000000
+
+			say_title(gameforge.subquest_26._30_sayTitle)
+			say(string.format(gameforge.won_exchange._20_say, won_exchange.fmt(RATE)))
+			say(string.format(gameforge.won_exchange._30_say, won_exchange.fmt(pc.get_gold()), won_exchange.fmt(pc.get_won())))
+			local s = select(gameforge.won_exchange._40_select, gameforge.won_exchange._50_select, gameforge.locale.cancel)
+
+			if s == 1 then
+				local byGold = math.floor(pc.get_gold() / RATE)
+				local maxn = math.min(byGold, WON_MAX - pc.get_won())
+				say_title(gameforge.subquest_26._30_sayTitle)
+				if byGold < 1 then
+					say(string.format(gameforge.won_exchange._60_say, won_exchange.fmt(RATE)))
+					return
+				end
+				if maxn < 1 then
+					say(string.format(gameforge.won_exchange._70_say, won_exchange.fmt(WON_MAX)))
+					return
+				end
+				say(string.format(gameforge.won_exchange._80_say, won_exchange.fmt(maxn), won_exchange.fmt(RATE)))
+				local n = won_exchange.read_count(maxn)
+				if n < 1 then
+					return
+				end
+				say_title(gameforge.subquest_26._30_sayTitle)
+				say(string.format(gameforge.won_exchange._100_say, won_exchange.fmt(n * RATE), won_exchange.fmt(n)))
+				if select(gameforge.locale.yes, gameforge.locale.no) == 1 then
+					won_exchange.show_result(pc.yang_to_won(n))
+				end
+			elseif s == 2 then
+				local maxn = math.min(pc.get_won(), math.floor((GOLD_MAX - 1 - pc.get_gold()) / RATE))
+				say_title(gameforge.subquest_26._30_sayTitle)
+				if pc.get_won() < 1 then
+					say(gameforge.won_exchange._110_say)
+					return
+				end
+				if maxn < 1 then
+					say(string.format(gameforge.won_exchange._120_say, won_exchange.fmt(GOLD_MAX - 1)))
+					return
+				end
+				say(string.format(gameforge.won_exchange._130_say, won_exchange.fmt(maxn), won_exchange.fmt(RATE)))
+				local n = won_exchange.read_count(maxn)
+				if n < 1 then
+					return
+				end
+				say_title(gameforge.subquest_26._30_sayTitle)
+				say(string.format(gameforge.won_exchange._140_say, won_exchange.fmt(n), won_exchange.fmt(n * RATE)))
+				if select(gameforge.locale.yes, gameforge.locale.no) == 1 then
+					won_exchange.show_result(pc.won_to_yang(n))
+				end
+			end
+		end
+	end
+end
