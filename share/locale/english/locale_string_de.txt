@@ -2495,3 +2495,9 @@
 
 "Weekend event ended: %s from %s.";
 "Wochenend-Event beendet: %s von %s.";
+
+"[Storeroom] Too many wrong passwords. Try again in %d minutes.";
+"[Lager] Zu viele falsche Passwörter. Versuche es in %d Minuten erneut.";
+
+"[Storeroom] Please wait %d seconds before changing the password again.";
+"[Lager] Bitte warte %d Sekunden, bevor du das Passwort erneut änderst.";

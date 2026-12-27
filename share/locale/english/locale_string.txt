@@ -2513,3 +2513,9 @@
 
 "상대방이 친구 추가를 받을 수 없는 상태입니다.";
 "The player cannot accept friend requests right now.";
+
+"[Storeroom] Too many wrong passwords. Try again in %d minutes.";
+"[Storeroom] Too many wrong passwords. Try again in %d minutes.";
+
+"[Storeroom] Please wait %d seconds before changing the password again.";
+"[Storeroom] Please wait %d seconds before changing the password again.";
