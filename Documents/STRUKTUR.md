@@ -282,7 +282,7 @@ Asynchron sind nur die SQL-Verbindungen (`CAsyncSQL`, je ein Thread mit Query-Qu
 - Monster/NPCs: `regen.txt`/`npc.txt` je Karte, Gruppen aus `group*.txt`, Werte aus `mob_proto` (über DB-Boot).
 - **Proto-Neuladen `/reload p`** (seit `[F-12a]`, `[4a-17]`): `db` liest Skill-/Item-/Mob-Protos neu und schickt sie an alle Kerne (`DG::RELOAD_PROTO`). Ein `CMob` wird nie freigegeben oder ersetzt, solange der Kern läuft (`CMobManager::m_map_pkMobStorage`): vorhandene Vnums werden an Ort und Stelle aktualisiert (lebende NPCs sehen die neuen Werte sofort, Stufe/HP erst beim Neuerscheinen), neue Vnums kommen dazu, entfernte bleiben nur für lebende NPCs erhalten (kein neues Erscheinen). Items werden wie bisher neu gebunden; Items, deren Vnum entfernt wurde, behalten ihre alten Daten (`ITEM_MANAGER::m_map_retiredProto`, `syserr` je Vnum). Bewegungsdaten (`CMotionManager::Build`) und Gruppen (`group*.txt`) werden ohne Leck neu geladen. Speicher gemessen (Kern 1, Release): vorher +5,2 MB je Neuladen, nachher ab dem ersten Neuladen gleichbleibend.
 - **Kosten im Betrieb** (gemessen in `[F-12d]`, `[5c-15]`): `/reload q` hält den Kern, auf dem es läuft, ~1,4 s an (alle Spieler dieses Kerns stehen); `/reload p` ~0,24 s je Kern, in der `db` ~6.900 Spiegel-`REPLACE` über die Spieler-Verbindung (Speichern wartet bis 0,6 s).
-- Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern.
+- Inventar über `libgame/grid` und `char_item.cpp`, Gürtel-/Drachenstein-Inventar mit eigenen Helfern. Seit `[F-16]` 4 Seiten (Feldaufteilung Kap. 4.17).
 
 ### 4.6 Quest-System
 - Quellen: `share/locale/english/quest/*.quest` – **246 Dateien** (Stand 1d): 239 aktiv in `locale_list` (`make.py` → `pre_qc.py` → `qc` → `quest/object/`, 9.592 Ausgabedateien, 239 Zustandsdateien; Stand 2c – vorher 238, weil `guild_manage.quest` als `quest guild_building` kompiliert wurde) + 7 Saison-Events zum Aktivieren (`new_christmas`, `new_christmas_gift_box`, `new_christmas_nog`, `new_christmas_sock`, `new_easter_gift_box_gf`, `olympic_badge`, `event_mob_invasion`). 41 Test-/Alt-/`xxx_*`-Quests in 1d entfernt.
@@ -534,6 +534,14 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 **Handel:** `ExchangeSub::CG::WON_ADD`/`GC::WON_ADD`/`GC::LESS_WON`; `CExchange::AddWon`, Grenzprüfung vor jeder Buchung in `Accept`, Log `EXCHANGE_WON_GIVE`/`_TAKE`.
 
 **Privatladen:** `TShopItemTable.won_price` (CG `MYSHOP`), `packet_shop_item.won_price` (GC `SHOP`), `ShopSub::GC::NOT_ENOUGH_WON`; Prüfung beim Öffnen (`CHARACTER::OpenMyShop`) und Kauf (`CShop::Buy`: Käufer-Bestand, Verkäufer-Grenze, gleicher Steuersatz), Log `SHOP_WON_BUY`/`_SELL`. NPC-Läden und ShopEx immer `won_price = 0`; die ShopEx-„Zweitwährung“ (Gegenstand) ist davon unabhängig.
+
+### 4.17 Inventar mit 4 Seiten (seit `[F-16]`)
+
+**Felder** (`common/length.h` Z. 18–20, 87 ff., 151, 700/701; Client `GameType.h` Z. 39–143 mit denselben Werten): Inventar 0..179 (`INVENTORY_PAGE_COUNT` 4 × `INVENTORY_PAGE_SIZE` 45, je Seite 5×9), Ausrüstung `INVENTORY_MAX_NUM + WEAR_*` = 180..211, Drachenstein angelegt 212..223, Gürtel 224..239, `INVENTORY_AND_EQUIP_SLOT_MAX` 240. Reserve für weitere Drachenstein-Decks = 0. **Regel:** alle Felder < 255 (`static_assert`), weil Schnellleiste (`TQuickslot.pos`, `player.quickslot`), `bItemGrid` (Feld + 1) und einige Parameter BYTE sind.
+
+**Seiten:** Gegenstände reichen nie über eine Seite (`CHARACTER::IsEmptyItemGrid`: Seite = Feld / `INVENTORY_PAGE_SIZE`); `CExchange::CheckSpace` prüft mit einer 5×9-Fläche je Seite in der Reihenfolge von `GetEmptyInventory`.
+
+**DB:** angelegte Gegenstände `window EQUIPMENT`, `pos` = WEAR-Index (unabhängig von `INVENTORY_MAX_NUM`); Inventar und Gürtel `window INVENTORY`, `pos` = Feld. Pflicht-Migrationen stehen in `player.schema_migration`; `db` startet nur mit `f16_inventory_4pages` (`CClientManager::CheckSchemaMigrations`, `db/ClientManager.cpp` Z. 3243 ff.).
 
 ---
 
