@@ -172,7 +172,7 @@ m2dev-server-src/
 | Paketverarbeitung | `input.cpp` (Framing, Dispatch), `input_login.cpp`, `input_auth.cpp`, `input_main.cpp` (3.500 Zeilen, Spielpakete), `input_db.cpp`, `input_p2p.cpp`, `packet_info.cpp` (Header → Größe/Name), `packet_structs.h`, `packet_reader/writer.h` |
 | Entities | `char*.cpp` (`char.cpp` 7.500 Zeilen; Kampf, Items, Skills, Affekte, Pferd, Drachenstein), `char_manager.cpp`, `entity*.cpp`, `mob_manager.cpp`, `motion.cpp`, `vid.h` |
 | Welt | `sectree*.cpp` (Sektoren 6400×6400, Zellen 50), `regen.cpp`, `dungeon.cpp`, `map_location.cpp`, `war_map.cpp`, `threeway_war.cpp`, `start_position.cpp` |
-| Items/Handel | `item*.cpp`, `exchange.cpp` (seit `[F-03b]` Handelsplätze per Item-ID, `GetExchangeItem`; `[F-03a]` Gold-Obergrenze vor dem Abschluss), `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp`; nach Handel/Laden `CHARACTER_MANAGER::SaveAndFlushTrade` (sofort speichern + `GD::FLUSH_TRADE_PLAYERS`, `[F-03d]`), NPC-Verkauf/Würfel/Drachenstein speichern sofort (`[F-03c]`) |
+| Items/Handel | `item*.cpp`, `exchange.cpp` (seit `[F-03b]` Handelsplätze per Item-ID, `GetExchangeItem`; `[F-03a]` Gold-Obergrenze vor dem Abschluss; `[F-18]` Raster 4 × 6, Kap. 4.18), `shop*.cpp`, `safebox.cpp`, `refine.cpp`, `cube.cpp`, `DragonSoul.cpp`; nach Handel/Laden `CHARACTER_MANAGER::SaveAndFlushTrade` (sofort speichern + `GD::FLUSH_TRADE_PLAYERS`, `[F-03d]`), NPC-Verkauf/Würfel/Drachenstein speichern sofort (`[F-03c]`) |
 | Soziales | `guild*.cpp`, `party.cpp`, `messenger_manager.cpp`, `marriage.cpp` (Liebespunkte-Rechnung in `marriage_point.h`, 64 Bit, `[F-07c]`), `MarkManager.cpp` (Gildenlogos; Gildensymbole – JPEG, PNG oder TGA 2/10, 64 × 128, ≤ 64 KB, Rohdaten in `guild_symbol.tga` – geprüft über `GuildSymbolCheck.h`, `[2d-c2]`, PNG/TGA seit 24.12.2026) |
 | Quests/Lua | `questmanager.cpp`, `questlua.cpp` (Lua-Init), `quest_language.cpp/.h` (Quest-Texte je Sprache, seit `[F-04b]`), `questlua_compat.cpp` + `lua_incl.h` (Lua-5.0-Verhalten, seit 3c), 22 × `questlua_*.cpp` (Lua-Funktionstabellen `pc`, `npc`, `item`, `dungeon`, …), `questnpc.cpp`, `questpc.cpp`, `questevent.cpp` |
 | Events | `event.cpp`, `event_queue.cpp` (zeitgesteuerte Callbacks), `weekend_schedule.cpp` + `weekend_event.cpp` (Wochenend-Events `[F-08]`, Kap. 4.11) |
@@ -542,6 +542,10 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 **Seiten:** Gegenstände reichen nie über eine Seite (`CHARACTER::IsEmptyItemGrid`: Seite = Feld / `INVENTORY_PAGE_SIZE`); `CExchange::CheckSpace` prüft mit einer 5×9-Fläche je Seite in der Reihenfolge von `GetEmptyInventory`.
 
 **DB:** angelegte Gegenstände `window EQUIPMENT`, `pos` = WEAR-Index (unabhängig von `INVENTORY_MAX_NUM`); Inventar und Gürtel `window INVENTORY`, `pos` = Feld. Pflicht-Migrationen stehen in `player.schema_migration`; `db` startet nur mit `f16_inventory_4pages` (`CClientManager::CheckSchemaMigrations`, `db/ClientManager.cpp` Z. 3243 ff.).
+
+### 4.18 Handelsfenster (seit `[F-18]`)
+
+Raster je Seite `EXCHANGE_GRID_WIDTH` 4 × `EXCHANGE_GRID_HEIGHT` 6 = `EXCHANGE_ITEM_MAX_NUM` 24 Felder (`game/exchange.h`; Client `PythonExchange.h` und `uiscript/exchangedialog.py` gleiche Werte). `CExchange` hält je Platz Item-ID (`[F-03b]`), Inventarfeld, Größe und Rasterfeld; `AddItem` prüft Rasterfeld < 24 und freien Platz im `CGrid` (Gegenstände 1 breit, 1–3 hoch); Abschluss: `Check` → `CheckSpace` (`[F-16]`, je Inventarseite) → Gold-/Won-Grenzen → `Done` → `SaveAndFlushTrade` (`[F-03]`). Pakete: `CG EXCHANGE` `arg2` = Rasterfeld (BYTE), `GC EXCHANGE` `ITEM_ADD` mit Rasterfeld in `arg2.cell`.
 
 ---
 

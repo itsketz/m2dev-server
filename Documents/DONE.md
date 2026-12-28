@@ -2725,3 +2725,45 @@ Stand 27./28.12.2026 · Claude (Unteragent) · nur `[F-16]`. Auftrag Projektinha
 - ⚑ **Projektinhaber – Einspielen (Reihenfolge Pflicht):** (1) Server mit den alten Programmen beenden; (2) **Backup** `player`; (3) `f16_inventory_4pages.sql` ausführen; (4) neue **`db` und `game`** (alle Kerne + Auth) aus demselben Build ab `src@273bc7c` starten; (5) **Client gleichzeitig**: neue `Metin2.exe` (CI-Artefakt) und Packs `root`, `uiscript`, `locale`. Alter Client und neuer Server haben verschiedene Feldnummern (Ausrüstung 90 ff. ↔ 180 ff.) und passen nicht zusammen – nur gemeinsam verteilen. (6) Im Spiel prüfen: Reiter I–IV, angelegte Ausrüstung und Gürtel-Tränke alter Charaktere an ihrem Platz, Gegenstand auf Seite 4 ablegen/anlegen.
 - `game.py` Strg+J (Reittier-Gegenstand suchen) durchsucht wie bisher nur Seite 1 – unverändert gelassen.
 - Mehr Drachenstein-Decks/neue WEAR-Plätze erfordern künftig eine Gürtel-Migration (Hinweis in `length.h`).
+
+---
+
+## `[F-18]` — Größeres Handelsfenster
+
+Stand 28.12.2026 · Claude (Unteragent) · nur `[F-18]`. Auftrag Projektinhaber 28.12.2026 14:42 (wörtlich): „Ebenfalls die Handelsfenstergröße anpassne, dass mehr Slots zur Verfügung stehen“.
+
+- **Branch-Prüfung:** nur `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`).
+- **Commits:** `src@b9fd3df` (Server-Code), `cl-src@695c6ea` (Client C++), `cl-src@643baf8` (Werkzeug `preview.py f18`), `cl@908db2c2` (Layout), Doku (`cl-src@bdb0502`, `cl@7fb04bc4`, diese).
+
+### Gewählte Größe: 24 Felder je Seite (4 Spalten × 6 Reihen, vorher 4 × 3 = 12)
+Keine Zahl vorgegeben. Gründe: Gegenstände sind im Spiel immer 1 Feld breit und 1–3 Felder hoch (`item_proto.size`, z. B. Glefe/Speer 3000/3010 = 3, Rüstungen/Schwerter = 2). Mit 6 Reihen passen zwei 3-hohe Gegenstände übereinander (vorher genau einer je Spalte); die Breite 4 bleibt, damit das Fenster nur höher wird (282 × 188 → 282 × 284) und die Aufteilung Partner links/eigene Seite rechts, Yang-/Won-Zeile und `[C-DESIGN-i]`-„Annehmen“ unverändert bleiben. Das Fenster passt bei 1024×768 und 1280×720 mittig neben das Inventar (Simulation, `cl:[F-18]`). Der Empfänger hat seit `[F-16]` 180 Inventarfelder – 24 Gegenstände sind dort immer prüfbar.
+
+**Größe später ändern:** Server `src/game/exchange.h` `EXCHANGE_GRID_WIDTH`/`EXCHANGE_GRID_HEIGHT`, Client `src/UserInterface/PythonExchange.h` dieselben Werte, Layout `uiscript/exchangedialog.py` `GRID_X_COUNT`/`GRID_Y_COUNT`; alles andere rechnet sich. Grenzen: Felder ≤ 255 (BYTE, `static_assert`), Höhe ≥ 3 (`static_assert`); eine andere Breite als 4 braucht ein breiteres Layout.
+
+### Änderungen (Server)
+- `game/exchange.h` Z. 6–20: `EXCHANGE_GRID_WIDTH` 4, `EXCHANGE_GRID_HEIGHT` 6, `EXCHANGE_ITEM_MAX_NUM` = Breite × Höhe = 24 (vorher fest 12). Die Platz-Arrays `m_aItemPos`, `m_adwItemID` (`[F-03b]`), `m_abItemSize`, `m_abItemDisplayPos` wachsen mit; jedes Gegenstand belegt mindestens ein Feld, also reichen 24 Einträge für ein volles Raster. `static_assert` BYTE-Feldnummer und Höhe ≥ 3.
+- `game/exchange.cpp` Z. 135: `CGrid(EXCHANGE_GRID_WIDTH, EXCHANGE_GRID_HEIGHT)` statt fest `(4,3)`. Z. 194–199: `AddItem` lehnt `display_pos >= EXCHANGE_ITEM_MAX_NUM` ausdrücklich ab (`syserr` „EXCHANGE AddItem: display_pos … out of range“) – vorher nur indirekt über `CGrid::IsEmpty` (Reihe außerhalb).
+- **Unverändert geprüft:** alle Schleifen über `EXCHANGE_ITEM_MAX_NUM` (Konstruktor, `GetExchangeItem`, `AddItem`, `RemoveItem`, `Check`, `CheckSpace`, `Done`, `Cancel`); `CheckSpace` (`[F-16]`, 4 Seiten × 5×9) und Drachenstein-Prüfung arbeiten je Gegenstand; Logs `EXCHANGE_GIVE/TAKE` je Gegenstand; `[F-03]` sofort speichern (`SaveAndFlushTrade`) und `[F-15]` Won/Yang unverändert; `input_main.cpp` `CInputMain::Exchange` reicht `arg2` (BYTE) weiter.
+- **Protokoll unverändert:** `TPacketCGExchange` 13 Byte (`arg2` = Rasterfeld, BYTE), `packet_exchange` (GC) 50 Byte (`arg2` = `TItemPos` mit Rasterfeld in `cell`). Keine Tabelle/DB-Spalte betroffen. Client-Paketprüfgerüst `/tmp/cl2b10`: 321/321.
+- **Bestand, nicht geändert (Folgepunkt `[F-18-1]`):** `GC ITEM_DEL` schickt den Platz-Index (`RemoveItem(pos)`), der Client löscht aber nach Rasterfeld. Nur über ein gebautes `CG ITEM_DEL` erreichbar – der Client sendet es nie (`SendExchangeItemDelPacket` ist `assert`-gesperrt); Anzeige beim Partner könnte dann falsch sein, Handel selbst bleibt korrekt (Server prüft per ID).
+
+### Client – siehe `cl-src:Documents/DONE.md` „`cl:[F-18]`“
+`PythonExchange.h` gleiche Konstanten; `exchangedialog.py` Raster 4 × 6, Zeilen darunter um 96 px tiefer, Trennbalken aus zwei ungestreckten `middlebar.sub`; `uiexchange.py` unverändert.
+
+### Tests (Linux, Testclient, Test-MariaDB; Release und ASan/UBSan)
+Skripte `/tmp/f18/t/t18.py`, `setup18.py` (nicht im Repo; KiTest = GM, KiEmp2; Inventare per SQL vorbereitet).
+
+| Test | Release | ASan/UBSan | Inhalt |
+|---|---|---|---|
+| `t18.py main` | 21/21 | 21/21 | **Raster:** 3-hoher Gegenstand an Feld 16/20 (ragt unter Reihe 6) abgelehnt, an Feld 12 angenommen; **Feld 24/25/47/100/254/255 abgelehnt** (6 × `syserr` „out of range“), Feld 23 und 15 angenommen (vorher Grenze 11), schon angebotener Gegenstand nicht doppelt; **voller Handel:** a 17 Gegenstände (2 × 3-hoch, 3 × 2-hoch, 12 × 1) = alle 24 Felder, b 24 einzelne – Partner sieht jedes Feld + vnum, 18. Gegenstand bei vollem Raster abgelehnt, dazu 3 Won + 1.000 Yang gegen 2 Won, **ACCEPT 3× je Seite** → genau ein Abschluss: 17 a→b, 24 b→a, Won 19/11, Yang 99.000/51.000, **sofort in der DB** (`[F-03]`), 41 `EXCHANGE_TAKE`-Logzeilen; **Dupe-Versuche:** angebotenen Gegenstand (Feld 23) verschieben/fallen lassen/benutzen → vom Server gesperrt, Abschluss danach genau 17, keine Kopie; **Geber trennt im selben Moment wie die Annahme** → alle 17 auf genau einer Seite, DB-Summe gleich, auch nach dem Abmelden |
+| `t18.py full 10` | 3/3 | 3/3 | Empfänger hat nur 10 verstreute freie Felder (170 belegt): 11 Gegenstände → abgelehnt („no space“), nichts bewegt, Handel beendet; genau 10 → angenommen |
+| `t18.py k9` | 2/2 | 2/2 | 24 + 17 Gegenstände + 4 Won, **`kill -9` des Kerns** 0,15 s nach dem Abschluss → DB beider Seiten aktuell (a +24, b +17, Won 6/14) |
+| `[F-16]` `post.py`, `persist`, `full.py a/b` | 29/29, 2/2, 5/5, 3/3 | 29/29, 2/2, 5/5, 3/3 | 4 Inventarseiten, Handel an volles Inventar |
+| `fuzz.py` handshake/login/game | Server lebt | Server lebt | |
+
+**Regression** (Test-DB vorher jeweils auf den Stand vor `[F-18]` zurückgesetzt), Release / ASan+UBSan: `reg5.sh` on – `tload` 11/11, `tadmin` 38/38, `flow2b` ok, `actions.py` 65 Befehle ohne Framing-Fehler, `t2d16` 51/51, Fuzzing Server lebt – und off – `t2d.py all` 51/51; `dup.py` 13/13, `t16.py` 10/10, `g05.py` 17/17 (+ cleanup), `t05b.py all` 47/47, `sw.py` 15/15, `f04atest.py` 16/16, `f04btest.py` 33/33, `exptest.py` a 12/12 + b 1/1; `[F-15]` `ta` 8/8 (+ 1/1 nach Neustart), `tb` 28/28, `tc` 20/20 (Handel mit Won), `td` 16/16. – jeweils in beiden Builds. `syserr` nur bekannte Einträge (Zugangsdaten-/Admin-Warnungen, Sonderdrop-Duplikate, Verbindungsabbrüche der Tests) plus die 6 erwarteten „out of range“-Zeilen aus `t18.py`. ASan/UBSan: keine Laufzeitfehler; LeakSanitizer beim Beenden wie bisher (Kerne 12.814 Byte/435 Allokationen bzw. wenige Byte mehr je Anmeldung, `db` Login-Daten), kein Eintrag aus `exchange.cpp`. Hinweis: der zusätzliche `tc.py`-Lauf in `/tmp/f18/own.sh` brach beim Anmelden ab, weil das Skript die Figuren vorher nicht nebeneinander setzt (Testskript-Fehler); der reguläre `tc.py`-Lauf der Regression (mit Positionen) ist in beiden Builds 20/20.
+**CI `ki`** (Lauf `52379617941`, `src@b9fd3df`): grün, FreeBSD clang **0** Warnungen, Windows MSVC Meldungsliste identisch mit Lauf `52131251942` (einzige Abweichung: die vorhandene C4456 in `exchange.cpp` steht 7 Zeilen tiefer, 419 → 426). Client-CI `52379769222` grün (`cl:[F-18]`).
+Laufzeitkopie `/tmp/rt` (Programme) und Test-DB danach zurückgesetzt, Test-MariaDB beendet.
+
+### ⚑ Projektinhaber
+(1) Neue **`game`** (alle Kerne + Auth) aus `ki` ab `src@b9fd3df` (die `db` ist nicht betroffen, kann aber wie immer aus demselben Build kommen); (2) **Client gleichzeitig**: neue `Metin2.exe` (CI-Artefakt `m2dev-client-src`) und Pack `uiscript` – **Server und Client nur zusammen**: eine alte exe zeigt Gegenstände an Feld 12–23 nicht an, der Handel ginge trotzdem durch; (3) im Spiel prüfen (`cl-src:Documents/client_design.md` Kap. 3.2, Zeile `[F-18]`): 24 Felder je Seite, 3-hohe Waffe in der unteren Hälfte, Partner sieht alles am selben Platz.
