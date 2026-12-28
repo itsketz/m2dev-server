@@ -468,7 +468,7 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 ### 4.12 EXP-Werte und Maximalstufe (seit `[F-07b]`)
 
-**Maximalstufe:** `PLAYER_MAX_LEVEL: 120` in `srv:share/conf/game.txt` (Entscheidung Projektinhaber 25.12.2026; ohne Zeile Code-Standard 99, `src/game/config.cpp`; Obergrenze `PLAYER_MAX_LEVEL_CONST` = 120 in `src/common/length.h`). Auf der Maximalstufe gibt es keine EXP mehr (`PointChange(POINT_EXP)` kehrt sofort zurück), `/level` begrenzt auf 120. Alle stufenabhängigen Tabellen haben 121 Einträge (`exp_table_common`, `party_exp_distribute_table`, `aiExpLossPercents`).
+**Maximalstufe:** `PLAYER_MAX_LEVEL: 115` in `srv:share/conf/game.txt` (Entscheidung Projektinhaber 28.12.2026 „max level 115, nicht 120“, vorher 120 vom 25.12.2026; ohne Zeile Code-Standard 99, `src/game/config.cpp`; Obergrenze `PLAYER_MAX_LEVEL_CONST` = 120 in `src/common/length.h`). Auf der Maximalstufe gibt es keine EXP mehr (`PointChange(POINT_EXP)` kehrt sofort zurück), `/level` begrenzt auf `PLAYER_MAX_LEVEL` (jetzt 115; Code-Obergrenze 120, Anheben bis 120 ohne Umbau nur über `game.txt`). Alle stufenabhängigen Tabellen haben 121 Einträge (`exp_table_common`, `party_exp_distribute_table`, `aiExpLossPercents`).
 
 **Wertebereich:** EXP und NEXT_EXP sind **uint32** (0 … 4.294.967.295) – `CHARACTER::GetExp/GetNextExp` (`DWORD`), `TPlayerTable.exp`, DB-Spalte `player.exp int(10) unsigned`. Die EXP-Tabelle braucht ab Stufe 100 mehr als `INT32_MAX` (99: 2.050.000.000, 100: 2.150.000.000 … 120: 2.500.000.000). Ein Tabellenwert über `UINT32_MAX` bricht den Build ab (Narrowing in der Initialisierung, `src/game/constants.cpp`) – dann müssten Paket, DB und Client auf 64 Bit erweitert werden.
 

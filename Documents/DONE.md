@@ -2767,3 +2767,10 @@ Laufzeitkopie `/tmp/rt` (Programme) und Test-DB danach zurückgesetzt, Test-Mari
 
 ### ⚑ Projektinhaber
 (1) Neue **`game`** (alle Kerne + Auth) aus `ki` ab `src@b9fd3df` (die `db` ist nicht betroffen, kann aber wie immer aus demselben Build kommen); (2) **Client gleichzeitig**: neue `Metin2.exe` (CI-Artefakt `m2dev-client-src`) und Pack `uiscript` – **Server und Client nur zusammen**: eine alte exe zeigt Gegenstände an Feld 12–23 nicht an, der Handel ginge trotzdem durch; (3) im Spiel prüfen (`cl-src:Documents/client_design.md` Kap. 3.2, Zeile `[F-18]`): 24 Felder je Seite, 3-hohe Waffe in der unteren Hälfte, Partner sieht alles am selben Platz.
+
+## `[F-09]` Maximalstufe 115 (28.12.2026)
+
+- **Auftrag (Projektinhaber, wörtlich):** „bitte danach noch bearbeiten, max level 115, nicht 120“.
+- **Änderung:** `srv:share/conf/game.txt` `PLAYER_MAX_LEVEL: 120` → `PLAYER_MAX_LEVEL: 115` (nur diese Zeile). Kein Code geändert: `gPlayerMaxLevel` wird aus `game.txt` gelesen und auf `PLAYER_MAX_LEVEL_CONST` (120) begrenzt (`src/game/config.cpp` Z. 942–946).
+- **Verhalten (aus dem Code geprüft):** Stufenaufstieg über 115 nicht möglich (`char.cpp` Z. 3105), auf Stufe 115 keine EXP mehr (`char.cpp` Z. 3174), Fertigkeits-EXP ebenso (`char_skill.cpp` Z. 422/450). Charaktere, die schon über 115 sind, behalten ihre Stufe, bekommen aber keine EXP mehr.
+- **Unverändert:** EXP-Tabelle bis 120 und die 64-Bit-Fixes aus `[F-07b]`; Anheben bis 120 ist ohne Umbau nur über `game.txt` möglich. Quests und Client haben keine feste 120-Grenze (geprüft: keine Stufenvergleiche ≥ 115 in den Quests, Client ohne eigene Maximalstufe). Die Website-ZIP (`[W-01]`, nicht im Repo) zeigt im EXP-Balken noch bis 120.
