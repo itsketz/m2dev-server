@@ -95,7 +95,7 @@
 | Sonstiges | stb_image **2.34** / stb_image_write **1.19** (`include/`, für Gildenlogos; = Client, seit 23.12.2026 `[3b-09]`, `nothings/stb` `21866938dc82`), XoshiroCpp (Zufall; = Upstream, keine Releases) | `include/`, `libthecore/XoshiroCpp.hpp` |
 | Optionen | `ENABLE_ASAN` (AddressSanitizer) | `CMakeLists.txt` |
 | Versionskennung | `GIT_DESCRIBE` aus `git describe` in `game`/`db` | `CMakeLists.txt` |
-| CI | GitHub Actions: Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm@v1`, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard`, Warnungen je Kategorie und (seit 3d) die Laufzeit-Bibliotheken (`NEEDED`) der FreeBSD-Binaries. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
+| CI | GitHub Actions (alle Actions per Commit-SHA, `[G-13]`): Job „Linux (clang, ASan+UBSan) + Laufzeittests“ (`linux-asan`, seit `[R2-15]`, Kap. 4.19), Job „FreeBSD (clang 23)“ (`vmactions/freebsd-vm` v1.6.2, FreeBSD 15.2, `pkg install llvm23`) und Job „Windows (MSVC)“ (`windows-latest`, VS 2026 / v145, CMake 4.5); Trigger Push auf `main`/`ki` und manuell (`workflow_dispatch`), nur Leserechte. Log zeigt Versionen, `-std`-Schalter bzw. `LanguageStandard`, Warnungen je Kategorie und (seit 3d) die Laufzeit-Bibliotheken (`NEEDED`) der FreeBSD-Binaries. Push startet derzeit keinen Lauf → `[3a-07]` | `.github/workflows/main.yml` |
 | Neueste Upstream-Versionen (geprüft 14./15.12.2026) | libsodium 1.0.22, spdlog 1.17.0, MariaDB Connector/C 3.4.12, LZO 2.10 – alle seit 3b eingebaut; Lua 5.5.1 seit 3c (neueste Version laut lua.org; 5.4.9 ist die letzte 5.4); stb_image 2.34 / stb_image_write 1.19 seit 23.12.2026 (`[3b-09]`). Laufzeit (3d): MariaDB-LTS 12.3.4 / 11.8.10 / 11.4.14 / 10.11.20, Python 3.15.1; libsodium seit 24.12.2026 1.0.23 | `TODO.md` `[3b-01]`, `[3d-05]`, `[3d-10]` |
 | Datenbank | **MariaDB 12.3 LTS – festgelegt vom Projektinhaber am 15.12.2026** (11.8 LTS ginge ebenfalls; seit 3d; getestet 12.3.4 und 10.11, `[3d-05]`); `sql_mode=NO_ENGINE_SUBSTITUTION` empfohlen (`[3d-08]`; Strict-Modus seit Nachtrag `[F-12a]` in den Tests fehlerfrei, Entscheidung offen). MySQL 8.x nicht getestet (`PASSWORD()` gibt es dort nicht, `[3b-03]`). Engines: InnoDB 18, Aria 32, MyISAM 7 Tabellen – Vorschlag `[3d-09]` | README, `srv:sql/Readme.txt`, `Documents/db.md` |
 | Linux-Testbetrieb | seit 2a lauffähig (`select`-Backend korrigiert): `db` + `game_auth` + Kanal 1 Kern 1–3 gegen MariaDB 10.11, seit 3d auch gegen 12.3.4, auch mit ASan/UBSan; Linux braucht `libssl-dev` (OpenSSL) | `DONE.md` Schritt 2a, 3d |
@@ -148,6 +148,7 @@ m2dev-server-src/
     ├── db/             DB-Server (49 Dateien) – Details 3.3
     ├── qc/             Quest-Compiler: .quest → Lua-Zustandsdateien (eigener Lexer qc_lexer.*, liblua nur zur Syntaxprüfung)
     └── pwhash/         Werkzeug: Argon2id-Hash für account.password (neue Konten, Passwort setzen/prüfen), seit [F-05a]
+└── tests/              Laufzeittests (seit [R2-15], Kap. 4.19): run.sh, harness/, client/, suites/, packets/, README.md
 ```
 
 | Modul | Typ | LOC | Abhängigkeiten |
@@ -546,6 +547,10 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 ### 4.18 Handelsfenster (seit `[F-18]`)
 
 Raster je Seite `EXCHANGE_GRID_WIDTH` 4 × `EXCHANGE_GRID_HEIGHT` 6 = `EXCHANGE_ITEM_MAX_NUM` 24 Felder (`game/exchange.h`; Client `PythonExchange.h` und `uiscript/exchangedialog.py` gleiche Werte). `CExchange` hält je Platz Item-ID (`[F-03b]`), Inventarfeld, Größe und Rasterfeld; `AddItem` prüft Rasterfeld < 24 und freien Platz im `CGrid` (Gegenstände 1 breit, 1–3 hoch); Abschluss: `Check` → `CheckSpace` (`[F-16]`, je Inventarseite) → Gold-/Won-Grenzen → `Done` → `SaveAndFlushTrade` (`[F-03]`). Pakete: `CG EXCHANGE` `arg2` = Rasterfeld (BYTE), `GC EXCHANGE` `ITEM_ADD` mit Rasterfeld in `arg2.cell`.
+
+### 4.19 Laufzeittests und CI (seit `[R2-15]`)
+
+`tests/` (Anleitung `tests/README.md`): `run.sh` → `run.py` führt Gruppen aus; jede Gruppe stellt den Ausgangszustand der Wegwerf-DB her (`harness/fixture.sh`), startet `db`, Auth und 1–3 Kerne aus `$M2T_WORK/rt` (aufgebaut von `harness/runtime.py` aus dem Build-Ordner und `m2dev-server/share`, `conf` als Kopie mit erzeugten SQL-/Admin-Werten), lässt die Suiten laufen (`suites/`, Python-Testclient `client/m2client.py` mit XChaCha20-Strom, Paket-Layout aus den Headern), stoppt mit SIGTERM und wertet die ASan/UBSan/LSan-Berichte aus (`harness/check_san.py`, `lsan.supp`). Zugangsdaten nur in `$M2T_WORK/secrets` (zufällig, 0600). NETGUARD zählt je Quell-IP – jede Suite nutzt eine eigene Adresse aus `127.0.1.0/24`. `packets/compare_sizes.py` vergleicht die Paketgrößen mit `m2dev-client-src`. CI-Job `linux-asan` (ubuntu-24.04, clang, Debug + `-fsanitize=address,undefined`, MariaDB 11.8 als Service-Container) baut, prüft Paketgrößen und führt `run.sh --setup ci` aus (~16 min).
 
 ---
 

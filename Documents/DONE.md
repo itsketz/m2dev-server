@@ -2796,3 +2796,42 @@ Stand 29.12.2026 · Claude (Unteragent) · Auftrag Projektinhaber: „Ja starte 
   - CI `ki` (Lauf `52567744047`, `src@fc1271f`): grün.
 - **Grenzen:** geprüft wird der Eintrag, nicht das Schema selbst (aus alter Sicherung zurückgespielte Einzeltabellen fallen nicht auf). Nicht mit ASan gebaut. Windows nur im CI gebaut.
 - ⚑ **Projektinhaber:** `register_existing.sql` einmal auf bestehenden Datenbanken, **vor** den neuen Programmen (TODO, Pflichtliste).
+
+## `[R2-15]`/`[G-13]` — Tests im Repo und in der CI (Run2 B3)
+
+Stand 29.12.2026 · Claude (Unteragent B3) · nur `[R2-15]` (+ `[G-13]`, LSan-Unterdrückung aus `[R2-06]`). Auftrag Projektinhaber 29.12.2026 17:17 (wörtlich): „Ja starte parallel“ (B1, B2, B3 parallel).
+
+- **Branch-Prüfung:** nur `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`). Keine Quelldatei von B1/B2 geändert.
+- **Commits:** `src@f7be3fd` (tests/), `src@a7ea598` (CI), Korrekturen aus den CI-Läufen `src@51b059d`, `src@610f4d7`, `src@39ae081`, `src@6314c6e`, `src@61fc878` (Suite `shop` von B1, Testclient); `cl-src@7c586f6` (`tools/python/keycheck_all.py` + Baseline), `cl-src@c0c5184` (Client-CI); Doku (diese, `cl-src` DONE/TODO).
+
+### `tests/` (Aufbau, Einzelheiten `tests/README.md`)
+- `run.sh`/`run.py`: Gruppen und Suiten (`run.sh --list`), je Gruppe Ausgangszustand → Server → Suiten → Stopp mit SIGTERM → Sanitizer-Prüfung; Ergebnis `$M2T_WORK/logs/summary.txt`, Exit ≠ 0 bei FAIL oder Sanitizer-Fund.
+- `harness/`: `env.sh` (alle Pfade/Ports per `M2T_*`, nichts fest auf `/tmp`), `db.sh` (Wegwerf-`mariadbd` mit eigenem Datenordner oder vorhandener Server/CI-Container), `setup_db.py` (Schema aus `srv:sql/*.sql`, dazu `register_existing.sql`; SQL-Benutzer, Testkonten `kitest`/`kitest2`/`kitest3`, Admin-Passwort und Löschcodes **zufällig erzeugt**, Argon2id über das gebaute `pwhash`; nur in `$M2T_WORK/secrets/secrets.json`, 0600), `runtime.py` (Laufzeit wie `install.py`: Kopie von `share/conf` mit ersetzten SQL-/Admin-/DB-Port-Zeilen, `data` als Verweis, Quests mit dem gebauten `qc`), `gen_layout.py` (Paket-Layout für den Testclient aus `packet_headers.h`/`packet_info.cpp` statt veralteter `layout.json`/`hdr.json`), `setup_chars.py` (Charaktere über das Protokoll, einmal ins Spiel), `fixture.sh`, `srv.sh` (PID-Dateien, Port-Versatz `M2T_PORT_OFFSET`, 12 s Einschwingzeit), `check_san.py`, `lsan.supp`.
+- `client/`: **ein** Testclient statt der Kopien in `/tmp` (`m2client.py`, `qlib.py`, `f03lib.py`, `wlib.py`, `flib.py`, `gcommon.py`) + `m2t.py` (Ports, Konten, SQL, PID/kill -9).
+- `suites/`: `basic` (smoke, flow2b, actions), `fuzz`, `netguard` (`t2d`), `admin` (`tadmin`), `dupe` (`f03`), `trade` (`f18` main/full/k9), `won` (`f15` ta/tb/tc/td), `inventory` (`f16` full a/b), `shop` (`t_b1.py` von B1, `[R2-01]`), `delete` (`g16`, `g05`), `switch` (`n6`).
+- `packets/`: `compare_sizes.py` – `sizeof` aller gleichnamigen `TPacketCG*`/`TPacketGC*` Server ↔ Client aus den **aktuellen** Headern (Client-Shim zur Laufzeit aus `StdAfx.h`/`ItemData.h` erzeugt): 142 gemeinsam, 138 gleich, 4 bekannte, begründete Unterschiede in `size_baseline.txt` (`TPacketGCShopStart` owner_vid getrennt gelesen, `TPacketGCSkillLevel`/`TPacketGCTargetCreate` Namensgleichheit mit `…New`, `TPacketCGMessengerRemove` beidseitig unbenutzt); `run_dispatch.sh` – `[2b-10]`-Gerüst (gcc + clang, ASan/UBSan) 321/321.
+- **Zugangsdaten:** kein Passwort/Schlüssel im Repo; `/tmp/tc/acc` und die Konfigurationswerte wurden weder gelesen noch übernommen; die Suiten holen Konten/Admin-Passwort aus `m2t`. Geprüft per Suche über `tests/`.
+
+### Fuzz-Phase `game` (0 Sitzungen seit `[F-18]`)
+- **Ursache (belegt):** NETGUARD zählt Login-Fehlversuche je Quell-IP (10 → 60 s Sperre, `net_guard.cpp` `RecordLoginFailure`). Alle Phasen liefen von 127.0.0.1; die Fuzz-Phase `login` (zufällige `LOGIN2`) löste die Sperre aus – Run 2 `reg_r2_asan_on`: `syserr` 16:05:26 „127.0.0.1 blocked for logins for 60 s after 10 failed attempts“, die Phase `game` startete 16:05:38 und dauerte 45 s, lag also ganz in der Sperre.
+- **Behebung (nur Tests):** jede Suite bekommt eine eigene Quelladresse aus `127.0.1.0/24` (`M2T_CLIENT_IP`, `fuzz.py` allein: `127.0.2.<phase>`); die Schutzfunktion bleibt aktiv. Ergebnis: `game seed 12 sessions 17 packets 1991 alive True` (lokal), CI ebenso > 0 Sitzungen.
+
+### Sanitizer
+ASan+UBSan-Build (Debug, clang, `-fno-sanitize=vptr,function,alignment` wie bisher). `lsan.supp` enthält nur die in Run 2 klassifizierten Exit-Reste (`[R2-06]`: `Cube_init/Cube_load`, `Blend_Item_*`, `DESC_MANAGER::CreateLoginKey`, `CClientManager::QUERY_AUTH_LOGIN`/`InsertLogoutPlayer`/`CreateItemCacheSet`/`PutItemCache`) und die offenen echten Leaks `[R2-05]` (`ItemAwardManager::Load`) und `[G-16a]` (`__QUERY_PLAYER_DELETE`, in Gruppe `delete` bestätigt: 8 Objekte/704 Byte) – **wer sie behebt, löscht die Zeile**. Exit-Reste je Kern wie Run 2: `Cube_load` 428 Objekte/12.478 Byte + `Blend_Item_load` 7/336 = 435/12.814. Kein ASan-/UBSan-Fund, kein nicht unterdrückter Leak in allen Gruppen.
+
+### Läufe
+- **Lokal** (Build `src@597187f`, Port-Versatz 500, 2 CPU-Kerne): Lauf `all` nach den Korrekturen 35/37 PASS – `switch` und `admin` scheiterten an der fehlenden Einschwingzeit; mit `src@39ae081` beide PASS (Wiederholungslauf `switch admin` 4/4, danach `admin` noch einmal 2/2). Alle Gruppen Sanitizer sauber. **Build `src@6314c6e`** (mit `[R2-01]` von B1 und `[R2-07]` von B2, frische Einrichtung): `ci` + `shop` 20/20 PASS in 728 s.
+- **Unterwegs gefunden und in den Tests behoben:** Startgegenstände der Erst-Login-Quest verfälschten Handelszählungen (→ Charaktere einmal ins Spiel vor dem Sichern), 0 Yang machte D5/D7 wertlos (→ 10 Mio. Yang im Ausgangszustand), `IsHack()` sperrt `/phase_select` in den ersten 10 s eines Kerns (→ Einschwingzeit), Speicher: ASan-Kern ~0,8–1 GB (→ die meisten Gruppen mit 1 Kern, Quarantäne 64 MB).
+- **CI** siehe unten.
+
+### CI (`[G-13]`)
+- `src:.github/workflows/main.yml`: neuer Job **`linux-asan`** (ubuntu-24.04, clang 18, MariaDB 11.8 als Service-Container nur auf 127.0.0.1; `setup_db.py` ersetzt das leere Root-Passwort sofort durch ein erzeugtes), Checkout `m2dev-server` und `m2dev-client-src` (sparse) vom gleichen Branch, Build `game db qc pwhash`, `tests/packets`, `tests/run.sh --setup ci`, Logs als Artefakt (ohne `secrets/`), läuft nicht auf `main`. Alle Actions per Commit-SHA mit Versionskommentar: `actions/checkout` v4.4.0, `actions/upload-artifact` v4.6.2, `vmactions/freebsd-vm` v1.6.2 (Client zusätzlich `microsoft/setup-msbuild` v2.0.0) – jeweils der Stand, auf den das bisherige Major-Tag zeigte.
+- `cl-src`: Job **`python-tools`** (`test_moneyinput.py` + `keycheck_all.py` gegen `m2dev-client` sparse); `keycheck_all.py` liegt jetzt in `cl-src:tools/python/` mit `keycheck_baseline.txt` (41 bekannte Befunde, Exit 1 bei neuem).
+- Push startet weiterhin keinen Lauf (`[3a-07]`), Läufe per `gh workflow run main.yml --ref ki`.
+- **Ergebnis:** Lauf **`52600967748`** (`src@61fc878`): alle drei Jobs grün – `linux-asan` 16:22 min (Build ~2,5 min, Paketgrößen 142/138/4 bekannt/0 neu, Rahmengerüst 321/321 gcc + clang, `ci` + `shop` 20/20 PASS in 723 s, alle Gruppen Sanitizer sauber, `fuzz_game` mit Sitzungen), FreeBSD 7:28 min, Windows 5:39 min. Vorläufer: `52576139728` (db.sh-Fehler im Modus external), `52577409370` (Root-Passwort), `52578834603` (`f03_dup` einmal FAIL, danach nicht wieder aufgetreten; seither gibt `run.py` bei FAIL die letzten 20 Zeilen ins Log aus – die CI-Artefakte sind aus dieser Umgebung nicht abrufbar), `52582651270` grün (`src@6314c6e`, 15:17 min). Client: Lauf **`52572161454`** (`cl-src@c0c5184`) grün – `python-tools` 15 s (moneyinput OK, keycheck 41 bekannt/0 neu), Windows 8:50 min. Im CI-Log kein Passwort (geprüft).
+
+### Tests vor jedem Schritt
+Siehe `WORKFLOW.md` Ergänzung `[R2-15]` und `tests/README.md`: `tests/run.sh --setup ci` (≈ 12 min lokal mit ASan), für Änderungen an Handel/Inventar/Login/Admin zusätzlich die passenden Gruppen bzw. `all`.
+
+### Offen (TODO)
+`[R2-15a]` noch nicht übernommene Tests (Liste in `tests/README.md`), `[R2-15b]` Push startet keinen CI-Lauf (`[3a-07]`), `[R2-06]` Exit-Reste im Code freigeben (dann `lsan.supp` kürzen).

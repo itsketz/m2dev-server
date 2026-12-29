@@ -145,6 +145,7 @@ Zusätzlich in Kap. 4 die weiter gültigen bekannten Punkte (mit TODO-ID, nachge
 ### `[G-13]` HINWEIS – CI-Härtung · **NEU** · Später
 - **Beleg:** `src:.github/workflows/main.yml`, `cl-src:.github/workflows/main.yml`: Actions nur per Major-Tag (`actions/checkout@v4`, `actions/upload-artifact@v4`, `microsoft/setup-msbuild@v2`, Fremd-Action `vmactions/freebsd-vm@v1`), keine Tests/Sanitizer im CI (Läufe hier nur lokal, `[2a-12]`); Client-Job `python-static` pusht selbst auf den gestarteten Branch (`cl-src:.github/workflows/main.yml` Z. 203).
 - **Vorschlag:** Fremd-Actions auf Commit-SHA festlegen; optional ein Linux-Job mit dem Server-Build + kurzem Start-/Login-Test.
+- **Status:** ✅ erledigt (29.12.2026, mit `[R2-15]`: `src@a7ea598`, `cl-src@c0c5184`; DONE „`[R2-15]`/`[G-13]`“). Alle Actions per SHA, Linux-Job `linux-asan` (ASan/UBSan + Laufzeittests, Lauf `52600967748` grün), Client-Job `python-tools`. Der Push-Punkt des Jobs `python-static` bleibt unverändert.
 
 ### `[G-14]` HINWEIS – Arena-Zuschauer bekommen keine Meldungen · **NEU** · Später
 - **Beleg:** `src:src/game/arena.cpp` Z. 983–1029: Rümpfe von `SendPacketToObserver` und `SendChatPacketToObserver` vollständig auskommentiert; 17 Aufrufe von `SendChatPacketToObserver` (z. B. Z. 253, 283, 853).
@@ -207,7 +208,7 @@ Keine bekannte Sicherheitsmeldung (CVE) zu den eingesetzten Ständen gefunden.
 | `[2d-c7]` (cl) | niedrig | PNG-Gildensymbol Dekompressionsgröße | offen |
 | `[2c-08]` (cl) | niedrig | `requireAdministrator` | offen |
 | `[3a-09]` (cl) | niedrig | `/W4`, `/guard:cf` | offen |
-| `[2a-12]` (cl) | niedrig | keine Crash-Dumps/ASan im CI | offen (siehe `[G-13]`) |
+| `[2a-12]` (cl) | niedrig | keine Crash-Dumps/ASan im CI | Server-ASan-Job seit `[R2-15]`; Client (Windows) weiter ohne ASan |
 | `[1b-14]`, `[1b-15]` (cl) | Hinweis | tote GC-Handler, Python-Aufräumen | offen |
 | `[4a-15]` | niedrig (Daten) | doppelte Gruppen 2409/2506 (`group.txt`), 2706 (`group_group.txt`), Spezialgruppe 10003 – im Test-`syserr` beim Start bestätigt | offen (Entscheidung 2506) |
 | `[2b-01]` / `[2c-01]` | mittel (Daten) | Kartendaten Client↔Server, Karte 101 ohne Client-Daten | offen/blockiert |

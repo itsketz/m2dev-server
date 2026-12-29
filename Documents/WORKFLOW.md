@@ -83,3 +83,13 @@ DEIN ERSTER AUFTRAG IN DIESER SESSION (NUR AUDIT & `Documents/`-BASIS – KEINE 
    - Erstelle zuerst das vollständige technische Audit inklusive Client-Abgleich (`m2dev-client` & `m2dev-client-src`) und konkreter Agenten-/Modell-Empfehlung in `Documents/AUDIT.md`.
    - Lege `Documents/WORKFLOW.md`, `Documents/DONE.md`, `Documents/TODO.md` und `Documents/STRUKTUR.md` auf Branch `ki` an und protokolliere Schritt 0a–0c in `Documents/DONE.md`.
 3. Gib mir im Chat eine strukturierte Übersicht der Audit-Ergebnisse, der gefundenen Abweichungen zum Client, der empfohlenen Agenten/Modelle je Phase sowie deinen Vorschlag für den Start von **Schritt 1a** – ohne vorab Code, Quests oder Configs zu löschen.
+
+---
+
+## Ergänzung `[R2-15]` (29.12.2026) – Tests vor jedem Schritt (nicht Teil der wörtlichen Arbeitsanweisung oben)
+
+1. Sanitizer-Build: `cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++` mit `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize=vptr,function,alignment` (C, C++, Linker), `ninja -C build-asan game db qc pwhash`.
+2. Vor dem Schritt (Ausgangslage) und nach der Änderung: `M2T_BIN=$PWD/build-asan/bin M2T_BUILD=$PWD/build-asan tests/run.sh --setup ci` – Erwartung `GESAMT: … 0 FAIL`, alle Gruppen „Sanitizer … sauber“. Bereichsbezogen zusätzlich die passenden Gruppen (`tests/run.sh --list`), vor größeren Schritten `all`. Läuft schon ein anderer Server: `M2T_PORT_OFFSET=500`.
+3. Neuer Fehler → Regressionstest unter `tests/suites/` (keine festen Pfade/Konten, alles über `client/m2t.py`) und in `tests/run.py` eintragen.
+4. Behobener bekannter Leak → Zeile in `tests/harness/lsan.supp` löschen.
+5. Danach CI: `gh workflow run main.yml -R itsketz/m2dev-server-src --ref ki` (Push allein startet keinen Lauf), Lauf-ID in DONE.
