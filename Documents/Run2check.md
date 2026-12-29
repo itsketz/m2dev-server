@@ -145,15 +145,17 @@ B1, B2, B3 berühren verschiedene Dateien und können parallel von drei Agenten 
 - **Lösungsansatz:** in `DeleteAwardId` nach dem Entfernen `delete pAward;` (Zeiger vorher sichern); dabei prüfen, ob `Taken()` dasselbe Objekt noch braucht (`bTaken` – Reihenfolge `Taken` → `DELETE_AWARDID`).
 - **Vorgehensweise:** `db`-Änderung; Test `/tmp/2d12/tadmin.py all` (sendet `DELETE_AWARDID`) mit ASan → kein `ItemAwardManager::Load`-Leak mehr.
 - **Aufwand:** XS. **Optimaler Agent:** Sonnet 5.5, mittel – kleiner Lebensdauer-Fix; **zusammen mit `[G-16a]`** (gleiche Klasse von Fehler, beide `db`). Parallel zu Game-Punkten.
+- **Status:** ✅ erledigt (29.12.2026, Bündel B4; DONE „`[R2-05]`/`[G-16a]`“): `m_map_award` mit `std::unique_ptr`; LSan vorher/nachher geprüft (Suite `dbleak`).
 
 #### `[G-16a]` (bekannt) – `__RESULT_PLAYER_DELETE` gibt `ClientHandleInfo` nicht frei · in Run 2 bestätigt (Kap. 3.2)
 - Beleg/Lösung wie TODO `[G-16a]` (`src:src/db/ClientManagerPlayer.cpp` Z. 1043 `new ClientHandleInfo`, kein `delete` im Ergebnis-Handler). Agent wie `[R2-05]`, gleicher Schritt.
+- **Status:** ✅ erledigt (29.12.2026, Bündel B4; DONE „`[R2-05]`/`[G-16a]`“). Gleiche Fehlerart zusätzlich behoben: Ergebnis ohne Peer (`AnalyzeQueryResult`), `RESULT_LOGIN_BY_KEY` (zwei Wege). ⚑ `db` einspielen.
 
 #### `[R2-06]` HINWEIS – Exit-Reste im LeakSanitizer verdecken echte Leaks · **NEU (Einordnung)** · Später
 - **Befund (Run 2, alle Berichte klassifiziert, Kap. 3.2):** Jeder Spiel-Kern meldet beim Beenden konstant 12.814 Byte in 435 Objekten (Cube `cube.cpp:408`, Blend `blend_item.cpp:94` = `[4a-18]`), die Auth zusätzlich 16–48 Byte `CLoginKey` (`desc_manager.cpp:512` = `[4a-20]`), die `db` 1–3 `CLoginData` (`ClientManager.cpp:1896`), 2–3 `TLogoutPlayer` (`ClientManagerPlayer.cpp:1354`) und die Item-Cache-Sätze (`CreateItemCacheSet`, `ClientManager.cpp:1497`). Die Zahl der Objekte hängt **nicht** von der Testmenge ab (hunderte Logins → immer 1–3 Einträge = die zum Ende noch Eingeloggten/Wartenden) → **Exit-Reste**, kein Wachstum im Betrieb. Echte Leaks sind nur `[R2-05]` und `[G-16a]`.
 - **Lösungsansatz:** beim Beenden `CClientManager` (Login-Daten, Logout-Liste, Cache-Sätze), `Cube_*`/`Blend_*` und `DESC_MANAGER` (Login-Schlüssel) freigeben **oder** eine LSan-Unterdrückungsdatei (`lsan.supp`) mit genau diesen Stacks im Repo ablegen, damit neue Leaks auffallen.
 - **Aufwand:** S. **Optimaler Agent:** Sonnet 5.5, mittel. Gehört zu `[R2-15]` (Tests/Sanitizer ins Repo).
-- **Status:** teilweise (29.12.2026, B3): Unterdrückungsdatei `src:tests/harness/lsan.supp` mit genau diesen Exit-Resten (Funktionsnamen) und den offenen Leaks `[R2-05]`/`[G-16a]`; CI schlägt bei jedem anderen Leak fehl. Freigabe im Code steht aus.
+- **Status:** teilweise (29.12.2026, B3): Unterdrückungsdatei `src:tests/harness/lsan.supp` mit genau diesen Exit-Resten (Funktionsnamen) und den offenen Leaks `[R2-05]`/`[G-16a]`; CI schlägt bei jedem anderen Leak fehl. Freigabe der Exit-Reste im Code steht aus; die Unterdrückungen für `[R2-05]`/`[G-16a]` sind seit B4 entfernt.
 
 Laufzeit-Wachstum (RSS, stabil) und TSan (keine Data Race): Kap. 3.3.
 

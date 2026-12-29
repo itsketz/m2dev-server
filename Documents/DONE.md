@@ -2878,3 +2878,39 @@ Gemeinsame Laufzeitkopie `/tmp/rt` und gemeinsame Test-MariaDB nicht verändert 
 
 ### ⚑ Projektinhaber
 Neue **`game`** (alle Kerne + Auth) **und `db`** aus `ki` ab `src@d62fde9` einspielen (zusammen mit dem Stand von `[R2-07]`: vorher `register_existing.sql`, siehe Pflichtliste). Kein Client-Update, keine Migration. Optional im Spiel: Privatladen mit Seidenbündel und 40 verschiedenen Gegenständen öffnen, schließen, neu einloggen, Seidenbündel benutzen → alle 40 Preise vorgeschlagen.
+
+## `[R2-05]`/`[G-16a]` — Speicherlecks in db behoben (Run2 B4)
+
+- **Zeit:** 29.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber):** „ja weiter mit b4 und b5“ (hier nur B4).
+- **Branch:** `ki`; `main` unverändert.
+
+### Ursachen
+- **`[R2-05]`** `ItemAwardManager::Load` legt je Award ein `TItemAward` mit `new` an; `DeleteAwardId` (`GD::DELETE_AWARDID`) trug den Zeiger aus beiden Containern aus, ohne `delete`. Der Manager gab beim Beenden auch die übrigen Einträge nicht frei.
+- **`[G-16a]`** `__RESULT_PLAYER_DELETE` gab `ClientHandleInfo` auf keinem Weg frei.
+
+### Behoben (`src/db/`)
+- `ItemAwardManager.h`/`.cpp`: `m_map_award` besitzt die Einträge (`std::unique_ptr<TItemAward>`); `m_map_kSetAwardByLogin` verweist nur. `ClientManager.cpp` `DeleteAwardId`: erst aus dem Set austragen, dann `erase(it)` (gibt frei).
+- `ClientManagerPlayer.cpp` `__RESULT_PLAYER_DELETE`: `std::unique_ptr<ClientHandleInfo>` – Freigabe auf allen Wegen.
+
+### Gleiches Muster in den übrigen Ergebnis-Handlern (geprüft, echte Fälle behoben)
+1. `ClientManager.cpp` `AnalyzeQueryResult`, „Peer nicht mehr da“ (Kern beendet/getrennt, Antwort noch in der Warteschlange): nur `delete qi`, die Nutzdaten (`ClientHandleInfo` aller Lade-/Lager-/Login-/Lösch-Anfragen, `TItemPricelistReqInfo`) blieben liegen. Jetzt je Anfragetyp freigegeben.
+2. `ClientManagerLogin.cpp` `RESULT_LOGIN_BY_KEY`, SQL-Fehler: `delete info` ohne `pAccountTable`. Jetzt gibt der Destruktor von `ClientHandleInfo` (`ClientManager.h`) `pSafebox` **und** `pAccountTable` frei (die zwei Zeilen in `RESULT_LOGIN` dafür entfallen).
+3. `RESULT_LOGIN_BY_KEY`, `player_index` in der ersten Abfrage leer, in der direkten Nachfrage vorhanden: `return` ohne Freigabe → `delete info` (nur durch Lesen belegt, nicht nachgestellt).
+- Ohne Befund: `RESULT_LOGIN`, `RESULT_SAFEBOX_*`, `RESULT_COMPOSITE_PLAYER`, `RESULT_HIGHSCORE_REGISTER`, `RESULT_PRICELIST_LOAD*`, `RESULT_GUILD_ADD_MEMBER*`, `RESULT_PLAYER_INDEX_CREATE` (reicht weiter).
+- Protokoll, Antworten und SQL unverändert; kein Client-Update, keine Migration.
+
+### Tests
+- Neu `tests/suites/dbleak/leaks.py` (Gruppe `dbleak`): Item-Award abholen + `DELETE_AWARDID` (abgeholt/nicht abgeholt/erneut, ein Eintrag bleibt bis zum Beenden), `LOGIN_BY_KEY` mit SQL-Fehler, `kill -9` des Kerns mit wartenden Anfragen. (`tadmin` sendet nur eine unbekannte ID.) `delete` und `dbleak` sind jetzt in der CI-Auswahl; beide Zeilen aus `lsan.supp` Abschnitt B entfernt (`[R2-15c]`).
+- **Vorher** (ASan, Code `c58d553`, ohne die zwei Unterdrückungen): `delete` 704 Byte/8 Objekte (`__QUERY_PLAYER_DELETE`); `dbleak` 1.498 Byte/7 Belegungen (`ItemAwardManager::Load` 3 Objekte, `QUERY_LOGIN_BY_KEY`, `QUERY_SAFEBOX_LOAD`).
+- **Nachher:** `delete`, `dbleak`, `admin` und `--setup ci` (25/25 PASS): ASan 0, UBSan 0, LSan 0.
+
+### CI (`ki`)
+- Lauf `52632854245` grün: `linux-asan` (25/25 PASS, ASan/UBSan/LSan sauber), FreeBSD clang 0 Warnungen, Windows MSVC Meldungsliste wie Lauf `52600967748`.
+- Vorher `52615548289` und `52624878645` (beide nur `linux-asan` rot, `f03_dup`; `delete`/`dbleak` PASS, kein Leak; Wiederholung des ersten Laufs blieb bei GitHub in der Warteschlange) und `52629014555` (mit Diagnoseausgabe). Ursache: Testfehler in `tests/client/f03lib.py` `open_safebox` – der Menüpunkt „I want to use the Storeroom.“ wurde nicht erkannt und stattdessen der erste Eintrag gewählt; steht „Exchange Yang and Won“ vorn (Reihenfolge wechselt zwischen Quest-Übersetzungen/Läufen), ging das Lager nicht auf. Behoben, unabhängig vom `db`-Fix.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen.
+
+### Beobachtungen (nicht geändert, eigene Schritte)
+- Abgeholte Item-Awards bleiben bis `DELETE_AWARDID` bzw. Neustart der `db` im Cache (erreichbar, kein Leak).
+- `RESULT_PRICELIST_LOAD*` rufen `mysql_fetch_row` ohne Prüfung auf ein leeres Ergebnis auf (bei SQL-Fehler vermutlich Absturz der `db`; nur durch Lesen, nicht nachgestellt).
