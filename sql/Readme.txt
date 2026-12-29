@@ -144,3 +144,14 @@ and do not move; the belt inventory moves from cells 152..167 to 224..239.
   'f16_inventory_4pages'. The new db refuses to start without this entry (syserr: "[F-16] ...").
   New installations: player.sql already contains the table and the entry.
 - Server (db + game) and client (Metin2.exe + packs) must be updated together.
+
+7.: Updating an existing database - overview and start check (step R2-07, 29.12.2026):
+
+- All migrations in order, with dependencies and whether the server must be stopped:
+  sql/migration/README.md (German).
+- db (database player) and auth (database account) refuse to start until every mandatory migration is
+  registered in <database>.schema_migration (syserr: "[R2-07] ..." lists the missing ones).
+- Existing databases, once, before starting the new programs: stop the server, back up, then
+    mariadb -u <admin-user> -p < register_existing.sql
+  (in sql/migration; registers what is already applied), run every script it reports as missing
+  ("FEHLT") and check again. New installations from sql/*.sql need none of this.
