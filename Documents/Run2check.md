@@ -93,7 +93,7 @@ B1, B2, B3 berühren verschiedene Dateien und können parallel von drei Agenten 
 - **Lösungsansatz:** (1) `CInputMain::MyShop`: `bCount > SHOP_HOST_ITEM_MAX_NUM` → Paket verwerfen + `HackLog`; (2) `OpenMyShop`: am Anfang `if (bItemCount > SHOP_HOST_ITEM_MAX_NUM) return;` (doppelte Absicherung); (3) Preisliste nur bis `SHOP_PRICELIST_MAX_NUM` füllen (`idx < …`), `byCount = idx`; (4) `display_pos` (< `SHOP_HOST_ITEM_MAX_NUM`) ausdrücklich prüfen.
 - **Vorgehensweise:** Änderung in `input_main.cpp` und `char.cpp` (nur Server, Protokoll unverändert, kein Client-Update). Test: PoC mit 41/45/60 Sorten gegen ASan-Build → kein Bericht, Laden wird abgelehnt (Log), Kern läuft; Regression `/tmp/f15/t/td.py` (Won-Preise), `/tmp/tc/actions.py`, Fuzz `game`. `db`-Seite (`MYSHOP_PRICELIST_UPDATE`) prüft `byCount` ebenfalls gegen 40 (zusätzlich absichern).
 - **Aufwand:** S. **Optimaler Agent:** Opus 5.5, hoch – Speicherfehler im Paketpfad, Exploit-Test mit ASan nötig. Parallel zu allem außer `[R2-04]` (gleiche Datei `char.cpp`/`shop.cpp`), berührt `src/game/input_main.cpp`, `src/game/char.cpp`, optional `src/db/ClientManager*.cpp` (Preisliste).
-- **Abhängigkeiten:** keine. **Status:** NEU (keine TODO-ID).
+- **Abhängigkeiten:** keine. **Status:** ✅ erledigt (29.12.2026, Bündel B1: `src@d62fde9`; DONE „`[R2-01]`/`[R2-04]`“; PoC gegen ASan-Build: Anfrage abgelehnt, Kern läuft; Regressionstest `/tmp/b1/t_b1.py`). Zusätzlich behoben: `display_pos` 40–44 schrieb hinter `CShop::m_itemVector`, `db` speicherte Preislisten mit genau 40 Sorten nie. ⚑ Projektinhaber: `game` + `db` einspielen.
 
 #### `[R2-02]` NIEDRIG – Fehlversuchssperren (Lager-Passwort, Löschcode) gelten nur je Spiel-Kern · **NEU** · Bald
 - **Bereich:** `src:` `game` (`[G-01]`/`[G-05]`-Nachprüfung).
@@ -117,6 +117,7 @@ B1, B2, B3 berühren verschiedene Dateien und können parallel von drei Agenten 
 - **Beleg:** `src:src/game/shop.cpp` Z. 238–244: `DWORD dwPrice = r_item.price; if (it->second) dwPrice *= 3; if (ch->GetGold() < (int) dwPrice)`; Z. 323 `PointChange(POINT_GOLD, -(int) dwPrice)`. Heute ungefährlich: Privatläden rufen `AddGuest(…, false)` (`char.cpp` Z. 5151), d. h. kein ×3; Privatladen-Summe < `GOLD_MAX` (`OpenMyShop` Z. 592–603); NPC-Preise klein. Ein Preis ≥ 2³¹ würde negativ und den Käufer **gutschreiben**.
 - **Lösungsansatz:** Preis als `int64_t` rechnen, `price × 3` und Vergleich in 64 Bit, vor `PointChange` auf `GOLD_MAX` begrenzen (wie `[F-03a]`-Prüfung).
 - **Aufwand:** S. **Optimaler Agent:** Sonnet 5.5, mittel – mechanisch, aber Geldpfad (Regression `/tmp/f15/t/td.py`, `/tmp/f03/dup.py`). **Nach `[R2-01]`** (gleiche Dateien in Nachbarschaft) oder im selben Schritt.
+- **Status:** ✅ erledigt (29.12.2026, mit `[R2-01]` in Bündel B1, `src@d62fde9`): `CShop::Buy`/`CShopEx::Buy` Preis × 3 in 64 Bit, < `GOLD_MAX`, Steuer 64-bit.
 
 **Nachgeprüft ohne neuen Befund (Security):**
 | Bereich | Prüfung 29.12.2026 | Ergebnis |

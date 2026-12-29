@@ -2835,3 +2835,46 @@ Siehe `WORKFLOW.md` Ergänzung `[R2-15]` und `tests/README.md`: `tests/run.sh --
 
 ### Offen (TODO)
 `[R2-15a]` noch nicht übernommene Tests (Liste in `tests/README.md`), `[R2-15b]` Push startet keinen CI-Lauf (`[3a-07]`), `[R2-06]` Exit-Reste im Code freigeben (dann `lsan.supp` kürzen).
+
+## `[R2-01]`/`[R2-04]` — Privatladen-Preisliste begrenzt (Run2 B1)
+
+Stand 29.12.2026 · Claude (Unteragent B1) · nur Bündel B1 aus `Documents/Run2check.md` (`[R2-01]` + `[R2-04]`). Auftrag Projektinhaber 29.12.2026 17:17 (wörtlich): „Ja starte parallel“ (Start von B1, B2, B3 parallel).
+
+- **Branch-Prüfung:** nur `ki`; `main` unverändert (srv-src `ff37302`, srv `baece27`, cl-src `1fa22c8`, cl `565a4a0`).
+- **Commits:** `src@d62fde9` (Code), Doku (diese, `Run2check.md`-Status in allen vier Repos).
+
+### Ursache `[R2-01]` (KRITISCH, in Run 2 mit ASan ausgelöst)
+`CInputMain::MyShop` prüfte `bCount` (BYTE, bis 255) nur gegen die Paketlänge. `CHARACTER::OpenMyShop` sammelte je angebotener Sorte einen Preis in `itemkind` und schrieb – nur wenn der Spieler ein Seidenbündel (71049) hat – **jede** Sorte in `TItemPriceListTable header` (lokale Stack-Variable, `aPriceInfo[SHOP_PRICELIST_MAX_NUM]` = 40). Mit ≥ 41 verschiedenen Gegenständen (seit `[F-16]` 180 Inventarfelder) schrieb ein selbst gebautes `CG::MYSHOP` hinter den Puffer → Kern-Absturz (ASan `stack-buffer-overflow` in `char.cpp:751`). Beim Nachprüfen zusätzlich gefunden (gleiche Fehlerart „festes Feld ohne Grenze gefüllt“):
+- **`CShop::SetShopItems`:** das Laden-Raster ist 5 × 9 = **45** Felder, `m_itemVector` aber nur 40 Einträge. Ein `display_pos` 40–44 (vom Client, Privatladen) bestand `CGrid::IsEmpty` und wurde **hinter den Vektor** geschrieben (Heap). Gleiches galt für NPC-Läden, wenn `FindBlank` ein Feld ≥ 40 liefert. Außerdem erhöhte die Schleife `pTable` nur am Ende – nach jedem `continue` lasen alle folgenden Durchläufe denselben (abgelehnten) Eintrag.
+- **`ConvertToShopItemTable`** (`shop_table_ex`, Server-Daten): `shopTable.items[iPos]` mit `iPos` aus `FindBlank` ohne Prüfung auf `-1`/≥ 40 (im Repo gibt es derzeit keine `shop_table_ex`-Datei – nur vorsorglich).
+- **`db` `CItemPriceListTableCache::UpdateList`:** las `aPriceInfo + byCount` (bis 255) **vor** der Grenzprüfung; `&tmpvec[0]` auf leerem Vektor (undefiniert).
+- **`db` `MyshopPricelistUpdate`:** prüfte `byCount >= 40` → ein Laden mit genau 40 Sorten wurde **nie** gespeichert („count overflow!“). Mit der neuen Kappung auf 40 wäre das der Normalfall geworden.
+
+### Änderungen (`src@d62fde9`)
+- `game/input_main.cpp` `CInputMain::MyShop` Z. 3145–3197: ganze Anfrage verwerfen (Paket verbraucht, Verbindung bleibt, `syserr` + `hack_log` `MYSHOP_ITEM_COUNT`/`MYSHOP_INVALID_ITEM`), wenn `bCount > SHOP_HOST_ITEM_MAX_NUM` (40), `display_pos ≥ 40`, `display_pos` doppelt, Gegenstandsposition doppelt, Position nicht im normalen Inventar (`INVENTORY` Feld < 180, `[F-16]`) bzw. im Drachenstein-Inventar (wie der Client erlaubt), Yang-Preis ≥ `GOLD_MAX` oder Won-Preis > `WON_MAX` (`[F-15]`).
+- `game/char.cpp` `OpenMyShop` Z. 592–598: zweite Absicherung `bItemCount > 40` → Abbruch; Z. 755–767: Preisliste nur bis `SHOP_PRICELIST_MAX_NUM`, `byCount` = tatsächliche Anzahl, Kürzung im `syserr` (kann nach der Eingangsprüfung nicht mehr vorkommen).
+- `game/shop.cpp` `SetShopItems` Z. 91–97 (Eintrag per Index), Z. 144–150 (Feld ≥ `m_itemVector.size()` → `syserr`, übersprungen).
+- `game/shop_manager.cpp` Z. 496–501: `FindBlank` `-1`/≥ 40 → Gruppe abgelehnt (`syserr`).
+- `db/Cache.cpp` `UpdateList` Z. 196–201 (Grenze zuerst), Z. 236–237 (`tmpvec.data()` nur bei > 0 Einträgen).
+- `db/ClientManager.cpp` `MyshopPricelistUpdate` Z. 2158–2163: 40 Einträge erlaubt (`>` statt `>=`), Meldung mit Anzahl/Besitzer.
+- **`[R2-04]`** `game/shop.cpp` `CShop::Buy` Z. 251–264 und `game/shopEx.cpp` `CShopEx::Buy` Z. 146–158: Preis (× 3 bei fremdem Reich) in 64 Bit, < `GOLD_MAX` sonst Kauf abgelehnt (vorher konnte ein Preis ≥ 2³¹ durch `(int) dwPrice` negativ werden und dem Käufer gutschreiben); Steuer `dwPrice * iVal / 100` in 64 Bit (Z. 373/379/392; vorher 32-Bit-Überlauf ab ~43 Mio. Yang bei 100 %).
+- **Protokoll unverändert**, kein Client-Update, keine Tabelle/Migration. Der normale Client schickt höchstens 40 Einträge, `display_pos` 0–39 und eigene Inventarfelder – für ihn ändert sich nichts.
+
+### Weitere Stellen geprüft (kein gleicher Fehler)
+Handel (`exchange.cpp`, seit `[F-18]` `display_pos`-Prüfung), Lager/Itemshop (`CSafebox::Add` prüft jede Position, `LoadSafebox`/`LoadMall`), `CShopEx` (Schleifen fest bis 40, `Buy` prüft Reiter), `CShop::Buy`/`BroadcastUpdateItem` (Index < Vektorgröße), Preisliste `db` → `game` (`RESULT_PRICELIST_LOAD*` begrenzt schon auf 40, `UseSilkBotaryReal` vertraut der `db`).
+
+### Tests (Linux, isolierte Testumgebung mit eigener MariaDB-Kopie, Release und ASan/UBSan; eigener Netz-/Mount-Namensraum, damit die parallelen Bündel B2/B3 nicht gestört werden)
+Regressionstest **`/tmp/b1/t_b1.py`** (`main`/`restore`, Ablauf `/tmp/b1/run.sh`; nicht im Repo – B3 übernimmt Tests ins Repo).
+
+| Test | Release | ASan/UBSan | Inhalt |
+|---|---|---|---|
+| PoC `/tmp/run2/poc_pricelist.py` 45 / 60 Sorten | Kern lebt | **Kern lebt, kein ASan-Bericht** | vorher Absturz `stack-buffer-overflow`; jetzt `syserr` „MYSHOP: too many items 45/60“, Laden nicht offen, Verbindung bleibt |
+| `t_b1.py main` | 22/22 | 22/22 | abgelehnt: 41/45/255 Einträge, `display_pos` 40/255, doppeltes Feld, doppelte Inventarposition, Zelle 180 (Ausrüstung), Fenster 0/Lager, Yang `GOLD_MAX`/2³²−1, Won `WON_MAX`+1 – je ohne Laden, mit genauer `syserr`-Zeile, Kern läuft; **legitim:** 40 Sorten + Seidenbündel → Laden mit 40 Feldern, Preise korrekt, kein Fehler, Seide bleibt; neu einloggen + Seidenbündel benutzen → **40 `MyShopPriceList`-Befehle** mit den Preisen; Laden mit 3 Sorten |
+| `db` beenden → `myshop_pricelist` | 40 Zeilen | 40 Zeilen | Preisliste in der Tabelle |
+| `t_b1.py restore` (nach Neustart) | 1/1 | 1/1 | Preisliste aus der Tabelle wiedergegeben (40) |
+**Regression** (gleiche Umgebung), Release / ASan+UBSan: `[F-15]` `td.py` 16/16 / 16/16, `[F-03]` `dup.py` 13/13 / 13/13, `[F-18]` `t18.py main` 21/21 / 21/21, `[F-16]` `post.py` 29/29, `persist` 2/2, `full.py a` 5/5, `full.py b` 3/3 (beide Builds), `actions.py` ohne Framing-Fehler (beide), `t2d.py all` 51/51 (beide), Fuzz `fuzz.py` handshake/login/game: Server lebt (beide; im ASan-Lauf kam die `game`-Phase auf 0 Sitzungen, Release 1 Sitzung/141 Pakete). Hinweis: im ersten Release-Lauf scheiterten `td`/`dup` an einem vollen Inventar (Testgegenstände aus `t_b1.py` nicht entfernt – Testskript-Fehler, `run.sh` räumt jetzt per SQL auf) und `t2d` p2p (Testumgebung ohne lokale 192.0.2.0/24) – nach Korrektur der Umgebung 16/16, 13/13, 51/51. `syserr`: nur die erwarteten `MYSHOP: …`-Zeilen der Ablehnungstests plus bekannte Einträge. ASan/UBSan: **keine** Laufzeitfehler, LeakSanitizer beim Beenden nur die bekannten Reste (`cube.cpp:408`, `blend_item.cpp:94`, `db` Login-/Item-Cache-Daten, `[R2-06]`), nichts aus Laden/Preisliste.
+**CI `ki`** (Lauf `52572395961`, `src@d62fde9`): grün, FreeBSD clang **0** Warnungen, Windows MSVC Meldungsliste wie Lauf `52379617941` (nur Zeilen verschoben) bis auf **eine C4267 weniger** in `char.cpp` (entfallenes `header.byCount = itemkind.size()`).
+Gemeinsame Laufzeitkopie `/tmp/rt` und gemeinsame Test-MariaDB nicht verändert (nur gelesen/kopiert); eigene Kopie beendet.
+
+### ⚑ Projektinhaber
+Neue **`game`** (alle Kerne + Auth) **und `db`** aus `ki` ab `src@d62fde9` einspielen (zusammen mit dem Stand von `[R2-07]`: vorher `register_existing.sql`, siehe Pflichtliste). Kein Client-Update, keine Migration. Optional im Spiel: Privatladen mit Seidenbündel und 40 verschiedenen Gegenständen öffnen, schließen, neu einloggen, Seidenbündel benutzen → alle 40 Preise vorgeschlagen.
