@@ -2774,3 +2774,25 @@ Laufzeitkopie `/tmp/rt` (Programme) und Test-DB danach zurückgesetzt, Test-Mari
 - **Änderung:** `srv:share/conf/game.txt` `PLAYER_MAX_LEVEL: 120` → `PLAYER_MAX_LEVEL: 115` (nur diese Zeile). Kein Code geändert: `gPlayerMaxLevel` wird aus `game.txt` gelesen und auf `PLAYER_MAX_LEVEL_CONST` (120) begrenzt (`src/game/config.cpp` Z. 942–946).
 - **Verhalten (aus dem Code geprüft):** Stufenaufstieg über 115 nicht möglich (`char.cpp` Z. 3105), auf Stufe 115 keine EXP mehr (`char.cpp` Z. 3174), Fertigkeits-EXP ebenso (`char_skill.cpp` Z. 422/450). Charaktere, die schon über 115 sind, behalten ihre Stufe, bekommen aber keine EXP mehr.
 - **Unverändert:** EXP-Tabelle bis 120 und die 64-Bit-Fixes aus `[F-07b]`; Anheben bis 120 ist ohne Umbau nur über `game.txt` möglich. Quests und Client haben keine feste 120-Grenze (geprüft: keine Stufenvergleiche ≥ 115 in den Quests, Client ohne eigene Maximalstufe). Die Website-ZIP (`[W-01]`, nicht im Repo) zeigt im EXP-Balken noch bis 120.
+
+---
+
+## `[R2-07]`/`[G-12]` — Pflicht-Migrationen beim Start prüfen (Run2 B2)
+
+Stand 29.12.2026 · Claude (Unteragent) · Auftrag Projektinhaber: „Ja starte parallel“ (B1–B3). Befund: Run2check `[R2-07]`, Audit Run 1 `[G-12]`.
+
+- **Vorher:** `db` prüfte nur `f16_inventory_4pages`; kein anderes Skript trug sich ein.
+- **Pflicht (gegen den Code geprüft):** `account`: `f05a` (Argon2id-Spalte), `f05b` (`account_mail_queue`, E-Mail eindeutig/NULL); `player`: `2b16` (`highscore`), `f12a` (`db` spiegelt Namen bis 64 Zeichen), `f07b` (`exp` als uint32), `g16` (`player_deleted`), `f15` (`won`), `f16` (Feldnummern). **Nicht Pflicht:** `5c` (`log.cpp` schreibt ohne `DELAYED`, läuft auch auf MyISAM), `3d` (Engine), `1e` (Aufräumen) – kein Eintrag, keine Prüfung.
+- **Mechanismus:** `schema_migration` je Datenbank (`player`, `account`). Jedes Pflicht-Skript trägt sich am Ende per `INSERT IGNORE` ein; `player.sql`/`account.sql` enthalten die Einträge. Namensliste `src/common/schema_migrations.h`. `db` (`CClientManager::CheckSchemaMigrations`) prüft `player`, die Auth (`DBManager::CheckSchemaMigrations`, Aufruf in `game/config.cpp` nach dem SQL-Verbinden) prüft `account`; fehlt etwas: `syserr` `[R2-07]` mit allen fehlenden Dateien, Exit-Code 1. Spielkerne prüfen nicht.
+- **Bestand:** `srv:sql/migration/register_existing.sql` erkennt eingespielte Migrationen über `information_schema` und trägt sie ein; `f16` (nur Datenverschiebung, nicht erkennbar) trägt es nie ein. Ein Skript, das ungeprüft alles als eingespielt markiert, gibt es bewusst nicht (Neuinstallation: Einträge stehen im Schema).
+- **Übersicht:** `srv:sql/migration/README.md` (Reihenfolge, DB, Zweck, Voraussetzung, Wiederholbarkeit, Server stoppen, nötig ab Commit), Verweis in `sql/Readme.txt` Abschnitt 7, `db.md` Abschnitt 5a.
+- **Geändert:** `src`: `common/schema_migrations.h` (neu), `db/ClientManager.cpp`/`.h`, `game/db.cpp`/`.h`, `game/config.cpp` (`fc1271f`). `srv`: `sql/player.sql`, `account.sql`, 7 Skripte, `register_existing.sql` (`243ab44`); `README.md`, `Readme.txt` (`9bf0b3d`). Keine Protokoll- oder Client-Änderung.
+- **Tests** (MariaDB 10.11, Build RelWithDebInfo aus `597187f` + `[R2-07]`; eigene Netz-/Mount-Umgebung mit eigener MariaDB-Kopie, damit parallele Agenten nicht gestört werden):
+  - Stand `main` (`baece27`): `register_existing.sql` meldet alle acht `FEHLT`; alle Migrationen zweimal → Einträge, Schema und geprüfte Daten beim 2. Lauf identisch; danach erkennt `register_existing.sql` alle (Einträge außer `f16` vorher gelöscht); gezielt zurückgebaute Spalten/Tabellen/Index → `FEHLT`.
+  - Neuinstallation aus `sql/*.sql`: alle Einträge vorhanden, `db`, Auth, Kern starten.
+  - Bestehende Test-DB ohne Einträge: `db` und Auth verweigern mit Liste; nach `register_existing.sql` Start.
+  - `won` entfernt + Eintrag gelöscht: `db` Exit 1 („`f15_won.sql`“), nach `f15_won.sql` Start; nur `f16`-Eintrag gelöscht: bleibt `FEHLT`, Exit 1; `f05b`-Eintrag gelöscht: Auth Exit 1.
+  - Regression: `flow2b`, `actions.py`, `t2d16` 51/51, `tadmin` 38/38, `tload` 11/11, `t2d.py all` 51/51, `[F-15]` `ta` 8/8 + 1/1, `[F-16]` 29/2/5/3, `t05b.py all` 47/47, Fuzzing Server lebt. (`t2d.py` 47/48 im ersten Lauf, weil der Testumgebung die Adresse `192.0.2.x` fehlte; mit Adresse 51/51.)
+  - CI `ki` (Lauf `52567744047`, `src@fc1271f`): grün.
+- **Grenzen:** geprüft wird der Eintrag, nicht das Schema selbst (aus alter Sicherung zurückgespielte Einzeltabellen fallen nicht auf). Nicht mit ASan gebaut. Windows nur im CI gebaut.
+- ⚑ **Projektinhaber:** `register_existing.sql` einmal auf bestehenden Datenbanken, **vor** den neuen Programmen (TODO, Pflichtliste).

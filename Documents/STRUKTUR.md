@@ -541,7 +541,7 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 **Seiten:** Gegenstände reichen nie über eine Seite (`CHARACTER::IsEmptyItemGrid`: Seite = Feld / `INVENTORY_PAGE_SIZE`); `CExchange::CheckSpace` prüft mit einer 5×9-Fläche je Seite in der Reihenfolge von `GetEmptyInventory`.
 
-**DB:** angelegte Gegenstände `window EQUIPMENT`, `pos` = WEAR-Index (unabhängig von `INVENTORY_MAX_NUM`); Inventar und Gürtel `window INVENTORY`, `pos` = Feld. Pflicht-Migrationen stehen in `player.schema_migration`; `db` startet nur mit `f16_inventory_4pages` (`CClientManager::CheckSchemaMigrations`, `db/ClientManager.cpp` Z. 3243 ff.).
+**DB:** angelegte Gegenstände `window EQUIPMENT`, `pos` = WEAR-Index (unabhängig von `INVENTORY_MAX_NUM`); Inventar und Gürtel `window INVENTORY`, `pos` = Feld. Pflicht-Migrationen (seit `[R2-07]`): `schema_migration` in `player` und `account`, Namensliste `common/schema_migrations.h`; `db` startet nur mit allen Einträgen für `player` (`CClientManager::CheckSchemaMigrations`, `db/ClientManager.cpp`), die Auth nur mit allen für `account` (`DBManager::CheckSchemaMigrations`, `game/db.cpp`, Aufruf `game/config.cpp`). Übersicht und Ablauf: `srv:sql/migration/README.md`, `db.md` Abschnitt 5a.
 
 ### 4.18 Handelsfenster (seit `[F-18]`)
 

@@ -17,7 +17,7 @@
 - **`sql_mode=NO_ENGINE_SUBSTITUTION` wird empfohlen** (`[3d-08]`): Bis `[F-12a]` fehlten mit dem MariaDB-Standard (`STRICT_TRANS_TABLES …`) alle Einträge in `log.loginlog2` und `db` konnte `item_proto`/`mob_proto` nicht spiegeln. Beide Ursachen sind behoben (`[2b-12]`, 22.12.2026); im Strict-Modus laufen alle Server-Testreihen ohne SQL-Fehler. Für den Live-Betrieb bleibt `NO_ENGINE_SUBSTITUTION` die Empfehlung, bis der Projektinhaber entscheidet (nicht jeder Code-Pfad ist getestet; im Strict-Modus geht eine Abfrage mit unerwartetem Wert ganz verloren statt gekürzt zu werden).
 - **Proto-Spiegel:** `db` schreibt beim Start `item_proto.txt`/`mob_proto.txt` per `REPLACE` in `player.item_proto`/`player.mob_proto` – nur für externe Werkzeuge, das Spiel liest diese Tabellen nicht. Namensspalten seit Nachtrag `[F-12a]` 64 Zeichen; bestehende Datenbanken: `srv:sql/migration/f12a_proto_namen_64.sql` einmal ausführen. `mob_proto.size` ist `NULL`, wenn das Feld in `mob_proto.txt` leer ist (derzeit bei allen Mobs).
 - **Bestenlisten `player.highscore`** (`[2b-16]`, 24.12.2026): fehlte im Schema; genutzt von `highscore.register`/`highscore.show` (Quest) und der Angel-Event-Bestenliste. Spalten `board varchar(20)`, `pid int unsigned`, `value int`, Schlüssel `(board, pid)` (für `REPLACE`). Bestehende Datenbanken: `srv:sql/migration/2b16_highscore.sql` einmal ausführen (nur `CREATE TABLE IF NOT EXISTS`, bei laufendem Server möglich). Seit Block A (24.12.2026): `highscore.show` gibt die Top 10 als Chatzeilen aus (`[2c-15]`); Angel-Event-Tafeln werten „höher ist besser“ (längster Fisch, `[2a-26]`).
-- **Pflicht-Migrationen `player.schema_migration`** (`[F-16]`, 27.12.2026): Tabelle `name varchar(64)` (Schlüssel), `applied_at datetime`. Die `db` startet nur, wenn der Eintrag `f16_inventory_4pages` vorhanden ist (sonst `syserr` „[F-16] …“ und Ende). Bestehende Datenbanken: Server mit den alten Programmen beenden, Backup, `srv:sql/migration/f16_inventory_4pages.sql` (Gürtel-Inventar `item` `INVENTORY` 152..167 → 224..239 und Schnellleisten-Einträge darauf in `player.quickslot`; mehrfach ausführbar), erst dann die neuen Programme. Neue Installationen: `player.sql` enthält Tabelle und Eintrag. Feldaufteilung: STRUKTUR Kap. 4.17.
+- **Pflicht-Migrationen `schema_migration`** (`[F-16]`, seit `[R2-07]` für alle): Abschnitt 5a. Zu `[F-16]`: `f16_inventory_4pages.sql` verschiebt das Gürtel-Inventar (`item` `INVENTORY` 152..167 → 224..239) und Schnellleisten-Einträge darauf; Feldaufteilung STRUKTUR Kap. 4.17.
 - **Upgrade einer bestehenden Datenbank:** Server (`db`, `game`) sauber beenden → Backup (Abschnitt 6) → neue MariaDB-Version installieren und starten → einmal `mariadb-upgrade` → Server starten. In 3d mit 10.11 → 12.3.4 geprobt: alle 57 Spieltabellen „OK“.
 - Zugriff: nur die Prozesse `db` (Lesen/Schreiben der Spielerdaten) und `game` (Login, Logs, einige direkte Abfragen) verbinden sich zur Datenbank. Spieler haben keinen direkten DB-Zugang.
 
@@ -121,6 +121,21 @@ Der Server legt **keinen Token** an und speichert nirgends einen Klartext-Token.
 - Für neue Features (Registrierung, HWID-Bann `[F-01]`, GM-Gruppen `[F-02]`): nur escapte Werte oder vorbereitete Abfragen (Prepared Statements) verwenden.
 - Positionsbasierte Zugriffe (`row[n]`) und `SELECT *` sind verbreitet: Spalten nie ohne Prüfung umsortieren oder entfernen (`[1e-03]`).
 - **Wertebereich an den Code anpassen:** `player.exp` war `int(11)`, der Server schreibt aber uint32 (`exp = %u`, ab Stufe 99/100 bis 2.500.000.000). Ohne Strict-Modus wurde still auf 2.147.483.647 gekappt (EXP-Verlust beim Neu-Einloggen), im Strict-Modus wäre das ganze Speichern des Spielers abgelehnt worden. Seit `[F-07b]` `int(10) unsigned`; bestehende DBs: Migration `sql/migration/f07b_player_exp_unsigned.sql`.
+
+## 5a. Migrationen und Startprüfung (`[R2-07]`, `[G-12]`, 29.12.2026)
+
+Vollständige Übersicht (Reihenfolge, Voraussetzungen, Ablauf): `srv:sql/migration/README.md`.
+
+| Datenbank | Pflicht-Einträge in `<db>.schema_migration` | geprüft von |
+|---|---|---|
+| `account` | `f05a_account_password_argon2id`, `f05b_account_registration` | Auth |
+| `player` | `2b16_highscore`, `f07b_player_exp_unsigned`, `f12a_proto_namen_64`, `f15_won`, `f16_inventory_4pages`, `g16_player_deleted` | `db` |
+
+- Eine Tabelle je Datenbank: jeder Prozess nutzt seine vorhandene Verbindung, eine zurückgespielte Sicherung bringt ihren Stand mit.
+- Neue Installation: `account.sql`/`player.sql` enthalten Tabelle und Einträge.
+- Bestehende Datenbank: Server beenden → Backup → `register_existing.sql` → die als `FEHLT` genannten Skripte → neue Programme. Keine Einträge von Hand setzen.
+- Fehlt ein Eintrag: `syserr` `[R2-07]` nennt die Dateien, Exit-Code 1.
+- Optional/empfohlen, ohne Eintrag: `5c_log_innodb.sql` (erst nach dem Update von `game`), `3d_engine_innodb_VORSCHLAG.sql`, `1e_unused_tables_columns.sql`.
 
 ## 6. Sicherung (Backup) und Wiederherstellung
 

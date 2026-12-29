@@ -165,7 +165,7 @@ Laufzeit-Wachstum (RSS, stabil) und TSan (keine Data Race): Kap. 3.3.
 - **Lösungsansatz:** Jede Migration trägt sich in `schema_migration` ein (auch nachträglich: ein Sammelskript, das vorhandene Spalten/Tabellen erkennt und die Namen einträgt); `CheckSchemaMigrations` prüft eine Liste **aller** Pflicht-Migrationen (oder zusätzlich `SHOW COLUMNS … LIKE 'won'`) und nennt die fehlenden im `syserr`. Neue Installation: `player.sql`/`account.sql` enthalten die Einträge.
 - **Vorgehensweise:** `srv:sql/migration/*.sql` (je eine `INSERT IGNORE`-Zeile), neues `srv:sql/migration/r2_register_migrations.sql` (erkennt Bestand), `srv:sql/player.sql`/`account.sql`, `src:src/db/ClientManager.cpp`; Test: Test-DB ohne `won` → `db` bricht mit klarer Meldung ab; vollständige DB → Start wie bisher; Regression `reg.sh`. Zusammen mit `[G-12]` (Migrationsübersicht) erledigen.
 - **Aufwand:** S–M. **Optimaler Agent:** Sonnet 5.5, hoch – DB-Schema/Betrieb, keine Protokolländerung; Backup-Hinweise sorgfältig. Parallel zu `[R2-01]`; nicht parallel zu anderen `sql/`-Änderungen.
-- **Abhängigkeiten:** `[G-12]`. **Status:** NEU.
+- **Abhängigkeiten:** `[G-12]`. **Status:** ✅ erledigt (29.12.2026, `[R2-07]`/`[G-12]`: `src@fc1271f`, `srv@243ab44`, `srv@9bf0b3d`; DONE „`[R2-07]`/`[G-12]`“, Übersicht `srv:sql/migration/README.md`). ⚑ Projektinhaber: bei bestehenden Datenbanken vor den neuen Programmen `register_existing.sql` ausführen.
 
 #### `[R2-08]` NIEDRIG – Client-Konsole: Befehl `?` endet mit `UnboundLocalError` · **NEU** · Später
 - **Beleg:** `cl:assets/root/consolemodule.py` Z. 777: `list = list(self.functionDict.keys())` (lokale Variable überdeckt das eingebaute `list`) – pyflakes „local variable 'list' defined as a builtin referenced before assignment“.
