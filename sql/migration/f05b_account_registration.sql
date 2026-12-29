@@ -118,6 +118,15 @@ CREATE TABLE IF NOT EXISTS `account_verification` (
   CONSTRAINT `fk_verification_account` FOREIGN KEY (`account_id`) REFERENCES `account` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_general_ci;
 
+-- [R2-07] Eintrag als eingespielt (account.schema_migration); die Auth startet nur mit diesem Eintrag.
+-- Steht am Ende: wird nur erreicht, wenn alles darueber ohne Fehler lief.
+CREATE TABLE IF NOT EXISTS `account`.`schema_migration` (
+  `name` varchar(64) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+INSERT IGNORE INTO `account`.`schema_migration` (`name`) VALUES ('f05b_account_registration');
+
 -- Kontrolle (nur Anzahlen)
 SELECT COUNT(*) AS konten, COUNT(`email`) AS mit_email, SUM(`email` IS NULL) AS ohne_email,
        SUM(`status` = 'UNCONF') AS unbestaetigt FROM `account`;

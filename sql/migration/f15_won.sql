@@ -39,3 +39,12 @@ DEALLOCATE PREPARE f15_stmt;
 -- Kontrolle: beide Zeilen muessen "won" zeigen (player_deleted nur, wenn vorhanden)
 SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, COLUMN_DEFAULT FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA = 'player' AND TABLE_NAME IN ('player', 'player_deleted') AND COLUMN_NAME = 'won';
+
+-- [R2-07] Eintrag als eingespielt (player.schema_migration); die db startet nur mit diesem Eintrag.
+-- Steht am Ende: wird nur erreicht, wenn alles darueber ohne Fehler lief.
+CREATE TABLE IF NOT EXISTS `player`.`schema_migration` (
+  `name` varchar(64) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+INSERT IGNORE INTO `player`.`schema_migration` (`name`) VALUES ('f15_won');

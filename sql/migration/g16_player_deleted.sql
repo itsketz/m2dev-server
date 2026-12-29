@@ -42,3 +42,12 @@ ALTER TABLE `player`.`player_deleted`
   MODIFY `part_main` int(11) NOT NULL DEFAULT 0,
   MODIFY `part_base` int(11) NOT NULL DEFAULT 0,
   MODIFY `part_hair` int(11) NOT NULL DEFAULT 0;
+
+-- [R2-07] Eintrag als eingespielt (player.schema_migration); die db startet nur mit diesem Eintrag.
+-- Steht am Ende: wird nur erreicht, wenn alles darueber ohne Fehler lief.
+CREATE TABLE IF NOT EXISTS `player`.`schema_migration` (
+  `name` varchar(64) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+INSERT IGNORE INTO `player`.`schema_migration` (`name`) VALUES ('g16_player_deleted');

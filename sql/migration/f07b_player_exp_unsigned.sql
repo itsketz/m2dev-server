@@ -40,3 +40,12 @@ ALTER TABLE `player`.`player`
 -- g16 macht dieselbe Aenderung; die Reihenfolge beider Skripte ist beliebig.
 ALTER TABLE IF EXISTS `player`.`player_deleted`
   MODIFY `exp` int(10) unsigned NOT NULL DEFAULT 0;
+
+-- [R2-07] Eintrag als eingespielt (player.schema_migration); die db startet nur mit diesem Eintrag.
+-- Steht am Ende: wird nur erreicht, wenn alles darueber ohne Fehler lief.
+CREATE TABLE IF NOT EXISTS `player`.`schema_migration` (
+  `name` varchar(64) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+INSERT IGNORE INTO `player`.`schema_migration` (`name`) VALUES ('f07b_player_exp_unsigned');

@@ -213,6 +213,22 @@ LOCK TABLES `string` WRITE;
 /*!40000 ALTER TABLE `string` DISABLE KEYS */;
 /*!40000 ALTER TABLE `string` ENABLE KEYS */;
 UNLOCK TABLES;
+--
+-- Table structure for table `schema_migration`  ([R2-07] Pflicht-Migrationen; die Auth prueft beim Start die Eintraege)
+--
+
+DROP TABLE IF EXISTS `schema_migration`;
+CREATE TABLE `schema_migration` (
+  `name` varchar(64) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+-- Neuinstallation: dieses Schema enthaelt alle Pflicht-Migrationen der Datenbank account bereits
+INSERT INTO `schema_migration` (`name`) VALUES
+  ('f05a_account_password_argon2id'),
+  ('f05b_account_registration');
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

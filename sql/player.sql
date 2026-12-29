@@ -1202,7 +1202,7 @@ UNLOCK TABLES;
 
 
 --
--- Table structure for table `schema_migration`  ([F-16] Pflicht-Migrationen; die db prueft beim Start den Eintrag)
+-- Table structure for table `schema_migration`  ([F-16]/[R2-07] Pflicht-Migrationen; die db prueft beim Start die Eintraege)
 --
 
 DROP TABLE IF EXISTS `schema_migration`;
@@ -1212,8 +1212,15 @@ CREATE TABLE `schema_migration` (
   PRIMARY KEY (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
--- [F-16] Neuinstallation: Guertel-Beispielgegenstaende liegen bereits an den neuen Feldern (224..239)
-INSERT INTO `schema_migration` (`name`) VALUES ('f16_inventory_4pages');
+-- [R2-07] Neuinstallation: dieses Schema enthaelt alle Pflicht-Migrationen der Datenbank player bereits
+-- (Uebersicht: sql/migration/README.md). [F-16]: Guertel-Beispielgegenstaende liegen an den neuen Feldern (224..239).
+INSERT INTO `schema_migration` (`name`) VALUES
+  ('2b16_highscore'),
+  ('f07b_player_exp_unsigned'),
+  ('f12a_proto_namen_64'),
+  ('f15_won'),
+  ('f16_inventory_4pages'),
+  ('g16_player_deleted');
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

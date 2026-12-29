@@ -37,3 +37,12 @@
 
 ALTER TABLE `account`.`account`
   MODIFY `password` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '';
+
+-- [R2-07] Eintrag als eingespielt (account.schema_migration); die Auth startet nur mit diesem Eintrag.
+-- Steht am Ende: wird nur erreicht, wenn alles darueber ohne Fehler lief.
+CREATE TABLE IF NOT EXISTS `account`.`schema_migration` (
+  `name` varchar(64) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+INSERT IGNORE INTO `account`.`schema_migration` (`name`) VALUES ('f05a_account_password_argon2id');
