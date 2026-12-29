@@ -1082,7 +1082,7 @@ DROP TABLE IF EXISTS `safebox`;
 CREATE TABLE `safebox` (
   `account_id` int(10) unsigned NOT NULL DEFAULT 0,
   `size` tinyint(3) unsigned NOT NULL DEFAULT 0,
-  `password` varchar(6) NOT NULL DEFAULT '',
+  `password` varchar(128) NOT NULL DEFAULT '',
   `gold` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
@@ -1202,6 +1202,18 @@ UNLOCK TABLES;
 
 
 --
+-- Table structure for table `secret_lock`  ([R2-02] laufende Sperren Lager-Passwort/Loeschcode, von db gelesen und geschrieben)
+--
+
+DROP TABLE IF EXISTS `secret_lock`;
+CREATE TABLE `secret_lock` (
+  `account_id` int(10) unsigned NOT NULL,
+  `secret` tinyint(3) unsigned NOT NULL COMMENT '0 = Lager-/Mall-Passwort, 1 = Loeschcode',
+  `locked_until` datetime NOT NULL,
+  PRIMARY KEY (`account_id`,`secret`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+--
 -- Table structure for table `schema_migration`  ([F-16]/[R2-07] Pflicht-Migrationen; die db prueft beim Start die Eintraege)
 --
 
@@ -1216,6 +1228,7 @@ CREATE TABLE `schema_migration` (
 -- (Uebersicht: sql/migration/README.md). [F-16]: Guertel-Beispielgegenstaende liegen an den neuen Feldern (224..239).
 INSERT INTO `schema_migration` (`name`) VALUES
   ('2b16_highscore'),
+  ('b5_safebox_password_hash'),
   ('f07b_player_exp_unsigned'),
   ('f12a_proto_namen_64'),
   ('f15_won'),

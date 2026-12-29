@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------------
 -- [R2-07]/[G-12]: bereits eingespielte Migrationen erkennen und eintragen
--- Stand: 29.12.2026 (Branch ki), Uebersicht: README.md in diesem Ordner
+-- Stand: 30.12.2026 (Branch ki, + b5), Uebersicht: README.md in diesem Ordner
 --
 -- Seit [R2-07] starten db bzw. Auth nur, wenn jede Pflicht-Migration in
 -- player.schema_migration bzw. account.schema_migration eingetragen ist. Wer eine
@@ -95,6 +95,13 @@ SELECT 'g16_player_deleted' FROM DUAL WHERE
       AND p.TABLE_NAME = 'player' AND NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS d
           WHERE d.TABLE_SCHEMA = 'player' AND d.TABLE_NAME = 'player_deleted' AND d.COLUMN_NAME = p.COLUMN_NAME));
 
+-- b5: safebox.password fasst Hashes (>= 110 Zeichen), Tabelle secret_lock vorhanden
+INSERT IGNORE INTO `player`.`schema_migration` (`name`)
+SELECT 'b5_safebox_password_hash' FROM DUAL WHERE
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'player' AND TABLE_NAME = 'safebox'
+      AND COLUMN_NAME = 'password' AND CHARACTER_MAXIMUM_LENGTH >= 110)
+  AND EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'player' AND TABLE_NAME = 'secret_lock');
+
 -- ===== Ergebnis =============================================================
 
 SELECT m.`datenbank`, m.`migration`,
@@ -106,7 +113,8 @@ SELECT m.`datenbank`, m.`migration`,
         UNION ALL SELECT 'player', 'f12a_proto_namen_64'
         UNION ALL SELECT 'player', 'g16_player_deleted'
         UNION ALL SELECT 'player', 'f15_won'
-        UNION ALL SELECT 'player', 'f16_inventory_4pages') m
+        UNION ALL SELECT 'player', 'f16_inventory_4pages'
+        UNION ALL SELECT 'player', 'b5_safebox_password_hash') m
   LEFT JOIN (SELECT 'account' AS `datenbank`, `name` COLLATE latin1_swedish_ci AS `name` FROM `account`.`schema_migration`
              UNION ALL SELECT 'player', `name` FROM `player`.`schema_migration`) s
     ON s.`datenbank` = m.`datenbank` AND s.`name` = m.`migration`;
