@@ -3192,3 +3192,31 @@ Neue Gruppe `dbboot` (in `ci`): `tests/suites/dbboot/setup.py` + `gmnull.py` (`d
 
 ### ⚑ Projektinhaber
 Neue **`db`** aus `ki` einspielen; keine Migration.
+
+## `[B4-06]` — Wett- und Kriegsgeld bei SQL-Fehlern; SQL-Fehler gemeldet
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag:** Folgepunkt 4 (13:22). **Branch:** `ki`; `main` unverändert.
+- **Commits:** Code `src@7a16117`, Test `src@827c99f`, Doku dieser Eintrag.
+
+### Nachstellung (vor dem Fix)
+Neue Gruppe `warbet` mit unveränderter `db` – 4 von 8 Fällen FAIL:
+- **Wetten nicht lesbar** (`guild_war_bet` wegbenannt) beim Start mit einer "laufenden" Reservierung (`started=1, winner=-1`): die `db` setzte `winner=0` ohne Erstattung; der Einsatz (777) kam auch nach dem nächsten Neustart nicht zurück.
+- **INSERT der Reservierung schlägt fehl** bei Kriegspreis > 0: Kasse beider Gilden blieb bei 4000 statt 5000. Der Spielkern sendet heute Preis 0; deshalb schickt der Test als nachgebildeter Kern `GD::GUILD_WAR` mit Preis 1000.
+
+### Behoben (`src/db/GuildManager.cpp`/`.h`)
+- `ReserveWar`: nach fehlgeschlagenem INSERT `DepositMoney` an beide Gilden (nur wenn vorher eingezogen).
+- `CGuildWarReserve::Initialize` merkt, ob die Wetten gelesen wurden (`syserr` `cannot read bets of war …`). Neu `RequireBets`: `Draw`/`End` lesen sonst noch einmal; scheitert das, wird **nicht** abgerechnet (`syserr` `war … not settled`).
+- `BootReserveWar`, `Initialize`, `Load`: SQL-Fehler mit eigener `syserr`-Zeile (Verhalten sonst unverändert).
+
+### Entscheidung (ohne neue Regeln, bitte bei Bedarf ändern)
+- Erstattung = genaue Umkehr des Einzugs.
+- Eine nicht abrechenbare Reservierung bleibt in der Tabelle (`winner=-1` bzw. `started=0`). Der **vorhandene** Weg beim nächsten `db`-Start (`BootReserveWar`) wertet sie als Unentschieden und erstattet die Einsätze. Das gilt auch, wenn der Krieg einen Sieger hatte: statt Gewinnausschüttung gibt es dann die Einsätze zurück; das Ergebnis steht im `db`-Log (`WAR_REWARD`/`GuildWar`), eine Gewinnauszahlung müsste von Hand erfolgen.
+
+### Tests
+`tests/suites/warbet/` (`setup.py`, `wb.py`, in `ci`): vorher 4/8 FAIL, nachher 8/8 PASS. `tests/run.sh --setup ci`: **35/35 PASS**, ASan/UBSan/LSan sauber.
+
+### Beobachtung (nicht geändert → TODO `[B4-07]`)
+Die `db`-Funktion `CGuildManager::CancelWar` entfernt nur Erklärung und laufenden Krieg; eine Reservierung oder ein wartender Krieg läuft trotz `GUILD_WAR_CANCEL` (GM `/cancel_war`) weiter.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen; keine Migration.
