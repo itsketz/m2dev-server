@@ -1453,6 +1453,7 @@ gameforge.guild_war_bet._60_say = "Which guild war do you want to buy a betting 
 gameforge.guild_war_bet._70_say = "According to my list, you have already bought a[ENTER]betting slip for this guild war. You can only buy[ENTER]one slip per war. "
 gameforge.guild_war_bet._80_say = "It seems that guild[ENTER]%s has a good chance of winning.[ENTER]Which guild do you want to bet on? " -- [F-04b] Platzhalter an die Aufrufstelle angepasst (ungeprueft), vorher 3 Platzhalter fuer 1 Argument (Lua-Fehler)
 gameforge.guild_war_bet._90_sayTitle = "Battle Bailiff: "
+gameforge.guild_war_bet._95_price = "%d Yang"
 gameforge.guild_war_join = {}
 gameforge.guild_war_join._10_say = "%s Do you want to take part in the war? "
 gameforge.hair = {}

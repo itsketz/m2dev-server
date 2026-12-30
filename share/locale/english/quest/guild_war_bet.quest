@@ -14,7 +14,7 @@ quest guild_war_bet begin
 
 			table.foreachi(g,
 			function(n, p) 
-				gname_table[n] = guild.get_name(p[2])..gameforge.guild_war_bet._35_table..guild.get_name(p[3])
+				gname_table[n] = string.format(gameforge.guild_war_bet._35_table, guild.get_name(p[2]), guild.get_name(p[3]))
 			end)
 
 			if table.getn(g) == 0 then
@@ -49,7 +49,7 @@ quest guild_war_bet begin
 
 							table.foreachi(guild_war_bet_price_table,
 							function(n, p) 
-								price_button_table[n] = p..gameforge.locale.gold
+								price_button_table[n] = string.format(gameforge.guild_war_bet._95_price, p)
 							end)
 
 							price_button_table[table.getn(price_button_table)+1] =  gameforge.locale.cancel
