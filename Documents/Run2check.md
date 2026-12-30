@@ -145,7 +145,7 @@ B1, B2, B3 berühren verschiedene Dateien und können parallel von drei Agenten 
 - **Lösungsansatz:** in `DeleteAwardId` nach dem Entfernen `delete pAward;` (Zeiger vorher sichern); dabei prüfen, ob `Taken()` dasselbe Objekt noch braucht (`bTaken` – Reihenfolge `Taken` → `DELETE_AWARDID`).
 - **Vorgehensweise:** `db`-Änderung; Test `/tmp/2d12/tadmin.py all` (sendet `DELETE_AWARDID`) mit ASan → kein `ItemAwardManager::Load`-Leak mehr.
 - **Aufwand:** XS. **Optimaler Agent:** Sonnet 5.5, mittel – kleiner Lebensdauer-Fix; **zusammen mit `[G-16a]`** (gleiche Klasse von Fehler, beide `db`). Parallel zu Game-Punkten.
-- **Status:** ✅ erledigt (29.12.2026, Bündel B4; DONE „`[R2-05]`/`[G-16a]`“): `m_map_award` mit `std::unique_ptr`; LSan vorher/nachher geprüft (Suite `dbleak`).
+- **Status:** ✅ erledigt (29.12.2026, Bündel B4; DONE „`[R2-05]`/`[G-16a]`“): `m_map_award` mit `std::unique_ptr`; LSan vorher/nachher geprüft (Suite `dbleak`). Folgebefund `[B4-01]` (Preisliste bei SQL-Fehler: Datenverlust statt Absturz) ✅ behoben 30.12.2026 (`src@5a73db4`, DONE „`[B4-01]`“); neu TODO `[B4-02]`.
 
 #### `[G-16a]` (bekannt) – `__RESULT_PLAYER_DELETE` gibt `ClientHandleInfo` nicht frei · in Run 2 bestätigt (Kap. 3.2)
 - Beleg/Lösung wie TODO `[G-16a]` (`src:src/db/ClientManagerPlayer.cpp` Z. 1043 `new ClientHandleInfo`, kein `delete` im Ergebnis-Handler). Agent wie `[R2-05]`, gleicher Schritt.

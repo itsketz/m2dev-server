@@ -3059,3 +3059,35 @@ Stand 30.12.2026. Commits `src@bb99392` (Fix), `src@50b6204` (Unit-Test).
 - ⚑ Projektinhaber: `game` beim nächsten Einspielen neu bauen; sonst nichts.
 
 Beim Lesen gesehen, nicht geändert → TODO `[B7-03]`.
+
+## `[B4-01]` — db: Preisliste laden ohne Absturz bei SQL-Fehler
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 09:29):** „Ja, aber sauber nacheinander“ (Schritt 2; Schritt 1 = `[B7-01]`).
+- **Branch:** `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`).
+- **Commits:** Code `src@5a73db4`, Tests `src@69780f0`, Doku dieser Eintrag. Kein Protokoll, kein SQL, kein Client-Update.
+
+### Nachstellung: kein Absturz, sondern Datenverlust
+Die Vermutung aus `[R2-05]`/`[G-16a]` („Absturz der `db`“) trifft **nicht** zu: Der mitgelieferte MariaDB-Connector 3.4.12 prüft in `mysql_fetch_row` selbst auf `NULL` (`vendor/…/libmariadb/mariadb_lib.c`). Mit unveränderter `db` (ASan, Stand `src@a99c95f`, `myshop_pricelist` während der Abfrage umbenannt) lief die `db` weiter, ohne ASan-/UBSan-Bericht. Der tatsächliche Fehler:
+- Beide Handler behandelten die fehlgeschlagene Abfrage wie „keine Preise“ und legten eine **leere Liste in den Cache**; im `syserr` stand nur die allgemeine `AsyncSQL`-Zeile.
+- `OnFlush` löscht alle Zeilen des Besitzers und schreibt den Cache zurück. Nach dem nächsten Ladenöffnen waren so die gespeicherten Preise **dauerhaft weg**: aus `30000=1234, 30001=5678` wurde in der Tabelle nur noch `30000=999` (bei beiden Handlern, nach Beenden der `db` geprüft).
+- Bis dahin lieferte der Cache auch nach behobenem SQL-Fehler die falsche Liste.
+
+### Behoben (`src/db/ClientManager.cpp`)
+- `ReadPriceListResult` (Z. 1163): prüft `uiSQLErrno`, Ergebnis/`pSQLResult` auf `NULL`, Spaltenzahl ≥ 2 und `NULL`-Felder (solche Zeilen werden übersprungen); 0 Zeilen bleiben gültig. Grenze 40 wie bisher (`[R2-01]`).
+- `RESULT_PRICELIST_LOAD` (Z. 1188): bei Fehler `syserr` `PRICELIST_LOAD: …`, **leere Liste an den Kern, nichts in den Cache**. Der Kern verträgt das (`UseSilkBotaryReal`: Platzhalter `MyShopPriceList 1 0`, Laden-Fenster öffnet); ohne Antwort bliebe das Fenster beim ersten Versuch zu.
+- `RESULT_PRICELIST_LOAD_FOR_UPDATE` (Z. 1229): bei Fehler `syserr` `PRICELIST_LOAD_FOR_UPDATE: …`, Aktualisierung verworfen und freigegeben, gespeicherte Preise unverändert. Die Preise dieses einen Ladenöffnens werden nicht gespeichert.
+- Freigaben wie `[G-16a]`: `pReqInfo` bzw. `pUpdateTable` auf allen Wegen.
+
+### Tests
+- Neu `tests/suites/pricelist/pl.py` (Gruppe `pricelist`, in `ci`, ~45 s): beide Fehlerwege, `db` läuft, `syserr`-Zeile, leere Liste + Laden-Fenster, Tabelle unverändert, nach neuem Login wieder die alte Liste; Tabelle wird immer zurückbenannt.
+- **Vorher** (`db` ohne Fix): 4 von 8 Fällen FAIL (keine Meldung; Cache liefert nur `30000=999`). **Nachher:** 8/8 PASS.
+- `tests/run.sh --setup ci` (ASan-Build): **29/29 PASS**, ASan/UBSan/LSan sauber.
+- CI-Lauf `52724528713` (Stand `src@69780f0`) grün: Linux **29/29 PASS** (inkl. `pricelist`), ASan/UBSan/LSan sauber; FreeBSD clang **0 Warnungen**; Windows MSVC: Meldungsliste je Datei/Code identisch zum Lauf `52714588714` (dort als 291 Stellen geführt; keine neue Meldung).
+
+### Andere Ergebnis-Handler (`src/db/`, nur gelesen)
+- Preisliste/Laden: keine weiteren Stellen.
+- Geschützt durch Prüfung von `pSQLResult`, `uiNumRows` oder `uiSQLErrno`: Lager-, Login-, Spieler-, Gilden-Mitglied-, Highscore-Ergebnisse, `ItemAwardManager::Load`, Boot-Lader und die übrigen `DirectQuery`-Stellen.
+- **Ungeschützt:** `GuildManager.cpp` `GetAverageGuildMemberLevel` (Z. 947/949) und `GetGuildMemberCount` (Z. 962/964): `row` wird ohne Prüfung gelesen (`row[0]`) → bei SQL-Fehler Absturz der `db` beim Anmelden eines Gildenkriegs (nicht nachgestellt) → TODO `[B4-02]`.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen; keine Migration.
