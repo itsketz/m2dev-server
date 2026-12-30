@@ -3155,3 +3155,23 @@ Läuft der Krieg noch nicht (`EndWar` liefert `false`) und steht zwischen beiden
 
 ### ⚑ Projektinhaber
 Neues **`game`** aus `ki` einspielen; keine Migration.
+
+## `[B4-04]` — Offene Gildenkriegs-Reservierungen werden beim Beenden freigegeben
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag:** Folgepunkt 2 (13:22). **Branch:** `ki`; `main` unverändert.
+- **Commits:** Code `src@06ce334`, Test `src@2c7f9cb`, Doku dieser Eintrag.
+
+### Nachstellung (vor dem Fix)
+Gruppe `guildwar` mit einer Kopie der `lsan.supp` ohne Abschnitt C: LeakSanitizer meldet in der `db` 104 Byte (`CGuildManager::ReserveWar`, `GuildManager.cpp:1087`) und im Spielkern 96 Byte (`CGuildManager::ReserveWarAdd`, `guild_manager.cpp:889`).
+
+### Behoben
+- `src/db/GuildManager.cpp` `~CGuildManager`: gibt alle Einträge von `m_map_kWarReserve` frei (einziger Besitzer; `m_WarMap`/`m_pqWaitStart` zeigen nur darauf).
+- `src/game/guild_manager.cpp` `~CGuildManager`: gibt `m_map_kReserveWar` frei und leert `m_vec_kReserveWar` (dieselben Zeiger).
+- `tests/harness/lsan.supp`: Abschnitt C entfernt – ein neuer Leak an dieser Stelle lässt die CI wieder fehlschlagen.
+- Im laufenden Betrieb unverändert (nur Beenden).
+
+### Tests
+`guildwar` mit ASan/LSan sauber ohne Unterdrückung; `tests/run.sh --setup ci`: **31/31 PASS**, ASan/UBSan/LSan sauber.
+
+### ⚑ Projektinhaber
+Kein eigener Einspielschritt nötig (mit dem nächsten `game`/`db`).
