@@ -3331,6 +3331,8 @@ Startet die `db` erst nach Ablauf der 30 s wieder, werden die Wetten erstattet u
 - `gwforce`: Wartezeiten an 30 s angepasst, neuer Fall `confirm` 20 s nach der Vorschau.
 - `tests/run.sh --setup ci`: **41/41 PASS**, ASan/UBSan/LSan sauber.
 - CI: Zeitlimit des Linux-Jobs 45 → **55 min** (`.github/workflows/main.yml`); die Kriegsgruppen kosten lokal rund 3,5 min zusätzlich.
+- Server-CI `52818586276` (`src@695bbfc`): Windows und FreeBSD grün, Linux 40/41 – `gwtime` wählte im NPC-Menü den ersten Eintrag; die Reihenfolge der Quest-Einträge hängt von der Übersetzung ab. Test wählt jetzt „Guild war bet“ nach Namen (`src@25be8bf`).
+- Server-CI `52829698084` (`src@25be8bf`, deckt `[B4-08]` und `[B4-09]`): Windows (MSVC), FreeBSD (clang 23) und Linux (ASan+UBSan, 41/41) grün; clang 0 Warnungen, MSVC 471 `warning C`-Zeilen wie im Lauf `52797211968` (je Datei und Nummer gleich). Der Linux-Job brauchte 35 von 55 Minuten.
 - Nicht getestet: Europa-Locale, ungültige Schlüsselwerte, Neustart der `db` innerhalb der 30 s, Anzeige im echten Windows-Client.
 
 ### ⚑ Projektinhaber
