@@ -511,5 +511,6 @@
 - [x] `[R2-13]` MSVC C4456 (49) und C4702 (22) eingeordnet und auf 0 gebracht – DONE „`[R2-13]`/`[R2-20]`/`[R2-21]`“.
 - [x] `[R2-20]` `USE_DEBUG_PTR` entfernt.
 - [x] `[R2-21]` Unreferenzierte Funktionen, Strukturen und Dateien entfernt (Nachweis und behaltene Kandidaten in DONE).
-- [ ] `[B7-01]` `game/cube.cpp` `Cube_MakeCubeInformationText`: `erase` in einer Schleife mit zusätzlichem `++targetIter` – überspringt Elemente und läuft beim Löschen des letzten Elements hinter das Ende (beim Serverstart). Kleiner Fix, eigener Schritt.
+- [x] `[B7-01]` `game/cube.cpp` `Cube_MakeCubeInformationText`: `erase` in einer Schleife mit zusätzlichem `++targetIter` (30.12.2026 behoben) – DONE „`[B7-01]`“.
 - [ ] `[B7-02]` (Hinweis) Ohne Wirkung, aber noch vorhanden: `DESC::Log`/`m_pLogFile` (nie geöffnet), Laden der Regen-Ausnahmen (ohne Leser), `db`-Seite der abgeschalteten Gildenkasse.
+- [ ] `[B7-03]` (Beim Fix von `[B7-01]` gesehen, nur Code gelesen, mit der heutigen `cube.txt` ohne Wirkung) `game/cube.cpp`: (a) bleibt nach dem Entfernen der doppelten Materialien keins übrig, schneidet das zweite `infoText.erase` die letzte Ziffer der Anzahl ab; (b) `Cube_InformationInitialize` prüft `currentMaterialProto` nicht auf `NULL` (unbekannte Material-Vnum in `cube.txt` → Absturz).

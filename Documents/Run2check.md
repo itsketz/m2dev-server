@@ -254,7 +254,7 @@ Keine CVE zu den eingesetzten Ständen gefunden. Server baut mit C++23/C23 (`src
 - **Status:** ✅ erledigt (30.12.2026, B7: `src@ddc4110`).
 
 #### `[R2-21]` HINWEIS – Unbenutzte Funktionen im Server · Kap. 3.5 (`--gc-sections`-Build, nur Startliste)
-- **Status:** ✅ erledigt (30.12.2026, B7: `src@58fe29a`…`src@49fffb5`; Nachweis und bewusst behaltene Kandidaten in DONE). Neu: TODO `[B7-01]` (Iterator-Fehler in `cube.cpp`), `[B7-02]`.
+- **Status:** ✅ erledigt (30.12.2026, B7: `src@58fe29a`…`src@49fffb5`; Nachweis und bewusst behaltene Kandidaten in DONE). Neu: TODO `[B7-01]` (Iterator-Fehler in `cube.cpp`, ✅ behoben 30.12.2026, `src@bb99392`), `[B7-02]`.
 ## 3. Laufzeitprüfungen (Testumgebung)
 
 > Test-MariaDB vor Beginn gesichert (`/tmp/run2/db_before_run2.sql`, 4 Datenbanken) und am Ende wiederhergestellt; MariaDB und alle Server-Prozesse nach den Tests beendet. Läufe: eigene Testreihe `own.sh` (ASan), Regression `reg.sh` inkl. `reg5.sh` on/off (ASan), Nachlauf `post.sh` (PoC-ASan, TSan-Auth, RSS-Release). Build-IDs: ASan `game` 29.12. 15:30, `db` unverändert (keine `db`-Änderung seit Run 1 außer `[G-16]`/`[F-15]`/`[F-16]`).

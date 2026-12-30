@@ -3043,3 +3043,19 @@ Ergebnis: **49 × C4456 und 22 × C4702 geprüft, in keinem Fall wird nach dem V
 
 ### Beobachtung (nicht geändert, neu → TODO `[B7-01]`)
 `game/cube.cpp` `Cube_MakeCubeInformationText`: beim Entfernen doppelter Materialien steht `targetIter = material.erase(targetIter)` in einer Schleife mit `++targetIter`. Dadurch wird das folgende Element übersprungen; war das gelöschte Element das letzte, läuft der Iterator hinter das Ende (undefiniertes Verhalten beim Serverstart). Kein C4456/C4702, daher nicht Teil dieses Schritts.
+
+## `[B7-01]` — Cube-Informationstext: Iterator nach erase (Fix)
+Stand 30.12.2026. Commits `src@bb99392` (Fix), `src@50b6204` (Unit-Test).
+
+**Fehler:** `game/cube.cpp` `Cube_MakeCubeInformationText` entfernt aus `material` die Einträge, die schon in `complicateMaterial` stehen (im Client als „A oder B oder C“ angezeigt). Die Schleife rief `targetIter = material.erase(targetIter)` auf und erhöhte danach noch einmal (`++targetIter`): das folgende Element wurde übersprungen; war das gelöschte Element das letzte, las die Schleife hinter das Ende (undefiniertes Verhalten beim Serverstart).
+
+**Fix:** `Cube_RemoveListedMaterials` (`game/cube_material.h`, `std::erase_if`), Aufruf in `cube.cpp`. Eigene Datei, damit der Test genau den Server-Code prüft. In `cube.cpp` war das die einzige `erase`-Schleife; die übrigen `erase`-Aufrufe kürzen nur Zeichenketten.
+
+**Nachweis:**
+- `tests/unit/run.sh` (neu, ASan+UBSan; läuft über `tests/run.sh` bei `ci`/`all` mit): 8 Fälle PASS; die alte Schleife lässt im ersten Gegenfall ein doppeltes Element stehen, im zweiten meldet ASan `heap-buffer-overflow`.
+- Cube-Informationstext im laufenden Server (ASan, zusätzliche Log-Zeile nur in einer Wegwerfkopie) mit der echten `cube.txt` + `item_proto.txt`: alter und neuer Code liefern **identisch** 63 Einträge (davon 11 mit „oder“-Gruppe). Dort lag das gelöschte Element nie am Ende (Waffen-Vnums kleiner als die der Zusatzmaterialien) und es gab keine benachbarten Doppelten – der Fehler wirkte mit den heutigen Daten nicht.
+- `tests/run.sh --setup ci` lokal: **27/27 PASS**, ASan/UBSan/LSan sauber.
+- CI-Lauf `52714588714` (Stand `src@50b6204`) grün: Linux **27/27 PASS** inkl. Unit-Test, FreeBSD clang **0 Warnungen**, Windows MSVC **291** Stellen (Datei+Zeile, unverändert zu `52685980118`).
+- ⚑ Projektinhaber: `game` beim nächsten Einspielen neu bauen; sonst nichts.
+
+Beim Lesen gesehen, nicht geändert → TODO `[B7-03]`.
