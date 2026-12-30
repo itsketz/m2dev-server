@@ -3337,3 +3337,42 @@ Startet die `db` erst nach Ablauf der 30 s wieder, werden die Wetten erstattet u
 
 ### ⚑ Projektinhaber
 Neue **`db`** aus `ki` einspielen und in der `share/conf/db.txt` des Servers die Zeile `GUILD_WAR_RESERVE_SECONDS = 30` ergänzen (ohne sie gilt bei `english` ebenfalls 30). Keine Migration, kein Client-Update.
+
+## `[B4-10]` — Wettdialog: Betragsknöpfe
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 22:10):** „fix b4-10“.
+- **Branch:** `ki`; `main` unverändert. **Commits:** Daten `srv@e64a785`, Test `src@dae9ea2`, Doku dieser Eintrag. Kein Server- oder Client-Code geändert.
+
+### Ursache
+`share/locale/english/quest/guild_war_bet.quest` setzte Texte mit `..` zusammen:
+- Z. 52 `p..gameforge.locale.gold`: der Text ist `"Yang: %d "` → Knopf „10000Yang: %d “ (de: „10000Yang “).
+- Z. 17 `Name..gameforge.guild_war_bet._35_table..Name` (Kriegsliste desselben Dialogs): der Text ist `"%s against %s "` → „B402B%s against %s B402A“ (de: „B402Bgegen  B402A“).
+
+### Geändert (`share/locale/english/`)
+- Quest Z. 17: `string.format(gameforge.guild_war_bet._35_table, Name1, Name2)`.
+- Quest Z. 52: `string.format(gameforge.guild_war_bet._95_price, p)`.
+- Neuer Schlüssel `gameforge.guild_war_bet._95_price = "%d Yang"` in `translate.lua` und `translate_de.lua` (andere Sprachen: Rückfall auf Englisch, `[F-04b]`).
+- `_35_table`: `translate_de.lua` `"%s gegen %s "`, `translate_fr.lua` `"%s contre %s "` (vorher ohne Platzhalter, französisch zudem das deutsche Wort).
+- `gameforge.locale.gold` **nicht** geändert (wird auch in anderen Quests benutzt → TODO `[B4-12]`).
+
+| Stelle | vorher en | nachher en | vorher de | nachher de |
+|---|---|---|---|---|
+| Betragsknopf | `10000Yang: %d ` | `10000 Yang` | `10000Yang ` | `10000 Yang` |
+| Kriegsliste | `A%s against %s B` | `A against B ` | `Agegen  B` | `A gegen B ` |
+
+(Beträge ebenso 30000, 50000, 100000; ohne Tausendertrennzeichen.)
+
+### Prüfung
+- `check_translate.py`: en + de **0 Fehler**.
+- Quests in der Testlaufzeit mit `qc` aus dem Build über `make.py` übersetzt; `quest/object/guild_war_observer1..3/chat/guild_war_bet.start.0.script` enthalten beide `string.format`-Aufrufe.
+- `gwtime` erweitert (Spieler A Englisch, B Deutsch): vor dem Fix 6 neue Fälle FAIL, danach 15/15 PASS. `tests/run.sh --setup ci`: **41/41 PASS**, ASan/UBSan/LSan sauber.
+- Server-CI `52849937054` (`src@dae9ea2`): Windows (MSVC), FreeBSD (clang 23) und Linux (ASan+UBSan, 41/41) grün; clang 0 Warnungen, MSVC 471 `warning C`-Zeilen (wie Lauf `52829698084`).
+- Nicht getestet: Anzeige im echten Windows-Client; andere Sprachen als en/de.
+
+### Im selben Dialog gesehen, nicht geändert
+- Beide Knöpfe der Gildenwahl zeigen die erste Gilde → TODO `[B4-11]`.
+- `translate_fr.lua` `_80_say` hat 3 Platzhalter, die Quest übergibt 1 Argument (Lua-Fehler, falls `fr` in `LOCALE_LANGUAGES` aufgenommen wird; heute `en de`; `check_translate.py --lang fr` meldet es).
+- Der Satz vor der Gildenwahl ist mit `..` gebaut: nach „guild“ stehen beide Namen, „with“ ohne Leerzeichen davor und die Handicap-Zahl. Kein Platzhalter.
+
+### ⚑ Projektinhaber
+Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_war_bet.quest`, `share/locale/english/translate.lua`, `translate_de.lua`, `translate_fr.lua`; danach Quests neu übersetzen (`make.py` im Ordner `quest`) und die Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
