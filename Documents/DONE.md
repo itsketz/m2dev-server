@@ -3091,3 +3091,43 @@ Die Vermutung aus `[R2-05]`/`[G-16a]` („Absturz der `db`“) trifft **nicht** 
 
 ### ⚑ Projektinhaber
 Neue **`db`** aus `ki` einspielen; keine Migration.
+
+## `[B4-02]` — db: Gilden-Abfragen bei SQL-Fehler abgesichert
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 11:29):** „ja mache damit weiter“.
+- **Branch:** `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`).
+- **Commits:** Code `src@7dc5644`, Tests `src@9c81188`, Doku dieser Eintrag. Kein Protokoll, kein SQL, kein Client-Update.
+
+### Nachstellung (vor dem Fix)
+Auslöser: Gildenkrieg mit Kriegskarte (Typ 1 oder 2) – Meister A `/war <Gilde B> 1`, Meister B nimmt mit `/war <Gilde A> 1` an → Kern schickt `GUILD_WAR_WAIT_START` → `db` `CGuildManager::ReserveWar`. Typ 0 (Feldkrieg) ruft die Funktionen nicht auf.
+Mit unveränderter `db` (ASan/UBSan, `guild_member` während der Annahme umbenannt) beendete sich die `db`: `GuildManager.cpp:949:54: runtime error: load of null pointer of type 'char *'` (`GetAverageGuildMemberLevel` ← `ReserveWar` ← `CClientManager::GuildWar`). Die erste Abfrage stürzt ab; `GetGuildMemberCount` hat denselben Aufbau und wurde vor dem Fix nicht einzeln erreicht.
+
+### Behoben (`src/db/GuildManager.cpp`)
+- `ReadGuildAggregate` (Z. 936): prüft `uiSQLErrno`, Ergebnis, Zeilenzahl 1, Spaltenzahl und `row`; bei Fehler `syserr` `<Funktion>: query failed (guild …, errno …)`. Ein `NULL`-Feld (AVG über eine Gilde ohne Mitglieder) bleibt gültig und ergibt 0.
+- `GetAverageGuildMemberLevel`/`GetGuildMemberCount` (jetzt `static`, Rückgabe `bool`, Wert als Parameter). Einziger Aufrufer beider ist `ReserveWar`.
+- `ReserveWar`: liest alle vier Werte **vor** `TakeBetPrice`; bei Fehler `syserr` `GuildWar: cannot read member data …` und `false`. Kein Ersatzwert: es wird kein Geld eingezogen und keine Reservierung mit falschen Stärke-/Handicapwerten gespeichert. Division durch 0 entsteht nicht (es wird nichts berechnet; `CPoly` fängt 0 zudem ab).
+- Aufrufer `CClientManager::GuildWar` (`ClientManagerGuild.cpp` Z. 198, unverändert): sendet bei `false` `GUILD_WAR_CANCEL`. Der Kern ignoriert das für noch nicht laufende Kriege (bestehendes Verhalten, `[B4-03]`): Die Meister erhalten keine Meldung; Meister B kann nach Behebung des SQL-Fehlers erneut annehmen (getestet).
+- Im Erfolgsfall gleiche Abfragen, Werte und Berechnung; nur die Reihenfolge (Lesen vor dem Geldeinzug) ist neu.
+
+### Tests
+- Neu `tests/suites/guildwar/` (`setup.py`, `gw.py`; Gruppe `guildwar`, in `ci`, ~40 s): Fehlerweg (`db` läuft, `syserr` beider Funktionen, keine Reservierung), danach erneute Annahme mit Reservierung; Werte im `db`-Log A = Stufe 30 / 1 Mitglied, B ohne Mitgliederzeile = 0/0. Tabelle wird immer zurückbenannt.
+- **Vorher:** F1–F3 FAIL (`db` beendet, UBSan-Bericht). **Nachher:** 9/9 PASS.
+- `lsan.supp` Abschnitt C: Exit-Rest offener Kriegsreservierungen (erstmals durch diese Gruppe erzeugt) → `[B4-04]`.
+- `tests/run.sh --setup ci` (ASan-Build): **31/31 PASS**, ASan/UBSan/LSan sauber.
+- CI-Lauf `52736482760` (Stand `src@9c81188`) grün: Linux **31/31 PASS** (inkl. `guildwar`), ASan/UBSan/LSan sauber; FreeBSD clang **0 Warnungen**; Windows MSVC: Meldungen je Datei/Code identisch zum Lauf `52724528713` (keine neue).
+
+### Weitere `mysql_fetch_row`-Stellen in `src/db/` (gelesen, bewertet auf Absturz bei SQL-Fehler)
+| Stelle | Schutz | Bewertung |
+|---|---|---|
+| `GuildManager.cpp` `ParseResult`, `ResultRanking`, `BootReserveWar`, Wetten-Laden | Schleife `while (row = …)`, davor `uiNumRows`/`pRes` | kein Absturz; SQL-Fehler bleibt teils still → `[B4-06]` |
+| `ClientManager.cpp` Lager-Passwort (Z. 728, 1105), Preisliste (1172), EMPIRE (1289), Affekt per Name (2175), Migrationen (3352) | `uiSQLErrno`/`uiNumRows`/`row`-Prüfung | in Ordnung |
+| `ClientManager.cpp` Locale (3406), Admin/Host (3800, 3850) | `uiNumRows` bzw. `while` | kein Absturz bei SQL-Fehler; `gmlist.mAuthority = NULL` → `[B4-05]` |
+| `ClientManagerLogin.cpp` (170, 216, 251, 487) | `uiSQLErrno`/`uiNumRows`/`pSQLResult` beim Aufrufer | in Ordnung |
+| `ClientManagerPlayer.cpp` Item/Player/Affekt/Quest/Anlegen/Löschen/Highscore | `pSQLResult`-Prüfung in `RESULT_COMPOSITE_PLAYER` bzw. `uiNumRows` | in Ordnung |
+| `ClientManagerGuild.cpp` 82, `ClientManagerEventFlag.cpp`, `ClientManagerHorseName.cpp`, `HB.cpp`, `ItemAwardManager.cpp`, `ItemIDRangeManager.cpp`, `Marriage.cpp`, `SecretGuard.cpp` | Prüfung bzw. Schleife über `uiNumRows` | kein Absturz bei SQL-Fehler |
+| `ClientManagerBoot.cpp` | `while`-Schleifen | kein Absturz bei leerem Ergebnis; `NULL`-Werte einzelner Boot-Spalten nicht geprüft |
+
+Außerhalb von `GuildManager.cpp` nichts geändert. Hinweis (nicht weiter geprüft): `POLY_POWER`/`POLY_HANDICAP` stehen nicht in `share/conf/db.txt` des Repos `m2dev-server`; die `db` lädt in der Testlaufzeit leere Formeln.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen; keine Migration.
