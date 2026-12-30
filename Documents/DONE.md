@@ -3175,3 +3175,20 @@ Gruppe `guildwar` mit einer Kopie der `lsan.supp` ohne Abschnitt C: LeakSanitize
 
 ### ⚑ Projektinhaber
 Kein eigener Einspielschritt nötig (mit dem nächsten `game`/`db`).
+
+## `[B4-05]` — db: `gmlist.mAuthority = NULL` beendet die db nicht mehr
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag:** Folgepunkt 3 (13:22). **Branch:** `ki`; `main` unverändert.
+- **Commits:** Code `src@dd20c56`, Test `src@c19f347`, Doku dieser Eintrag.
+
+### Nachstellung (vor dem Fix)
+Zeile in `common.gmlist` mit `mAuthority = NULL` (vom Schema erlaubt). Die `db` liest die Liste beim Boot-Paket eines Kerns (`QUERY_BOOT` → `__GetAdminInfo`), also beim ersten Kernstart, und endete dort: `terminate called after throwing an instance of 'std::logic_error' … construction from null`.
+
+### Behoben (`src/db/ClientManager.cpp`, `__GetAdminInfo`)
+`NULL` wird vor `std::string` geprüft: `syserr` `__GetAdminInfo() ==> gmlist mID … (…) has mAuthority NULL, entry ignored`, Zeile übergangen. Kein GM-Rang – wie bisher bei jedem anderen unbekannten Wert (z. B. `PLAYER`). Gilt auch für `/reload a`.
+
+### Tests
+Neue Gruppe `dbboot` (in `ci`): `tests/suites/dbboot/setup.py` + `gmnull.py` (`db` läuft, Meldung, übrige GMs geladen, NULL-Zeile kein GM). Vorher 3 von 4 FAIL (`db` beendet), nachher 4/4 PASS. `tests/run.sh --setup ci`: **33/33 PASS**, ASan/UBSan/LSan sauber.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen; keine Migration.
