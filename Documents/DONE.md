@@ -3276,3 +3276,28 @@ Die Testumgebung und `sql/common.sql` setzen `LOCALE` = `english`. Damit ist ein
 
 ### ⚑ Projektinhaber
 Neue **`game`** und **`db`** aus `ki` zusammen einspielen; `share/conf/CMD` (Zeile `gwforcecancel IMPLEMENTOR`) auf den Server übernehmen. Ohne die Zeile gilt derselbe Rang aus `cmd_info`.
+
+## `[B4-08]` — Gildenkrieg: gleichzeitig wartende Kriege starten beide
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 18:39):** „behebe b4-08, b4-09 auf 30sek erhöhen“.
+- **Branch:** `ki`; `main` unverändert. **Commits:** Code `src@65d3f13`, Test `src@96c401f`, Doku dieser Eintrag.
+
+### Ursache
+`src/db/GuildManager.cpp` `CGuildManager::Update`: `const TGuildWaitStartInfo & ws = m_pqWaitStart.top().second;` und danach `pop()`. Die Referenz zeigt dann auf das nachgerückte (bei einem Eintrag: auf das entfernte) Element.
+
+### Nachstellung (vor dem Fix, ASan-Build)
+Zwei Reservierungen mit gleicher Startzeit (101 gegen 102, 103 gegen 104): **101 gegen 102 startete nie, 103 gegen 104 zweimal.** Die Reservierung 101/102 stand in der Tabelle dabei schon auf `started=1`. Im Serverlauf meldet ASan nichts (das Element liegt im belegten Speicher); im Unit-Test mit `-D_GLIBCXX_SANITIZE_VECTOR` meldet ASan beim letzten Eintrag `container-overflow`.
+
+### Behoben
+`src/db/GuildManager.cpp` (`Update`, Schleife über `m_pqWaitStart`): Element wird vor `pop()` **kopiert**.
+
+### Übrige Vorkommen (geprüft, nicht geändert, keine weiteren Fälle)
+`m_pqSkill` (Referenz, aber vor `pop()` benutzt), `m_pqOnWar` (Zeiger kopiert), Schleifen in `ForceCancelWar` (Benutzung vor `pop()`), `PrivManager.cpp` (Zeiger), `Marriage.cpp` (Kopie), `game` `event_queue.cpp`/`char_battle.cpp`/`char_item.cpp` (Zeiger bzw. Wert kopiert).
+
+### Tests
+- `tests/unit/test_pq_pop.cpp`: Kopie = beide Einträge je einmal; Gegenproben `--old-wrong` (falscher Krieg) und `--old-dangling` (ASan). Der Test bildet das Muster nach, er bindet `GuildManager.cpp` nicht ein; den echten Code prüft die Suite.
+- Neue Gruppe `gwwait` (in `ci`; `tests/suites/guildwar/wait.py`, `setup_wait.py`): vor dem Fix 3 von 7 Fällen FAIL, danach 7/7 PASS.
+- `tests/run.sh --setup ci`: **39/39 PASS**, ASan/UBSan/LSan sauber.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen; keine Migration.
