@@ -555,6 +555,21 @@ Raster je Seite `EXCHANGE_GRID_WIDTH` 4 × `EXCHANGE_GRID_HEIGHT` 6 = `EXCHANGE_
 
 `tests/` (Anleitung `tests/README.md`): `run.sh` → `run.py` führt Gruppen aus; jede Gruppe stellt den Ausgangszustand der Wegwerf-DB her (`harness/fixture.sh`), startet `db`, Auth und 1–3 Kerne aus `$M2T_WORK/rt` (aufgebaut von `harness/runtime.py` aus dem Build-Ordner und `m2dev-server/share`, `conf` als Kopie mit erzeugten SQL-/Admin-Werten), lässt die Suiten laufen (`suites/`, Python-Testclient `client/m2client.py` mit XChaCha20-Strom, Paket-Layout aus den Headern), stoppt mit SIGTERM und wertet die ASan/UBSan/LSan-Berichte aus (`harness/check_san.py`, `lsan.supp`). Zugangsdaten nur in `$M2T_WORK/secrets` (zufällig, 0600). NETGUARD zählt je Quell-IP – jede Suite nutzt eine eigene Adresse aus `127.0.1.0/24`. `packets/compare_sizes.py` vergleicht die Paketgrößen mit `m2dev-client-src`. CI-Job `linux-asan` (ubuntu-24.04, clang, Debug + `-fsanitize=address,undefined`, MariaDB 11.8 als Service-Container) baut, prüft Paketgrößen und führt `run.sh --setup ci` aus (~16 min).
 
+### 4.20 Gildenkriege absagen (GM; Notfall-Absage seit `[B4-07]`)
+
+Zustände in der `db` (`CGuildManager`): Erklärung (`m_DeclareMap`) → reserviert (`m_map_kWarReserve`, `bStarted` = false) → wartend (`m_pqWaitStart`) → laufend (`m_WarMap`). Mit `LOCALE` = `english` (`common.locale`) dauert „reserviert“ **10 s** und „wartend“ **5 s** (`GetGuildWarReserveSeconds`/`GetGuildWarWaitStartDuration`); nur eine beim `db`-Start wieder geladene Reservierung wartet länger (bis Anlagezeit + 180 s).
+
+| Befehl | Rang | Wirkung |
+|---|---|---|
+| `/gwcancel <id1> <id2>` | `LOW_WIZARD` | unverändert: Erklärung bzw. laufender Krieg; **nicht** reserviert/wartend |
+| `/gwstop <id1> <id2>` | `LOW_WIZARD` | unverändert: laufenden Krieg beenden |
+| `/gwforcecancel <id1> <id2> <Grund>` | `IMPLEMENTOR` (`cmd_info` und `share/conf/CMD`) | Vorschau: Kriegsnummer, Zustand, Gilden, Anzahl/Summe der Wetten, Kriegspreis. Ändert nichts |
+| `/gwforcecancel <id1> <id2> confirm` | `IMPLEMENTOR` | derselbe GM, derselbe Krieg, innerhalb 60 s nach der Vorschau: absagen und erstatten |
+
+Nur **für den Notfall**; keine abgekürzte Eingabe. Grund höchstens 96 Byte. Gilden-ID: `/gstate <Gildenname>`.
+Ablauf: Kern → `GD::GUILD_WAR_FORCE_CANCEL` (`TPacketGDGuildWarForceCancel`) → `db` `CGuildManager::ForceCancelWar` → `DG::GUILD_WAR_FORCE_CANCEL` (Ergebnis an den Kern des GM, eine ausgeführte Absage an alle Kerne). Ausführen: aus `m_pqWaitStart` und `m_map_kWarReserve` entfernen, `CGuildWarReserve::Draw` (Einsätze per `item_award`, Zeile `started=1, winner=0`), Kriegspreis je Gilde zurück (`DepositMoney`). Kerne: Reservierung und Kriegszustand entfernen (`CGuild::EndWar`, beendet auch eine schon angelegte Kriegskarte), Meldung an beide Meister und alle Spieler (vorhandene Texte). Sind die Wetten nicht lesbar, wird nichts geändert.
+Protokoll: `db`-`syserr` `GuildWar: FORCE CANCEL by GM …`, Kern-`syserr`, Tabelle `log.command_log` (`gwforcecancel DONE war=… reason=…`); Vorschau im `db`-`syslog`.
+
 ---
 
 ## 5. Hotspots

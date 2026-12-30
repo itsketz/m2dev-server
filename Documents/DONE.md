@@ -3244,3 +3244,35 @@ Das fehlerhafte Rezept fehlt nur in der **Anzeigeliste** des Clients; die übrig
 
 ### ⚑ Projektinhaber
 Neues **`game`** aus `ki` einspielen.
+
+## `[B4-07]` — Notfall-Absage reservierter Gildenkriege durch GM
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 17:04):** „ja, allerdings wirklich nur für den notfall“ (auf die Frage, ob ein GM reservierte oder wartende Gildenkriege absagen können soll).
+- **Branch:** `ki`; `main` unverändert. **Commits:** Code `src@5a7a357`, Test `src@307a522`, Daten `srv@41cd31e` (`share/conf/CMD`), Doku dieser Eintrag.
+
+### Ausgangslage
+`/gwcancel` (Rang `LOW_WIZARD`) entfernt in der `db` nur Erklärung und laufenden Krieg; reservierte und wartende Kriege liefen weiter. Einen Befehl `/cancel_war` gibt es nicht (frühere Einträge `[B4-03]`/`[B4-07]` nannten ihn fälschlich so).
+
+### Umgesetzt
+- Neuer Befehl `/gwforcecancel` (nur `IMPLEMENTOR`, wie `reload` bzw. `shutdown` in `CMD`); `/gwcancel` und `/gwstop` **unverändert**.
+  1. `/gwforcecancel <id1> <id2> <Grund>` – Vorschau (Kriegsnummer, Zustand reserviert/wartend, Gilden, Wetten je Gilde, Kriegspreis). Ändert nichts.
+  2. `/gwforcecancel <id1> <id2> confirm` – innerhalb 60 s, derselbe GM, derselbe Krieg.
+- `db` (`ForceCancelWar`): aus Warteschlange und Reservierungen entfernen; Einsätze über den vorhandenen Unentschieden-Weg (`Draw`: `item_award`, `winner=0`); Kriegspreis je Gilde zurück (wie `[B4-06]`). Nicht lesbare Wetten: nichts ändern. Laufender Krieg: nichts ändern.
+- Spielkerne: Reservierung und Kriegszustand auf allen Kernen entfernen (`CGuild::EndWar`, beendet auch die Kriegskarte eines wartenden Kriegs); beide Meister und alle Spieler erhalten die **vorhandenen** Absage-Texte (dafür aus `CancelWar` nach `SendWarCancelledNotice` ausgelagert). Keine neuen `locale_string`-Einträge; die Rückmeldungen an den GM sind englische Festtexte wie bei anderen GM-Befehlen.
+- Protokoll: `db`-`syserr` `GuildWar: FORCE CANCEL by GM …` (GM, Krieg, Gilden, Zustand, erstattete Beträge, Grund), Kern-`syserr`, ein Eintrag in `log.command_log` (`LogManager::GMCommandLog`, unabhängig von der Locale).
+- Neue Pakete `GD::GUILD_WAR_FORCE_CANCEL` (0x905F) und `DG::GUILD_WAR_FORCE_CANCEL` (0x914B): **`game` und `db` gemeinsam einspielen.** Kein Client-Update, keine SQL-Migration.
+
+### Wichtig: kurzes Zeitfenster
+Die Testumgebung und `sql/common.sql` setzen `LOCALE` = `english`. Damit ist ein über `/war` angenommener Krieg nur **10 s reserviert und 5 s wartend**, danach läuft er (dann `/gwcancel`/`/gwstop`). Länger (bis Anlagezeit + 180 s) wartet nur eine beim `db`-Start wieder geladene Reservierung. Praktisch bleiben für Vorschau und `confirm` rund 15 s. Die Dauern wurden nicht geändert → TODO `[B4-09]`.
+
+### Tests
+- Neue Gruppe `gwforce` (in `ci`; `tests/suites/guildwar/force.py`, `setup_force.py`), ASan-Build, 2 Kerne: 33/33 Fälle PASS (GM `GOD` abgewiesen; `/gwcancel` unverändert; ohne Grund/ohne Vorschau/nach mehr als 60 s nichts geändert; Ausführung mit Wetten 300/500 und Kriegspreis 1000: je genau einmal erstattet; beide Meister auf zwei Kernen; Reservierung in `db` und Kernen weg; GM-Log; wartender Krieg samt Kriegskarte; laufender Krieg unberührt). Die Reservierung mit Wetten ist per SQL angelegt und beim `db`-Start geladen, nicht über die Wett-NPCs.
+- `tests/run.sh --setup ci`: **37/37 PASS**, ASan/UBSan/LSan sauber.
+- Nicht getestet: Fall „Wetten nicht lesbar“ bei der Absage; Anzeige im echten Windows-Client.
+- Server-CI `52797211968` (`src@307a522`): Windows (MSVC), FreeBSD (clang 23) und Linux (ASan+UBSan, 37/37) grün; clang 0 Warnungen, MSVC 471 `warning C`-Zeilen wie im Lauf `52772347727` (je Datei und Nummer gleich). Der Linux-Job brauchte 34 von 45 Minuten Zeitlimit.
+
+### Beobachtung (nicht geändert)
+`db` `GuildManager.cpp` `Update` nutzt nach `m_pqWaitStart.pop()` eine Referenz auf das entfernte Element (nur gelesen) → TODO `[B4-08]`.
+
+### ⚑ Projektinhaber
+Neue **`game`** und **`db`** aus `ki` zusammen einspielen; `share/conf/CMD` (Zeile `gwforcecancel IMPLEMENTOR`) auf den Server übernehmen. Ohne die Zeile gilt derselbe Rang aus `cmd_info`.
