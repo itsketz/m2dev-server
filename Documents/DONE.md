@@ -3220,3 +3220,27 @@ Die `db`-Funktion `CGuildManager::CancelWar` entfernt nur Erklärung und laufend
 
 ### ⚑ Projektinhaber
 Neue **`db`** aus `ki` einspielen; keine Migration.
+
+## `[B7-03]` — Cube-Informationstext: letzte Ziffer und unbekannte Material-Vnum
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag:** Folgepunkt 5 (13:22). **Branch:** `ki`; `main` unverändert.
+- **Commits:** Code `src@8cd9f92`, Test `src@033c50d`, Doku dieser Eintrag.
+
+### Nachstellung (vor dem Fix)
+- (a) Unit-Test mit der alten Textbildung: bleibt nach dem Entfernen der doppelten Materialien keins übrig, wird aus `145,1|146,10` der Text `145,1|146,1`.
+- (b) Laufender Kern (ASan) mit zwei zusätzlichen Rezepten in einer Kopie der `cube.txt` der Testlaufzeit (gleiche Belohnung; zweites mit Material-Vnum `99999999`): UBSan `cube.cpp … member access within null pointer of type 'TItemTable'`, danach SEGV in `Cube_InformationInitialize` beim Boot.
+
+### Behoben
+- `src/game/cube_material.h`: `Cube_MaterialText` setzt Trenner nur zwischen Einträge (nichts mehr abschneiden; auch leere Listen ohne Absturz); `Cube_FindUnknownMaterial`.
+- `src/game/cube.cpp`: `Cube_InformationInitialize` prüft jedes Rezept; bei unbekannter Material-Vnum `syserr` `[CubeInfo] unknown material vnum … in cube.txt, recipe skipped (reward …, npc …)`.
+
+### Entscheidung
+Das fehlerhafte Rezept fehlt nur in der **Anzeigeliste** des Clients; die übrigen Rezepte bleiben. (Vorher je nach Reihenfolge Absturz oder Abbruch der ganzen Liste.) Die Herstellung selbst (`s_cube_proto`) ist unverändert.
+
+### Tests
+- `tests/unit/test_cube_material.cpp`: 7 neue Fälle + Gegenprobe `--old-cut`.
+- Mit der echten `cube.txt` liefern alter und neuer Code **identisch** 63 Einträge (davon 11 mit „oder“-Gruppe; zusätzliche Log-Zeile nur vorübergehend). Mit den Zusatzrezepten läuft der Kern mit dem Fix und meldet die Vnum.
+- `tests/run.sh --setup ci`: **35/35 PASS**, ASan/UBSan/LSan sauber.
+
+### ⚑ Projektinhaber
+Neues **`game`** aus `ki` einspielen.
