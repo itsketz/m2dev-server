@@ -19,6 +19,7 @@
 > Ergänzt 25.12.2026 (`[F-04b]`): Quest-Texte je Spielersprache (`translate_<xx>.lua` je Sprache, `gameforge`/`locale` als Stellvertreter je Quest-Charakter, Quest-Ansagen als Mehrsprachen-Text, `quest_language.cpp`) → Kap. 3.2, 4.1, 4.6, 4.8, 4.13.
 > Ergänzt 26.12.2026 (`[F-05b]`): Registrierung im Client (Pakete `CG::ACCOUNT_REGISTER`/`GC::ACCOUNT_REGISTER_RESULT`, `account_register.cpp`, Regeln `common/account_rules.h`, Status `UNCONF`, Mail-Warteschlange, `REGISTER_*`) → Kap. 3.1, 3.2, 4.4, 4.15, 6; Vertrag mit der Website `db.md` Abschnitt 4a.
 > Ergänzt 27.12.2026 (`[F-15]`): Won als zweite Geldbörse (`player.won`, `POINT_WON` 138, Umtausch beim Lagerverwalter per `pc.yang_to_won`/`pc.won_to_yang`, Handel und Privatladen mit Won) → Kap. 4.16.
+> Ergänzt 30.12.2026 (Run2 B5, `[R2-02]`/`[G-11]`): Fehlversuchssperren der Zweitgeheimnisse in `db` über alle Kerne, Lager-Passwort gehasht → Kap. 3.3, 4.7.
 > Gegenstück für den Client: `m2dev-client-src`/`m2dev-client` → `Documents/STRUKTUR.md` (Branch `ki`).
 
 ---
@@ -192,6 +193,8 @@ m2dev-server-src/
 | `Cache.cpp` | Schreib-Cache für Spieler/Items mit Flush-Intervallen (`PLAYER_CACHE_FLUSH_SECONDS` …); nach Handel/Laden sofortiges Schreiben beider Beteiligten über `GD::FLUSH_TRADE_PLAYERS` → `CClientManager::FlushTradePlayers` (`[F-03d]` Variante A, Cache bleibt) |
 | `ProtoReader.cpp`, `CsvReader.cpp` | Parser für die Proto-Textdateien |
 | `ItemIDRangeManager.cpp`, `ItemAwardManager.cpp`, `PrivManager.cpp`, `Marriage.cpp`, `GuildManager.cpp`, `HB.cpp` (Hot-Backup) | Fachlogik |
+| `SecretGuard.cpp` (`[R2-02]`) | Fehlversuchssperre für Lager-/Mall-Passwort und Löschcode **über alle Kerne**: zählt je Konto/Geheimnis (Grenzen aus der Anfrage des Kerns), antwortet `DG::SECRET_LOCK`, laufende Sperren in `player.secret_lock` (übersteht Neustart), Uhr `steady_clock` |
+| `SafeboxPassword.cpp` (`[G-11]`) | Lager-Passwort als HMAC-SHA-256 mit Pepper (`db.txt` `SAFEBOX_PASSWORD_PEPPER`), Format `sb1$<Schlüssel-ID>$<Salz>$<MAC>`, Klartext-Altbestand wird beim ersten richtigen Eingeben umgestellt |
 | `Peer*.cpp`, `NetBase.cpp` | Netzwerk zu den Game-Servern (Eingangspuffer bis 2 MB) |
 
 ### 3.4 `m2dev-server`
@@ -314,8 +317,8 @@ Code: `src/game/net_guard.cpp/.h` (Konfiguration, Tabellen je IP), Prüfungen in
 | `P2P_ALLOW_IP` | – | zusätzliche Kern-Adressen für den P2P-Port (mehrfach erlaubt) |
 | `COMMAND_RATE_LIMIT` / `COMMAND_RATE_BURST` | 10/s / 30 | (seit `[G-03]`) Slash-Befehle (`CG::CHAT` „/…“) je Verbindung, nur Spieler (GMs und Quest-Befehle ausgenommen); Überschreitung verworfen, `syslog` `CMD_FLOOD` einmal je Vorfall (`DESC::ConsumeCommandBudget`) |
 | `SPEEDHACK_DISCONNECT` / `_COUNT` / `_WINDOW` | 1 / 3 / 60 s | (seit `[G-04]`) Speedhack-Treffer im Bewegungspaket (`SPEEDHACK: DETECTED` / `slow timer`) → Trennung nach 3 Treffern in 60 s, `hack_log`; 0 = nur protokollieren (`DESC::CountSpeedHackDetection`) |
-| `SAFEBOX_PASSWORD_FAIL_LIMIT` / `_BLOCK_TIME` / `_CHANGE_INTERVAL` | 5 / 600 s / 10 s | (seit `[G-01]`) falsche Lager-/Mall-Passwörter je **Konto** (Öffnen, Mall, Ändern gemeinsam) bis zur Sperre; Mindestabstand von `/safebox_change_password` (`netguard::Secret…`) |
-| `DELETE_CODE_FAIL_LIMIT` / `DELETE_CODE_BLOCK_TIME` | 5 / 600 s | (seit `[G-05]`) abgelehnte Charakter-Löschungen je Konto bis zur Sperre (danach Trennen), höchstens eine Löschanfrage je Sekunde |
+| `SAFEBOX_PASSWORD_FAIL_LIMIT` / `_BLOCK_TIME` / `_CHANGE_INTERVAL` | 5 / 600 s / 10 s | (seit `[G-01]`) falsche Lager-/Mall-Passwörter je **Konto** (Öffnen, Mall, Ändern gemeinsam) bis zur Sperre; Mindestabstand von `/safebox_change_password` (`netguard::Secret…`, je Kern). Seit `[R2-02]` zählt **`db`** über alle Kerne (`src/db/SecretGuard.cpp`); der Kern schickt seine Werte mit jeder Anfrage und merkt sich gemeldete Sperren (`DG::SECRET_LOCK`) |
+| `DELETE_CODE_FAIL_LIMIT` / `DELETE_CODE_BLOCK_TIME` | 5 / 600 s | (seit `[G-05]`) abgelehnte Charakter-Löschungen je Konto bis zur Sperre (danach Trennen), höchstens eine Löschanfrage je Sekunde und Kern; seit `[R2-02]` über alle Kerne in `db` gezählt |
 
 **Phasen-Zeitlimits (`[2d-14]`):** gemessen ab Beginn der Phase (`DESC::SetPhase`), Pings (`PING_EVENT_SECOND_CYCLE`, 180 s) setzen nicht zurück; geprüft in `DESC_MANAGER::DestroyClosed` (jeder `io_loop`-Durchlauf), nur Client-Verbindungen (`IsInputRateLimited`: kein P2P, kein Admin-Modus); Log `NETGUARD: <ip>: phase <n> longer than <s> s, closing` (`syslog`). Client-Verhalten (`cl:src/UserInterface/AccountConnector.cpp`, `PythonNetworkStreamPhaseLogin.cpp`, `assets/root/intrologin.py`): `LOGIN3` bzw. `LOGIN2` gehen sofort beim Phasenwechsel hinaus; nach `AUTH_SUCCESS` trennt der Client die Auth-Verbindung selbst; nach `LOGIN_FAILURE` bleibt sie offen, bis der Spieler es erneut versucht (neue Verbindung, `CNetworkStream::Connect` schließt die alte). Ein Schließen nach dem Limit ist für den Client folgenlos (Auth: kein Hinweis; Kern-Login-Phase: Rückkehr zum Login-Fenster). Die Charakterauswahl bleibt im Standard unbegrenzt.
 Feste Grenzen: 16 Null-Header in Folge, 1.024 Byte je Frame in Handshake-/Auth-Phase, eine laufende Login-Abfrage je Verbindung.
@@ -506,7 +509,7 @@ Eingetragen in `srv:share/conf/game.txt`; `CONFIG` je Kern überschreibt; fehlen
 
 **Werkzeug `pwhash`** (`src/pwhash/main.cpp`): Hash bzw. fertige `INSERT`-/`UPDATE`-Zeile für neue Konten / neues Passwort, `--verify` zum Prüfen; Passwort nur ohne Echo von der Konsole oder aus stdin, nie als Argument; 1–16 Zeichen (der Client sendet höchstens 16, `PASSWD_MAX_LEN`). Bedienung `srv:sql/Readme.txt` Abschnitt 4, `db.md` Abschnitt 4.
 
-**Nicht Teil von `[F-05a]`:** Registrierung im Client (`[F-05b]`, Kap. 4.15), Website (gleiches Hash-Format), Lager-Passwort (`player.safebox.password`, Klartext, `db.md` Abschnitt 4).
+**Nicht Teil von `[F-05a]`:** Registrierung im Client (`[F-05b]`, Kap. 4.15), Website (gleiches Hash-Format), Lager-Passwort (`player.safebox.password`; seit `[G-11]` HMAC-SHA-256 mit Pepper in `db`, `db.md` Abschnitt 4).
 
 ### 4.15 Registrierung im Client (seit `[F-05b]`)
 

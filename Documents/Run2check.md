@@ -56,14 +56,14 @@ Dazu alle bekannten offenen Punkte aus Run 1 / TODO (unverändert gültig, hier 
 
 ### Bald
 6. **`[R2-05]` + `[G-16a]`** – zwei kleine `db`-Leaks (Item-Award, Player-Delete) freigeben. **Sonnet 5.5, mittel.** (XS, ein Schritt)
-7. **`[R2-02]` + `[G-11]` Teil 2** – Zweitgeheimnisse gehasht speichern und die Fehlversuchssperre kern­übergreifend/persistent machen. **Opus 5.5, mittel.** (M)
+7. **`[R2-02]` + `[G-11]` Teil 2** – Zweitgeheimnisse gehasht speichern und die Fehlversuchssperre kern­übergreifend/persistent machen. **Opus 5.5, mittel.** (M) – ✅ erledigt 30.12.2026 (B5; Lager-Passwort gehasht, Sperren über alle Kerne und `db`-Neustarts; Löschcode-Hash offen als `[G-11]` Teil 3).
 8. **`[R2-04]`** – Ladenpreis-Rechnung 64-bit. **Sonnet 5.5, mittel.** (S, mit `[R2-01]`)
 
 ### Später / optional
 9. `[R2-06]` Exit-Reste aufräumen oder unterdrücken (mit `[R2-15]`); `[R2-16]` alte C-APIs → RAII/`std::format` (modulweise); `[R2-03]` Client-Link-Parsing absichern; `[R2-08]`–`[R2-11]`, `[R2-19]`–`[R2-21]` Dead Code / kleine Fehler; `[R2-13]` Compiler-Warnungen (C4456/C4702) durchsehen; `[R2-14]` `AUDIT.md` als historisch kennzeichnen; `[R2-18]` Python-3.14-Stil; `[R2-17]` Abhängigkeiten – nur beobachten. Dazu bekannte Später-Punkte (`[G-04b]`, `[G-10]`, `[G-13]`, `[U-05]` …).
 
 ### Entscheidung Projektinhaber
-- `[R2-02]`/`[G-11]`: Zweitgeheimnisse jetzt hashen (Protokoll-/Migrationsaufwand) oder zurückstellen?
+- `[R2-02]`/`[G-11]`: Zweitgeheimnisse jetzt hashen (Protokoll-/Migrationsaufwand) oder zurückstellen? → entschieden 29.12.2026 („ja weiter mit b4 und b5“), umgesetzt in B5.
 - `[R2-19]`: unreferenzierte Client-Module/Layouts (Auktion, Angeln-Fenster, Event-Taskbars) löschen oder als „bewusst behalten“ markieren?
 - `[R2-15]`: Tests ins Haupt-Repo (`src:tests/`) oder in ein eigenes Test-Repo?
 
@@ -102,7 +102,7 @@ B1, B2, B3 berühren verschiedene Dateien und können parallel von drei Agenten 
 - **Lösungsansatz:** Zähler in die `db` verlagern (ein Prozess für alle Kerne; neues `GD`/`DG`-Paar oder Feld in `ClientHandleInfo`) **oder** bei Sperrbeginn per P2P an alle Kerne verteilen; alternativ Sperre in `account` speichern (übersteht Neustart).
 - **Vorgehensweise:** Entwurf in `db` (`ClientManager.cpp` – Prüfung schon dort, `RESULT_SAFEBOX_LOAD`/`__RESULT_PLAYER_DELETE`), game fragt nur noch Ergebnis; Test mit zwei Kernen (`/tmp/gfix/t/g01.py`, `g05.py` auf Kern 1 und 2 im Wechsel).
 - **Aufwand:** M. **Optimaler Agent:** Opus 5.5, mittel – Protokoll `game`↔`db`, Sicherheitslogik. Parallel zu `[R2-01]` (andere Dateien), nicht zu `[G-11]`-Teil 2 (gleiche Stellen) – am besten **zusammen mit `[G-11]` Teil 2** in einem Schritt.
-- **Abhängigkeiten:** `[G-11]` (2). **Status:** NEU.
+- **Abhängigkeiten:** `[G-11]` (2). **Status:** ✅ erledigt (30.12.2026, Bündel B5 zusammen mit `[G-11]` Teil 2: `src@489fbe9`, Tests `src@6dfb888`, `srv@0782dc8`; DONE „`[R2-02]`/`[G-11]`“; CI `52641312269`). `db` zählt die Fehlversuche aller Kerne (`src/db/SecretGuard.cpp`), Grenzen weiter aus `game.txt`/`CONFIG`, laufende Sperren überstehen `db`-Neustarts (`player.secret_lock`); Lager-Passwort als HMAC-SHA-256 mit Pepper. Test `tests/suites/secret/b5.py` (CI): 4 Fehler auf Kern 1 + 1 auf Kern 2 → Sperre, Kern 1 danach von `db` abgelehnt; gleiches für den Löschcode. Löschcode selbst weiter Klartext (`[G-11]` Teil 3). ⚑ Projektinhaber: Migration `b5_safebox_password_hash.sql`, `SAFEBOX_PASSWORD_PEPPER` setzen, `db` + `game` zusammen einspielen.
 
 #### `[R2-03]` NIEDRIG – Client: Item-Links im Chat werden ohne Fehlerbehandlung zerlegt · **NEU** · Später
 - **Bereich:** `cl:` Python.

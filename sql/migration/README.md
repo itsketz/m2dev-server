@@ -1,6 +1,6 @@
 # Datenbank-Migrationen – Gesamtübersicht (`[G-12]`, `[R2-07]`)
 
-Stand 29.12.2026, Branch `ki`. Nur für **bestehende** Datenbanken. Eine **neue Installation** aus `sql/account.sql`, `common.sql`, `log.sql`, `player.sql` enthält bereits alles (auch die Einträge in `schema_migration`) und braucht keines dieser Skripte.
+Stand 30.12.2026 (B5: Nr. 9), Branch `ki`. Nur für **bestehende** Datenbanken. Eine **neue Installation** aus `sql/account.sql`, `common.sql`, `log.sql`, `player.sql` enthält bereits alles (auch die Einträge in `schema_migration`) und braucht keines dieser Skripte.
 
 ## 1. Pflicht-Migrationen (ohne Eintrag startet der Server nicht)
 
@@ -16,6 +16,7 @@ Reihenfolge von oben nach unten. „Nötig ab“ = Commit in `m2dev-server-src`,
 | 6 | `g16_player_deleted.sql` | `player` | Archiv `player_deleted` (ohne sie kein Charakter löschbar) | – | ja | nein | `e1a7cd1` | `db` |
 | 7 | `f15_won.sql` | `player` | `player.won`, `player_deleted.won` | (6, falls `player_deleted` noch fehlt: 6 übernimmt `won` sonst nicht vorab – beide Reihenfolgen gehen) | ja | ja | `89b70e4` | `db` |
 | 8 | `f16_inventory_4pages.sql` | `player` | Gürtel-Inventar und Schnellleiste auf neue Feldnummern (4 Inventarseiten) | – | ja (Eintrag sperrt Wiederholung) | **ja, mit den alten Programmen beenden** | `273bc7c` (Client zusammen aktualisieren) | `db` |
+| 9 | `b5_safebox_password_hash.sql` | `player` | `safebox.password` auf `varchar(128)` (Lager-Passwort als HMAC-Hash, `[G-11]`), Tabelle `secret_lock` (Sperren über alle Kerne, `[R2-02]`). Klartext-Passwörter werden von der neuen `db` beim ersten richtigen Eingeben umgestellt; dafür in `db.txt` `SAFEBOX_PASSWORD_PEPPER` setzen (nie ändern) | – | ja | empfohlen; `db` **und** `game` danach zusammen tauschen | `489fbe9` | `db` |
 
 Jedes Skript trägt sich **am Ende** in `schema_migration` **seiner** Datenbank ein (`INSERT IGNORE`; nur erreicht, wenn der `mariadb`-Client vorher auf keinen Fehler gestoßen ist – Skripte deshalb mit `mariadb < datei.sql` ausführen, ohne `--force`).
 
@@ -33,7 +34,7 @@ Jedes Skript trägt sich **am Ende** in `schema_migration` **seiner** Datenbank 
 2. Backup aller Datenbanken: `mariadb-dump --single-transaction --routines --databases account common log player > backup.sql`
 3. `mariadb -u <admin-benutzer> -p < register_existing.sql` – erkennt bereits eingespielte Migrationen (über `information_schema`) und trägt sie ein. Die Ausgabe nennt je Pflicht-Migration `eingetragen` oder `FEHLT`.
 4. Die als `FEHLT` genannten Skripte in der Reihenfolge aus Tabelle 1 ausführen (optionale nach Wunsch, siehe Tabelle 2).
-5. Kontrolle: `register_existing.sql` noch einmal ausführen – alle acht Zeilen `eingetragen`.
+5. Kontrolle: `register_existing.sql` noch einmal ausführen – alle neun Zeilen `eingetragen`.
 6. Neue Programme `db` und `game` (zusammen, Client passend) einspielen und starten; danach ggf. `5c_log_innodb.sql` (Server dafür wieder beenden).
 
 `register_existing.sql` trägt `f16_inventory_4pages` **nie** ein: die Migration verschiebt nur Daten und ist am Schema nicht erkennbar. Ein Eintrag entsteht nur durch das Skript selbst (oder `player.sql` bei einer Neuinstallation). **Keine Einträge von Hand setzen**, um den Start zu erzwingen.

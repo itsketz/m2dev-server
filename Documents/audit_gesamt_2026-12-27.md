@@ -33,7 +33,7 @@
 | `[2d-c1]` | Schlüsseltausch ohne Server-Authentisierung (aktiver Mittelsmann) – betrifft seit `[F-05b]` auch Registrierungsdaten (Passwort, E-Mail). | bekannt | ~1 Tag |
 | `[G-05]` ✅ erledigt (`src@47b41fc`) | Löschcode für Charaktere ohne Fehlversuchsgrenze. | **NEU** | S |
 | `[G-06]` ✅ erledigt (`cl@03144f7e`) | Client: zwei Texte beim Einsetzen von Steinen fehlen in allen Sprachen → `NameError` (`uiinventory.py` Z. 910/916). | **NEU** | S (15 min) |
-| `[G-11]` – Log-Teil erledigt (`src@47b41fc`) | Lager-Passwort im Klartext und ohne Groß-/Kleinschreibung verglichen; Löschcode im `syslog`. | bekannt (`db.md` Abschn. 4), **ohne TODO-ID** | M |
+| `[G-11]` – Log-Teil erledigt (`src@47b41fc`), Lager-Passwort-Hash erledigt (`src@489fbe9`, Run2 B5) | Lager-Passwort im Klartext und ohne Groß-/Kleinschreibung verglichen; Löschcode im `syslog`. | bekannt (`db.md` Abschn. 4), **ohne TODO-ID** | M |
 | `[2c-07]` (cl) | Item-Mall: Server sendet `http://<WEB_MALL_URL>/ishop…` (HTTP) – mit der Website auf HTTPS umstellen. | bekannt | S |
 | `[4c-11]` | Nur bei Windows-Hosting: geordnetes Beenden testen. | bekannt | 1 h (Projektinhaber) |
 
@@ -132,7 +132,7 @@ Zusätzlich in Kap. 4 die weiter gültigen bekannten Punkte (mit TODO-ID, nachge
 - **Auswirkung:** Ein Fehler wie `while true do end` in einer eigenen Quest hält den ganzen Kern an (alle Spieler des Kerns). Quests stammen vom Betreiber – kein Angriff, aber ein Betriebsrisiko beim geplanten Quest-Bau.
 - **Vorschlag:** Befehlszähler-Hook (z. B. 10⁷ Anweisungen je Aufruf → Abbruch mit `syserr` und Quest-Name). **Aufwand:** S–M.
 
-### `[G-11]` NIEDRIG – Lager-Passwort im Klartext, Löschcode im Log · bekannt (`db.md` Abschnitt 4), **bisher ohne TODO-ID** · Bald · Teil (1) Log ✅ erledigt 27.12.2026 (`src@47b41fc`, auch `social_id` in der `AUTH_LOGIN`-Zeile der `db`); Teil (2) offen
+### `[G-11]` NIEDRIG – Lager-Passwort im Klartext, Löschcode im Log · bekannt (`db.md` Abschnitt 4), **bisher ohne TODO-ID** · Bald · Teil (1) Log ✅ erledigt 27.12.2026 (`src@47b41fc`, auch `social_id` in der `AUTH_LOGIN`-Zeile der `db`); Teil (2) ✅ Lager-Passwort erledigt 30.12.2026 (Run2 B5 mit `[R2-02]`: HMAC-SHA-256 mit Pepper, Sperren über alle Kerne; `src@489fbe9`, `srv@0782dc8`, DONE „`[R2-02]`/`[G-11]`“); Löschcode-Hash offen → TODO `[G-11]` Teil 3
 - **Beleg:** `player.safebox.password` `varchar(6)` Klartext, Vergleich in `src:src/db/ClientManager.cpp` Z. 639–640 (Laden, `strcmp`) und Z. 980 (Ändern, `strcasecmp` – uneinheitlich); Löschcode = letzte 7 Ziffern von `account.social_id` (Klartext), eingegebener Code in `syslog` (`src:src/game/input_login.cpp` Z. 472).
 - **Auswirkung:** Wer die DB oder die Logs liest, kennt Lager-Passwörter und Löschcodes; Logs mit Löschcodes sind personenbezogene Geheimnisse.
 - **Vorschlag:** (1) Log-Zeile ohne Code (sofort, S); (2) Lager-Passwort und Löschcode als Argon2id/HMAC speichern (Migration ähnlich `[F-05a]`, Upgrade beim nächsten richtigen Eingeben), dabei `[G-01]`/`[G-05]` mit lösen. **Aufwand:** M.

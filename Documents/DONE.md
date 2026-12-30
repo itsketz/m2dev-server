@@ -2914,3 +2914,48 @@ Neue **`db`** aus `ki` einspielen.
 ### Beobachtungen (nicht geändert, eigene Schritte)
 - Abgeholte Item-Awards bleiben bis `DELETE_AWARDID` bzw. Neustart der `db` im Cache (erreichbar, kein Leak).
 - `RESULT_PRICELIST_LOAD*` rufen `mysql_fetch_row` ohne Prüfung auf ein leeres Ergebnis auf (bei SQL-Fehler vermutlich Absturz der `db`; nur durch Lesen, nicht nachgestellt).
+
+## `[R2-02]`/`[G-11]` — Sperren über alle Kerne, Lager-Passwort gehasht (Run2 B5)
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 29.12.2026 21:43):** „ja weiter mit b4 und b5“ (hier B5; B4 = `c65282d`).
+- **Branch:** `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`).
+- **Commits:** Code `src@489fbe9`; Migration/Schema/`db.txt` `srv@0782dc8`; Tests `src@6dfb888`; Doku dieser Eintrag.
+
+### `[R2-02]` – Fehlversuchssperre in `db` statt je Kern
+- **Vorher:** `net_guard.cpp` zählte je Kernprozess (`s_mapSecretFail`); 13 Kerne = 13-mal so viele Versuche, Neustart eines Kerns setzte zurück.
+- **Jetzt:** `db` – der eine Prozess, der jede Lager-Passwort- und Löschprüfung ohnehin selbst macht – zählt je Konto und Geheimnis (`src/db/SecretGuard.cpp`). Ablauf je Anfrage (`GD::SAFEBOX_LOAD`, `GD::MALL_LOAD`, `GD::SAFEBOX_CHANGE_PASSWORD`, `GD::PLAYER_DELETE`): gesperrt → sofort `DG::SECRET_LOCK` (neu, `0x914A`, `TPacketDGSecretLock`) ohne SQL und ohne Prüfung; sonst prüfen, falsch → normale Antwort („falsch“) + zählen, beim Erreichen der Grenze zusätzlich `DG::SECRET_LOCK` mit `bStarted = 1`; richtig → Zähler weg. Beim Lager/Mall/Ändern wird nach der SQL-Antwort **noch einmal** auf eine inzwischen begonnene Sperre geprüft (Anfragen, die parallel über mehrere Kerne unterwegs waren).
+- **Grenzen/Schlüssel unverändert:** `SAFEBOX_PASSWORD_FAIL_LIMIT`/`_BLOCK_TIME`, `DELETE_CODE_FAIL_LIMIT`/`_BLOCK_TIME` aus `game.txt`/`CONFIG` des Kerns reisen mit jeder Anfrage (`TSecretGuardLimits` in `TSafeboxLoadPacket`, `TSafeboxChangePasswordPacket`, `TPlayerDeletePacket`). `SAFEBOX_PASSWORD_CHANGE_INTERVAL` und „1 Löschanfrage je Sekunde“ bleiben Ratengrenzen **je Kern** (die Sperrentscheidung liegt in `db`, Anfragen nach Sperrbeginn werden dort abgelehnt). Zählt weiter: jede abgelehnte Löschung (falscher Code, Stufengrenzen, Charakter nicht gefunden); Serverfehler (`[G-16]`, SQL-Fehler, nicht prüfbarer Hash) zählen nicht.
+- **Kern:** merkt sich nur gemeldete Sperren (`netguard::OnSecretLock`/`SecretLockRemaining`/`ClearSecretLock`), antwortet dann ohne Anfrage an `db`. Meldungen wie bisher: Chat „[Storeroom] Too many wrong passwords. Try again in %d minutes.“, `syserr` `NETGUARD: account N: … locked for S s after K wrong entries` (Kern, der den Sperrbeginn meldet), `hack_log` `SAFEBOX_PASSWORD_LOCK`/`DELETE_CODE_LOCK`, beim Löschcode Trennen nach 3 s. Neu in `db`: `syserr` `SECRETGUARD: account N: … (all cores)`, `syslog` `PLAYER_DELETE REFUSED: account N locked`.
+- **Uhr:** `std::chrono::steady_clock` in `db` (Zeitumstellung/NTP ohne Wirkung). **`db`-Neustart:** laufende Sperren stehen in `player.secret_lock` (`locked_until` = Uhr der Datenbank), werden beim Start gelesen (`syslog` „N running lock(s) restored“), abgelaufene Zeilen löscht `db` (Start, alle 10 min). Zähler unterhalb der Grenze gehen beim Neustart verloren (bewusst: Spieler können `db` nicht neu starten; höchstens `FAIL_LIMIT − 1` zusätzliche Versuche je Neustart).
+
+### `[G-11]` Teil 2 – Lager-/Mall-Passwort gehasht
+- **Verfahren:** HMAC-SHA-256 (libsodium) mit Pepper `SAFEBOX_PASSWORD_PEPPER` (`db.txt`) über `"m2sb1"` | `account_id` | Salz (16 Byte, je Speichern neu) | Passwort; gespeichert `sb1$<Schlüssel-ID>$<Salz>$<MAC>` (110 Zeichen, `src/db/SafeboxPassword.cpp`). Schlüssel-ID = erste 4 Byte von HMAC(Pepper, „m2sb key id“), `00000000` = ohne Pepper.
+- **Warum nicht Argon2id:** 6 Zeichen sind mit Datenbank + Pepper offline in jedem Fall ratbar (10⁶ Ziffernfolgen × 65 ms ≈ 18 h); der Schutz liegt im Pepper (DB-Leck allein nutzlos) und in der Sperre. Argon2id würde den einzigen Hauptthread von `db` je Eingabe ~65 ms anhalten. Bedrohungsmodell und Betrieb: `db.md` Abschnitt 4.
+- **Regeln:** leer/NULL/keine Zeile = `000000` (bleibt leer, kein Hash); Klartext-Altbestand (≤ 6 Zeichen) exakt verglichen und beim ersten richtigen Eingeben (Lager, Mall, Ändern) durch den Hash ersetzt (`OrderedQuery` = gleiche Warteschlange wie Lesen/Ändern, ein späteres Ändern wird nie überschrieben); Ändern speichert immer den Hash. **Groß-/Kleinschreibung jetzt überall exakt** (Ändern verglich bisher ohne, `[G-01]`); sicher, weil das Öffnen schon immer exakt war. Lager und Item-Mall teilen Passwort und Sperre wie bisher.
+- **Pepper fehlt:** `SECURITY WARNING: SAFEBOX_PASSWORD_PEPPER is not set in db.txt …` (`syserr` + `syslog`), Hash ohne Server-Geheimnis; < 32 Zeichen → Warnung. Geänderter Pepper → `syserr` „hashed with another SAFEBOX_PASSWORD_PEPPER (key id …, configured …)“, Eingabe abgelehnt, kein Fehlversuch. Eingaben werden nach der Prüfung mit `sodium_memzero` gelöscht; nichts davon im Log.
+- **Migration:** `srv:sql/migration/b5_safebox_password_hash.sql` (Pflicht, `schema_migration` `b5_safebox_password_hash`): `safebox.password` → `varchar(128)`, Tabelle `secret_lock`. In `schema_migrations.h`, `register_existing.sql` (Erkennung: Spalte ≥ 110 Zeichen + Tabelle), `player.sql` (Neuinstallation) und `sql/migration/README.md` (Nr. 9). `share/conf/db.txt`: Schlüssel `SAFEBOX_PASSWORD_PEPPER = ""` mit Hinweis angehängt.
+- **Nicht Teil von B5:** Löschcode (`account.social_id`) bleibt Klartext → TODO `[G-11]` Teil 3 (Registrierung, `pwhash`, Website betroffen).
+
+### Tests
+- **Neu** `tests/suites/secret/b5.py` (Gruppe `secret`, 2 Kerne, CONFIG `SAFEBOX_PASSWORD_BLOCK_TIME 300`, `_CHANGE_INTERVAL 2`, `DELETE_CODE_BLOCK_TIME 30`; jetzt in der CI-Auswahl, ~4 min): **42/42 OK** (ASan-Build, ASan/UBSan/LSan sauber). Belege u. a.:
+  - Klartext `Ab12cd` → Mall offen, danach `sb1$…` (110 Zeichen), `syslog` „safebox password converted to a hash“; Ändern mit anderer Schreibweise → abgelehnt; Ändern richtig → neuer Hash (neues Salz); Mall mit altem Passwort falsch, mit neuem offen; Lager über den NPC mit neuem Passwort offen.
+  - **Kernübergreifend:** 4 falsche Passwörter auf Kern 1 ohne Sperre, Warp nach Kern 2, 5. Fehler dort → Sperre (Chat, `syserr` Kern 2 „account 3: safebox password locked for 300 s after 5 wrong entries“, `syserr` `db` „… (all cores)“, `hack_log`); Kern 2 lehnt das richtige Passwort ab; zurück auf Kern 1 (kannte die Sperre nicht) → von `db` abgelehnt; Zeile in `secret_lock`.
+  - **Löschcode kernübergreifend:** 4 falsche Codes auf Kern 1, der 5. auf Kern 2 → abgelehnt + getrennt, `syserr` Kern 2, `hack_log` `DELETE_CODE_LOCK`; Kern 1 danach: `db` lehnt ungeprüft ab („PLAYER_DELETE REFUSED“, keine neue „PLAYER_DELETE FAILED“-Zeile); nach 30 s wird wieder geprüft.
+  - Leeres Passwort: Mall mit `000000` offen, Spalte bleibt leer; Ändern `000000` → Hash.
+  - Kein Klartext: keine Spalte mit 1–6 Zeichen, Hashes enthalten keinen Klartext, keine Lager-Passwörter und kein Pepper in `syslog`/`syserr` von `db`, Auth, Kern 1/2 (vor und nach dem Neustart).
+  - **`db`-Neustart** (ganzer Server): „1 running lock(s) restored“, Konto weiter gesperrt; gespeicherter Hash eines anderen Kontos prüft weiter (Mall offen).
+- `tests/run.sh --setup ci` (inkl. `delete` mit `g05_deletecode` – unverändert grün, Sperrmeldung jetzt aus `DG::SECRET_LOCK` – und `dupe`): **27/27 PASS** (10 Gruppen, 1.108 s), ASan/UBSan/LSan in allen Gruppen sauber.
+- Harness: `setup_db.py` erzeugt je Einrichtung einen eigenen Pepper (`secrets.json`), `runtime.py` schreibt ihn in die Test-`db.txt`.
+
+### CI (`ki`)
+- Lauf `52641312269` (Stand `src@6dfb888`, `srv@0782dc8`) grün: `linux-asan` **27/27 PASS** (inkl. `secret`, 222 s), ASan/UBSan/LSan sauber; FreeBSD clang 0 Warnungen; Windows MSVC: gleiche Meldungsliste (Datei + Code) wie Lauf `52632854245`, eine C4267 weniger in `db/ClientManager.cpp` (entfallenes `strlen` beim Escapen des neuen Passworts).
+
+### ⚑ Projektinhaber
+1. Migration `b5_safebox_password_hash.sql` **vor** der neuen `db` (Reihenfolge `srv:sql/migration/README.md`, nach `f16`).
+2. `SAFEBOX_PASSWORD_PEPPER` in `db.txt` setzen (`openssl rand -hex 32`), nie ändern, getrennt sichern, nicht ins Repo.
+3. **`db` und `game` (alle Kerne + Auth) zusammen** einspielen (Paketformat `game` ↔ `db` geändert). Kein Client-Update.
+4. Spieler informieren: beim Ändern des Lager-Passworts zählt jetzt die Groß-/Kleinschreibung.
+
+### Beobachtungen (nicht geändert)
+- Kerne mit unterschiedlichen Grenzen in ihrer `CONFIG` zählen mit ihren eigenen Werten (jede Anfrage bringt sie mit) – Werte am besten nur in `game.txt` pflegen.
+- Eine von Hand gelöschte Sperre (`secret_lock`) wirkt erst nach `db`-Neustart; Kerne, die sie gemeldet bekamen, lehnen bis zum Ablauf selbst ab (`db.md` Abschnitt 4).
