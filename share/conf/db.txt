@@ -22,3 +22,5 @@ SIMPLE_SOCIALID 				= 1
 // Einmal zufaellig erzeugen (z. B. openssl rand -hex 32), danach NIE aendern, sicher aufbewahren,
 // nicht ins Repository. Leer = Hashes ohne Server-Geheimnis + SECURITY WARNING beim Start.
 SAFEBOX_PASSWORD_PEPPER = ""
+// [B4-09] Gildenkrieg: Reservierungsphase (Wettfenster) in Sekunden, 5..3600
+GUILD_WAR_RESERVE_SECONDS = 30
