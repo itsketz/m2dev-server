@@ -3131,3 +3131,27 @@ Außerhalb von `GuildManager.cpp` nichts geändert. Hinweis (nicht weiter geprü
 
 ### ⚑ Projektinhaber
 Neue **`db`** aus `ki` einspielen; keine Migration.
+
+## `[B4-03]` — Gildenkrieg-Absage vor dem Start wirkt jetzt im Spielkern
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 13:22):** „mache weiter mit den folgepunkten“ (Folgepunkt 1 von 5).
+- **Branch:** `ki`; `main` unverändert. **Commits:** Code `src@950dcd4`, Test `src@8097323`, Doku dieser Eintrag. Kein Protokoll, kein SQL, kein Client-Update, keine neuen Texte.
+
+### Nachstellung (vor dem Fix)
+Gruppe `guildwar` (ASan-Build, Stand `src@1d1faba`), um drei Fälle erweitert: Reservierung schlägt fehl (`guild_member` umbenannt) → `db` sendet `GUILD_WAR_CANCEL`. K1/K2 (Meldung an beide Meister) und K3 (Erklärung im Kern weg) **FAIL**: keine Meldung; `/war` von Meister B galt weiter als Annahme der alten Erklärung (Reservierung entstand ohne neue Erklärung).
+
+### Behoben (`src/game/guild_manager.cpp`, `CGuildManager::CancelWar`)
+Läuft der Krieg noch nicht (`EndWar` liefert `false`) und steht zwischen beiden Gilden eine **Erklärung** (`GUILD_WAR_SEND_DECLARE`/`RECV_DECLARE`), wird sie auf beiden Seiten mit `CGuild::RefuseWar` entfernt (Client erhält wie beim Ablehnen `GUILD_WAR_END`), danach folgen die **vorhandenen** Absage-Meldungen.
+
+### Entscheidung (ohne neue Regeln, bitte bei Bedarf ändern)
+- Gleiche Meldungen wie beim Absagen eines laufenden Kriegs: beide Meister „Der Gildenkrieg wurde abgebrochen“ **und** die serverweite Zeile „Der Gildenkrieg zwischen … und … wurde abgebrochen“ (die Erklärung war ebenfalls serverweit angekündigt). Vorhandene `locale_string*.txt`-Einträge.
+- Die Erklärung wird entfernt, weil die `db` sie zu diesem Zeitpunkt schon gelöscht hat (vorher liefen `db` und Kern auseinander). Die Gilde muss neu erklären.
+- Zustände `RESERVE` und `WAIT_START` bleiben unberührt: diese Kriege führt die `db` trotz `CANCEL` weiter (`CGuildManager::CancelWar` der `db` entfernt nur Erklärung und laufenden Krieg).
+- Wirkt damit auch für den GM-Befehl `/cancel_war` bei einer bloßen Erklärung.
+
+### Tests
+- `tests/suites/guildwar/gw.py`: K1–K3 und D2 (neue Erklärung nach der Absage). Nachher alle Fälle PASS.
+- `tests/run.sh --setup ci` (ASan-Build): **31/31 PASS**, ASan/UBSan/LSan sauber.
+
+### ⚑ Projektinhaber
+Neues **`game`** aus `ki` einspielen; keine Migration.
