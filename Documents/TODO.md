@@ -505,4 +505,11 @@
   - [ ] `[R2-15a]` Noch nicht übernommene Tests aus der alten Arbeitsumgebung (`t05a`/`t05b` Registrierung, `f04a`/`f04b` Sprachen, `exptest`, `t2d16` Gildenzeichen mit Beispielbildern, `race`, `outage`, `tload`, `f16 post/pre`, `tb_k9`, `t_b1 restore`) – Liste in `tests/README.md`.
   - [ ] `[R2-15b]` Push auf `ki` startet keinen CI-Lauf (`[3a-07]`); Läufe nur per `gh workflow run main.yml --ref ki`. Bei Bedarf prüfen (Repo-Einstellungen Actions).
   - [x] `[R2-15c]` `lsan.supp` Abschnitt B: Zeilen `ItemAwardManager::Load` (`[R2-05]`) und `__QUERY_PLAYER_DELETE` (`[G-16a]`) mit den Fixes gelöscht (29.12.2026); Abschnitt A bleibt bis `[R2-06]`.
-  - [ ] `[R2-15d]` (Hinweis) `size_baseline.txt`: `TPacketCGMessengerRemove` ist auf beiden Seiten unbenutzt (Dead Code, zu `[R2-21]`).
+  - [x] `[R2-15d]` `TPacketCGMessengerRemove` (Server) und der Eintrag in `size_baseline.txt` entfernt (B7); die unbenutzte Client-Struktur bleibt (nur Server-Schritt).
+
+## Run 2 – B7 Warnungen und toter Code im Server (30.12.2026)
+- [x] `[R2-13]` MSVC C4456 (49) und C4702 (22) eingeordnet und auf 0 gebracht – DONE „`[R2-13]`/`[R2-20]`/`[R2-21]`“.
+- [x] `[R2-20]` `USE_DEBUG_PTR` entfernt.
+- [x] `[R2-21]` Unreferenzierte Funktionen, Strukturen und Dateien entfernt (Nachweis und behaltene Kandidaten in DONE).
+- [ ] `[B7-01]` `game/cube.cpp` `Cube_MakeCubeInformationText`: `erase` in einer Schleife mit zusätzlichem `++targetIter` – überspringt Elemente und läuft beim Löschen des letzten Elements hinter das Ende (beim Serverstart). Kleiner Fix, eigener Schritt.
+- [ ] `[B7-02]` (Hinweis) Ohne Wirkung, aber noch vorhanden: `DESC::Log`/`m_pLogFile` (nie geöffnet), Laden der Regen-Ausnahmen (ohne Leser), `db`-Seite der abgeschalteten Gildenkasse.

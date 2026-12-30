@@ -2959,3 +2959,87 @@ Neue **`db`** aus `ki` einspielen.
 ### Beobachtungen (nicht geändert)
 - Kerne mit unterschiedlichen Grenzen in ihrer `CONFIG` zählen mit ihren eigenen Werten (jede Anfrage bringt sie mit) – Werte am besten nur in `game.txt` pflegen.
 - Eine von Hand gelöschte Sperre (`secret_lock`) wirkt erst nach `db`-Neustart; Kerne, die sie gemeldet bekamen, lehnen bis zum Ablauf selbst ab (`db.md` Abschnitt 4).
+
+## `[R2-13]`/`[R2-20]`/`[R2-21]` — Warnungen und toter Code im Server (Run2 B7)
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 05:33):** „Ja mach weiter mit B7“.
+- **Modell:** Claude Sonnet 5.6. **Branch:** `ki`; `main` unverändert (`src` `ff37302`, `srv` `baece27`, `cl-src` `1fa22c8`, `cl` `565a4a0`). Nur Server; kein Protokoll, keine Header-ID, kein SQL-Schema geändert.
+- **Commits:** `src@6ef3ca1` (R2-13), `src@ddc4110` (R2-20), `src@58fe29a`, `ad1acc9`, `4713bfb`, `519e0d3`, `2400a26`, `49fffb5` (R2-21, je Bereich einzeln zurücknehmbar). Zusammen 110 Dateien, +161/−2091 Zeilen.
+
+### `[R2-13]` Einordnung (Quelle: MSVC-Log Lauf `52641312269`)
+Ergebnis: **49 × C4456 und 22 × C4702 geprüft, in keinem Fall wird nach dem Verdecken die falsche Variable benutzt und keine erreichbare Fehlerbehandlung ist betroffen.** Alle behoben; bewusst behalten: keine.
+
+**C4456 (49), alle harmlos:**
+
+| Datei: Zeile (alt) | Variable | Maßnahme |
+|---|---|---|
+| `db/ClientManager.cpp` 882, 958 | `it` | innere in `itProto`, `itItem` |
+| `db/ClientManager.cpp` 2009 | `pkLD` | vorhandene Variable neu belegt (alte ist vorher gelöscht) |
+| `db/ClientManagerBoot.cpp` 763 | `item_table` | `pItem` |
+| `db/ClientManagerLogin.cpp` 149 | `szQuery` | zweite, gleich große Deklaration entfernt |
+| `db/ClientManagerPlayer.cpp` 291 | `c` | `pkItemCache` |
+| `game/DragonSoul.cpp` 678, 848 | `it` | äußeren Iterator wiederverwendet (danach unbenutzt) |
+| `game/buff_on_attributes.cpp` 41, 77 | `it` | `itAttr` |
+| `game/building.cpp` 773 | `r` | `rLand` |
+| `game/char.cpp` 969 | `ch` | lag in `if (false) { … goto }` → toter Zweig entfernt, Verhalten gleich |
+| `game/char.cpp` 1004, 1019 | `pack`, `ch` | `movePack`; gleiche Zeigerkopie entfernt |
+| `game/char_battle.cpp` 1155, 1179 | `pkItem`, `i` | Deklaration entfernt; `n` |
+| `game/char_battle.cpp` 2780, 2808, 2843, 2878 | `it` | `itParty`, `itDam` |
+| `game/char_item.cpp` 5667 | `item2` | `pkSplitItem` |
+| `game/char_manager.cpp` 130, 138 | `it` | `itName`, `itPID` |
+| `game/char_skill.cpp` 1936, 1953, 2400 | `iDur` | `iDur2`, `iDur3` (äußerer Wert wird danach nicht gelesen) |
+| `game/char_state.cpp` 1219 | `fDist` | `fMoveDist` |
+| `game/config.cpp` 1201 | `pMsg` | `pMsgType` |
+| `game/cube.cpp` 703, 715, 730 | `iter` | `matIter` |
+| `game/exchange.cpp` 426 | `i` | `iSlot` |
+| `game/fishing.cpp` 674 | `p` | `packHighscore` |
+| `game/guild.cpp` 1404 | `victim` | `pkMember` |
+| `game/guild_war.cpp` 620 | `it` | `itMember` |
+| `game/input_main.cpp` 474, 3270 | `buf`, `item` | `szError`; gleiche zweite Abfrage entfernt |
+| `game/input_p2p.cpp` 144 | `p` | `pChat` |
+| `game/item.cpp` 620 | `i` | `k` |
+| `game/item_manager.cpp` 95 | `i` | äußere Variable wiederverwendet |
+| `game/item_manager.cpp` 960, 993, 1018, 1044, 1066 | `it` | `itDropGroup`, `itMobGroup`, `itLevel`, `itGlove`, `itEtc` |
+| `game/mob_manager.cpp` 259, 430 | `i`, `vnum` | `k`, `dwMemberVnum` |
+| `game/party.cpp` 1425 | `it` | äußeren Iterator wiederverwendet |
+| `game/questnpc.cpp` 216 | `s` | `stArg` |
+
+**C4702 (22 Stellen), unerreichbaren Code entfernt:**
+
+| Datei: Zeile (alt) | Einordnung |
+|---|---|
+| `common/length.h` 740; `game/blend_item.cpp` 194, 218; `char_item.cpp` 260; `cube.cpp` 557; `utils.cpp` 247; `input_main.cpp` 292 | überflüssiges `return` hinter vollständigem `switch`/`if`/Endlosschleife – harmlos |
+| `game/char_item.cpp` 6868 | `return false` hinter Block, dessen Bedingung upstream auskommentiert ist (`CanReceiveItem` liefert dort immer `true`) – unverändert |
+| `game/char_horse.cpp` 387–397 | alter Pferdetyp-Zweig hinter dem MR-8-Fix in `CanUseHorseSkill` – MR-8 bleibt |
+| `game/input_main.cpp` 2715–2750 | Gildenkasse ein-/auszahlen, upstream abgeschaltet („by mhh“): Handler verbrauchen weiterhin nur das Paket; dadurch auch `__deposit_limit` entfernt |
+
+### `[R2-20]`
+`USE_DEBUG_PTR`: 11 `#ifdef`-Zweige in `game/typedef.h` entfernt. Beleg: in keinem Quelltext/CMake definiert, die Klasse `DebugPtr` existiert nicht mehr (`debug_ptr.h` seit `[1c-08]` entfernt).
+
+### `[R2-21]` Entfernt – Nachweis
+**Verfahren:** Linux-Build mit `-ffunction-sections` + `-Wl,--gc-sections,--print-gc-sections`; Kandidat nur, wenn das Symbol in **keinem** der Programme `game`, `db`, `qc`, `pwhash` bleibt **und** `grep` über alle vier Repos (C++, Python, Lua/Quests, SQL, Tools, Tests) außer Deklaration/Definition/Kommentar/totem Code keine Verwendung zeigt. Zusätzlich Archive nach Objektdateien ohne ein einziges gebundenes Symbol durchsucht, Header nach Strukturen ohne Verwendung. Gegenprobe: Release-, ASan-, FreeBSD- und MSVC-Build fehlerfrei; zweiter gc-Lauf zeigt nur noch die unten behaltenen Symbole.
+
+| Bereich (Commit) | Entfernt |
+|---|---|
+| Befehle (`58fe29a`) | `do_b1`–`do_b7` samt `chHori`…`chBall` (in `cmd_info` nicht eingetragen, Deklarationen auskommentiert), `do_fishing` (nicht eingetragen); auch nicht in `share/conf/CMD` |
+| `game` (`ad1acc9`) | Angriffstempo-Ausgabe (`ani_print_attack_speed`, `ANI::print_attack_speed`, `FN_race_string`, `FN_weapon_string`); `skill_gwihwan_event` + Info (nie erzeugt); `lotto`, `load_lotto`, `g_set_lotto` (Quest-`give_lotto` und `lotto_drop` nutzen sie nicht); `dice`, `is_regen_exception` (nur im Kommentar), `battle_distance_valid_by_xy`, `GetCaseCRC32`; `CArena::SendPacketToObserver` (nur im Kommentar); `CHARACTER::OnIdle`/`Motion`/`MotionPacketEncode`; `CItem::CreateSocket`/`AddFlag`/`RemoveFlag`/`GetGold`/`IsNewMountItem`; `CPetActor::Mount`/`Unmount`, `CPetSystem::GetByVID`/`DeletePet(DWORD)`; `CPrivManager::Remove{Guild,Empire,Character}Priv`; `CGuild::RequestWithdrawMoney` (einziger Aufrufer war der tote Handler-Teil)/`SendListOneToAll(LPCHARACTER)`; `SGuildMember(LPCHARACTER, …)`; `CLoginData::SetRemainSecs`; `authpw::IsUpgradeAllowed`; `accreg::Config`; `quest::lang::GetTableCount`; `marriage::CManager::Destroy`, `MessengerManager::Destroy`; `CMotion::IsEmpty`; `CBanwordManager::Find`; `TEMP_BUFFER::reset`; `CGroupNode::GetChildNodeCount`; `AccountDB::AsyncQuery`; Client-Seiten in `SecureCipher` (`ComputeClientKeys`, `ComputeChallengeResponse`, `DecryptToken`); Client-Funktionen der Gildenzeichen (`Create`, `SaveBlockFromCompressedData`, `GetBlockCRCList`, `SGuildMark::Clear`, `SGuildMarkBlock::GetCRC`/`CopyFrom`) |
+| `db` (`4713bfb`) | `CPacketInfo` + `g_query_info`/`g_item_info` und die auskommentierten Ausgabeblöcke; `CGuildManager::WaitStart` (nur im Kommentar); `CClientManager::Quit`; `CPeer::GetUserCount`; `CPeerBase::Connect`; `CDBManager::PopResult(eSQL_SLOT)`; `CGrid::Print` |
+| Bibliotheken (`519e0d3`, `2400a26`) | Dateien `libsql/Statement.{cpp,h}` (`CStmt`), `libsql/Tellwait.cpp`, `libpoly/Base.{cpp,h}`, `libpoly/Symbol.{cpp,h}` (kein Objekt je gebunden; CMake sammelt per `GLOB`); Zähler `m_iCopiedQuery` (nur noch geschrieben); `CAsyncSQL::Setup(CAsyncSQL*)`; `CGrid::Print` (libgame); `CAttribute(width, height)` |
+| Strukturen (`49fffb5`) | 34 Typen ohne jede Verwendung (nur Definition): in `packet_structs.h` `TPacketCG{LoginSecure,MessengerAddByName,MessengerRemove,RequestRefineInfo,SafeboxMoney,ShopBuy,ShopSell,StateCheck}`, `TPacketGC{ChangeSpeed,LoginKey,MessengerGuildList,MessengerGuildLogin,MessengerGuildLogout,PartyUnlink,SafeboxMoneyChange,ShopUpdatePrice,StateCheck,SyncPositionElement}`, `TPacketGG{ForkedMapInfo,Party}`, `packet_item_move`/`item_use`/`mount`/`motion`; in `tables.h` `TConnectTable`, `TPacketDGDirectEnter`, `TPacketDGMapLocations`, `TPacketGDDirectEnter`, `TPacketGDHammerOfTor`, `TPacketRemoveEmpirePriv`, `TPacketRemoveGuildPriv`; `TMobStat`, `TRIGGER`. Header-IDs bleiben reserviert; Client unverändert (eigene Definitionen). `tests/packets/size_baseline.txt`: Zeile `TPacketCGMessengerRemove` entfällt (`[R2-15d]`) |
+
+### Bewusst behalten
+- `printdata` (nur im Windows-Debug-Build aufgerufen); `thecore`-Plattformdateien (`xgetopt`, `xdirent`, `memcpy`, `kstbl`).
+- Überladungen allgemeiner Hilfs-APIs: `CConfig::GetValue` (`db`), `cCsv*`-Zugriffe, `operator<` (`SFishInfo`, `TWedding`), `CTextFileLoader::GetToken*`, `CAsyncSQL::PopResult(unique_ptr&)`; Fremdcode (`stb_*`, `minilzo`, Lua).
+- Gildenkasse: `db`-Handler und `GD`/`DG`-Kopfnummern (Funktion upstream abgeschaltet, nicht entfernt).
+- `DESC::Log`/`m_pLogFile` (Datei wird nie geöffnet, die Funktion hat aber Aufrufer) und das Laden der Regen-Ausnahmen (nach Entfernen von `is_regen_exception` ohne Leser) – Daten-/Aufruferbereinigung, eigener Schritt.
+- Nicht verwendete Inline-Funktionen in Headern (z. B. `CMobVnumHelper::IsRamadanBlackHorse`) erfasst das Linker-Verfahren nicht; nicht systematisch geprüft.
+- Datenbank: keine Tabelle/Spalte ist in Run2check als nachweislich ungenutzt markiert → Schema unverändert.
+
+### Verifikation
+- Lokal (clang 18): Release- und ASan+UBSan-Build ohne Fehler (eine bestehende Warnung `db/ProtoReader.cpp` 207 `-Wsign-compare`, Zeile aus `main`, nicht Teil des Schritts).
+- `tests/run.sh --setup all` (ASan-Build, Stand `src@49fffb5`): **43/43 PASS**, ASan/UBSan/LSan in allen Gruppen sauber; Release-Build Gruppe `basic`: 4/4 PASS.
+- CI-Lauf `52685980118` (Stand `src@49fffb5`) grün: `linux-asan` **27/27 PASS** (Paketgrößen: 133 gemeinsame Typen, 0 neue Unterschiede), FreeBSD clang 23 **0 Warnungen**, Windows MSVC eindeutige Stellen **372 → 291** (C4456 49 → 0, C4702 22 → 0, C4267 240 → 232, C4244 61 → 59; je Datei/Code keine neue Meldung). C4267/C4244 bleiben für `[3a-09]`.
+- ⚑ Projektinhaber: `game` und `db` beim nächsten Einspielen neu bauen; keine Migration, kein Client-Update, keine Konfigurationsänderung.
+
+### Beobachtung (nicht geändert, neu → TODO `[B7-01]`)
+`game/cube.cpp` `Cube_MakeCubeInformationText`: beim Entfernen doppelter Materialien steht `targetIter = material.erase(targetIter)` in einer Schleife mit `++targetIter`. Dadurch wird das folgende Element übersprungen; war das gelöschte Element das letzte, läuft der Iterator hinter das Ende (undefiniertes Verhalten beim Serverstart). Kein C4456/C4702, daher nicht Teil dieses Schritts.

@@ -200,6 +200,7 @@ Laufzeit-Wachstum (RSS, stabil) und TSan (keine Data Race): Kap. 3.3.
 - Server-CI (MSVC 19.52, letzter Lauf `[F-18]`): 562 Meldungen = **378 eindeutige Stellen**: C4267 243 (`size_t` → kleiner, v. a. Längen an `int`/`DWORD`), C4244 64 (u. a. `time_t` → `DWORD` in `db`: `Cache.h` Z. 25, `ClientManager.cpp` Z. 900/902, `GuildManager.cpp`, `Marriage.cpp` – Jahr 2106; `my_ulonglong` → `int` Zeilenzahlen `ClientManagerPlayer.cpp` Z. 35/723/763; `float` → `int` in `ProtoReader.cpp`), C4456 49 (verdeckte lokale Variablen, z. B. `char_battle.cpp` Z. 1155–2878, `ClientManager.cpp` Z. 805/881/1896), C4702 22 (unerreichbarer Code, u. a. `char_horse.cpp` Z. 387–397, `blend_item.cpp` Z. 194/218 → Kandidaten für Dead Code). In Stichproben **kein echter Fehler** gefunden; Client-CI 1 fremde Warnung (C4005 FreeType).
 - cppcheck 2.13.0: 2 gemeldete „Fehler“ sind Fehlalarme (`weekend_schedule.cpp` Z. 117 `tmLocal` wird von `localtime_r` gefüllt; `ClientManager.cpp` Z. 3807 Zeiger-Fortschalten); `uninitMemberVar` (z. B. `ClientHandleInfo::login/ip`, `CClientManager::m_looping`) = Modernisierung (`[R2-16]`).
 - **Vorschlag:** C4456/C4702 einmal gezielt durchsehen (Agent Sonnet 5.5, mittel, Batch B7), C4267/C4244 mit `[3a-09]`/`/W4` angehen; `time_t`-Felder in Tabellen bei der nächsten Schemaänderung 64-bit.
+- **Status:** ✅ erledigt (30.12.2026, B7: `src@6ef3ca1`; DONE „`[R2-13]`/`[R2-20]`/`[R2-21]`“). C4456 49 → 0, C4702 22 → 0 (CI `52685980118`, MSVC 372 → 291), kein echter Fehler darunter. C4267/C4244 offen (`[3a-09]`).
 
 #### `[R2-14]` HINWEIS – `Documents/AUDIT.md` (Server) ist veraltet · **NEU** · Später
 - **Beleg:** `src:Documents/AUDIT.md` (Stand 12.12.2026) nennt u. a. „C++20, C17“ (heute `CMAKE_CXX_STANDARD 23`, `src:CMakeLists.txt` Z. 20–23), Lua 5.0.3 (heute 5.5.1), libsodium 1.0.20 (heute 1.0.23), „CI nur Push auf main“ und „P1“-Punkte, die längst erledigt sind.
@@ -250,8 +251,10 @@ Keine CVE zu den eingesetzten Ständen gefunden. Server baut mit C++23/C23 (`src
 #### `[R2-20]` HINWEIS – Nie definierter Schalter `USE_DEBUG_PTR` · **NEU**
 - **Beleg:** `src:src/game/typedef.h` Z. 5/12/19 (11 Verwendungen); weder im Code noch in CMake definiert. Übrige nie definierte Schalter im Server stammen aus `minilzo` (Fremdcode); im Client nur SpeedTree-/SphereLib-Konfigurationsschalter (Fremdcode-Optionen).
 - **Lösung:** `#ifdef`-Zweige entfernen. **Aufwand:** XS. **Agent:** Haiku 5.5, niedrig (mit `[R2-21]`).
+- **Status:** ✅ erledigt (30.12.2026, B7: `src@ddc4110`).
 
 #### `[R2-21]` HINWEIS – Unbenutzte Funktionen im Server · Kap. 3.5 (`--gc-sections`-Build, nur Startliste)
+- **Status:** ✅ erledigt (30.12.2026, B7: `src@58fe29a`…`src@49fffb5`; Nachweis und bewusst behaltene Kandidaten in DONE). Neu: TODO `[B7-01]` (Iterator-Fehler in `cube.cpp`), `[B7-02]`.
 ## 3. Laufzeitprüfungen (Testumgebung)
 
 > Test-MariaDB vor Beginn gesichert (`/tmp/run2/db_before_run2.sql`, 4 Datenbanken) und am Ende wiederhergestellt; MariaDB und alle Server-Prozesse nach den Tests beendet. Läufe: eigene Testreihe `own.sh` (ASan), Regression `reg.sh` inkl. `reg5.sh` on/off (ASan), Nachlauf `post.sh` (PoC-ASan, TSan-Auth, RSS-Release). Build-IDs: ASan `game` 29.12. 15:30, `db` unverändert (keine `db`-Änderung seit Run 1 außer `[G-16]`/`[F-15]`/`[F-16]`).
