@@ -553,11 +553,20 @@ Raster je Seite `EXCHANGE_GRID_WIDTH` 4 × `EXCHANGE_GRID_HEIGHT` 6 = `EXCHANGE_
 
 ### 4.19 Laufzeittests und CI (seit `[R2-15]`)
 
-`tests/` (Anleitung `tests/README.md`): `run.sh` → `run.py` führt Gruppen aus; jede Gruppe stellt den Ausgangszustand der Wegwerf-DB her (`harness/fixture.sh`), startet `db`, Auth und 1–3 Kerne aus `$M2T_WORK/rt` (aufgebaut von `harness/runtime.py` aus dem Build-Ordner und `m2dev-server/share`, `conf` als Kopie mit erzeugten SQL-/Admin-Werten), lässt die Suiten laufen (`suites/`, Python-Testclient `client/m2client.py` mit XChaCha20-Strom, Paket-Layout aus den Headern), stoppt mit SIGTERM und wertet die ASan/UBSan/LSan-Berichte aus (`harness/check_san.py`, `lsan.supp`). Zugangsdaten nur in `$M2T_WORK/secrets` (zufällig, 0600). NETGUARD zählt je Quell-IP – jede Suite nutzt eine eigene Adresse aus `127.0.1.0/24`. `packets/compare_sizes.py` vergleicht die Paketgrößen mit `m2dev-client-src`. CI-Job `linux-asan` (ubuntu-24.04, clang, Debug + `-fsanitize=address,undefined`, MariaDB 11.8 als Service-Container) baut, prüft Paketgrößen und führt `run.sh --setup ci` aus (~16 min).
+`tests/` (Anleitung `tests/README.md`): `run.sh` → `run.py` führt Gruppen aus; jede Gruppe stellt den Ausgangszustand der Wegwerf-DB her (`harness/fixture.sh`), startet `db`, Auth und 1–3 Kerne aus `$M2T_WORK/rt` (aufgebaut von `harness/runtime.py` aus dem Build-Ordner und `m2dev-server/share`, `conf` als Kopie mit erzeugten SQL-/Admin-Werten), lässt die Suiten laufen (`suites/`, Python-Testclient `client/m2client.py` mit XChaCha20-Strom, Paket-Layout aus den Headern), stoppt mit SIGTERM und wertet die ASan/UBSan/LSan-Berichte aus (`harness/check_san.py`, `lsan.supp`). Zugangsdaten nur in `$M2T_WORK/secrets` (zufällig, 0600). NETGUARD zählt je Quell-IP – jede Suite nutzt eine eigene Adresse aus `127.0.1.0/24`. `packets/compare_sizes.py` vergleicht die Paketgrößen mit `m2dev-client-src`. CI-Job `linux-asan` (ubuntu-24.04, clang, Debug + `-fsanitize=address,undefined`, MariaDB 11.8 als Service-Container) baut, prüft Paketgrößen und führt `run.sh --setup ci` aus (Stand `[B4-09]`: ganzer Job rund 40 min, Zeitlimit 55 min).
 
 ### 4.20 Gildenkriege absagen (GM; Notfall-Absage seit `[B4-07]`)
 
-Zustände in der `db` (`CGuildManager`): Erklärung (`m_DeclareMap`) → reserviert (`m_map_kWarReserve`, `bStarted` = false) → wartend (`m_pqWaitStart`) → laufend (`m_WarMap`). Mit `LOCALE` = `english` (`common.locale`) dauert „reserviert“ **10 s** und „wartend“ **5 s** (`GetGuildWarReserveSeconds`/`GetGuildWarWaitStartDuration`); nur eine beim `db`-Start wieder geladene Reservierung wartet länger (bis Anlagezeit + 180 s).
+Zustände in der `db` (`CGuildManager`): Erklärung (`m_DeclareMap`) → reserviert (`m_map_kWarReserve`, `bStarted` = false) → wartend (`m_pqWaitStart`) → laufend (`m_WarMap`).
+
+**Dauern (seit `[B4-09]`):**
+
+| Phase | `db`-Funktion | Wert | Einstellbar |
+|---|---|---|---|
+| reserviert = Wettfenster | `GetGuildWarReserveSeconds` | **30 s**; Locales aus `isEurope()` ohne Schlüssel 180 s (wie vorher) | `share/conf/db.txt` `GUILD_WAR_RESERVE_SECONDS = 30` (5..3600, gilt dann für alle Locales; außerhalb → `syserr`, Standard). Startzeile `GUILD_WAR_RESERVE_SECONDS: <n>` |
+| wartend | `GetGuildWarWaitStartDuration` | 5 s; `isEurope()` 60 s (unverändert) | nein |
+
+`isEurope()` = `germany france italy spain uk turkey poland portugal greek`, verglichen mit `g_stLocale` der `db` (aus `db.txt` `LOCALE`, danach von `common.locale` `LOCALE` überschrieben; `english` → `latin1`). Die Spalte `guild_war_reservation.time` ist das Ende der Reservierung (Anlagezeit + dieselbe Dauer); ein `db`-Neustart davor lädt die Reservierung, danach werden nur die Wetten erstattet (`BootReserveWar` → `Draw`, der Kriegspreis nicht; er ist heute 0).
 
 | Befehl | Rang | Wirkung |
 |---|---|---|

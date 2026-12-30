@@ -3301,3 +3301,37 @@ Zwei Reservierungen mit gleicher Startzeit (101 gegen 102, 103 gegen 104): **101
 
 ### ⚑ Projektinhaber
 Neue **`db`** aus `ki` einspielen; keine Migration.
+
+## `[B4-09]` — Gildenkrieg: Reservierung 30 Sekunden
+
+- **Zeit:** 30.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 30.12.2026 18:39):** „behebe b4-08, b4-09 auf 30sek erhöhen“.
+- **Branch:** `ki`; `main` unverändert. **Commits:** Code `src@b6fa81e`, Test/CI `src@272be48`, Daten `srv@09e3626` (`share/conf/db.txt`), Doku dieser Eintrag.
+
+### Gewählte Lesart (leicht änderbar)
+30 s gelten für die **Reservierungsphase (Wettfenster)**. Die Wartephase danach bleibt **5 s**; von der Annahme bis zum Start sind es damit rund 35 s (vorher 15 s).
+
+### Woher die Dauern kommen
+Fest in `src/db/GuildManager.cpp` (`GetGuildWarReserveSeconds`, `GetGuildWarWaitStartDuration`), umgeschaltet nach Locale (`isEurope()`). `LOCALE` = `english` zählt dort nicht als Europa (die `db` macht daraus `latin1`), daher 10 s/5 s. Weder Quest noch SQL-Tabelle legen die Dauern fest. Zusätzlich stand in `ReserveWar` fest `DATE_ADD(NOW(), INTERVAL 180 SECOND)` für die Spalte `time` der Reservierung.
+
+### Geändert
+- Neuer Schlüssel `GUILD_WAR_RESERVE_SECONDS` in `conf/db.txt` der `db` (5..3600; außerhalb → `syserr` und Standard). Er liegt in `db.txt`, weil die `db` `game.txt` nicht liest. In `share/conf/db.txt` mit `30` angehängt.
+- Ohne Schlüssel: **30 s**; Locales aus `isEurope()` (`germany france italy spain uk turkey poland portugal greek`) **180 s wie vorher**. Mit Schlüssel gilt der Wert für **alle** Locales.
+- Wartephase unverändert: 5 s bzw. 60 s (`isEurope()`).
+- Spalte `guild_war_reservation.time` = Anlagezeit + Reservierungsdauer (vorher immer + 180 s). Nach einem `db`-Neustart läuft damit dasselbe Fenster weiter.
+
+### Folge des Neustart-Fensters
+Startet die `db` erst nach Ablauf der 30 s wieder, werden die Wetten erstattet und der Krieg entfällt (vorher bei `english` bis 180 s noch geladen). `BootReserveWar` erstattet dabei keinen Kriegspreis; der ist heute für alle Kriegsarten 0 (`KOR_aGuildWarInfo`).
+
+### Zusammenspiel
+- `/gwforcecancel`: Vorschau 60 s gültig (unverändert); für Vorschau und `confirm` stehen jetzt rund 35 s zur Verfügung. Getestet: `confirm` 20 s nach der Vorschau.
+- Wett-NPC (Quest `guild_war_bet`, unverändert): Wetten während der 30 s möglich; danach bietet er den Krieg nicht mehr an. Wird der Dialog erst nach Ablauf bestätigt, lehnt die `db` die Wette ab und erstattet das Yang per `item_award` (vorhandenes Verhalten, nur Code gelesen).
+
+### Tests
+- Neue Gruppe `gwtime` (in `ci`; `tests/suites/guildwar/timing.py`): echter Ablauf `/war` + Annahme; Reservierung 30,2 s, Warten 5,0 s, DB-Spalte 30 s; Wetten über den NPC 11001 sofort und nach 26 s; danach kein Angebot; 9/9 PASS. Zusätzlich einmal lokal ohne den Schlüssel in der Testlaufzeit: ebenfalls 30,3 s/5,1 s, 9/9.
+- `gwforce`: Wartezeiten an 30 s angepasst, neuer Fall `confirm` 20 s nach der Vorschau.
+- `tests/run.sh --setup ci`: **41/41 PASS**, ASan/UBSan/LSan sauber.
+- CI: Zeitlimit des Linux-Jobs 45 → **55 min** (`.github/workflows/main.yml`); die Kriegsgruppen kosten lokal rund 3,5 min zusätzlich.
+- Nicht getestet: Europa-Locale, ungültige Schlüsselwerte, Neustart der `db` innerhalb der 30 s, Anzeige im echten Windows-Client.
+
+### ⚑ Projektinhaber
+Neue **`db`** aus `ki` einspielen und in der `share/conf/db.txt` des Servers die Zeile `GUILD_WAR_RESERVE_SECONDS = 30` ergänzen (ohne sie gilt bei `english` ebenfalls 30). Keine Migration, kein Client-Update.
