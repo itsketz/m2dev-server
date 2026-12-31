@@ -3500,3 +3500,37 @@ Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_manage.q
 
 ### ⚑ Projektinhaber
 Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`install.py`), Spielkerne neu starten. Keine neue `db`, keine Migration, keine Quests, kein Client-Update.
+
+## `[B4-15]` — Quest-Texte: keine wörtlichen Platzhalter in Zählern und Dialogen
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 02:50):** „ja“ (`[B4-13]` bis `[B4-15]` nacheinander).
+- **Branch:** `ki`; `main` unverändert. **Commits:** Daten `srv@7bb634e` (Texte, Quest, `check_translate.py`), `srv@bb58c56` („50 Specimens“), Test `src@8b7a138`, Doku dieser Eintrag. Kein Server- oder Client-Code geändert.
+
+### Ursache
+- Zehn Schlüssel mit „(Remaining: %s %s, %s %s)“ (`main_quest_lv90`–`98`, `main_quest_flame_*`) sind nur **Beschriftungen**: Name des Questzählers (`q.set_counter_name`) bzw. Überschrift über den Zeilen mit den Zahlen. Die Werte kommen aus `q.set_counter_value` und eigenen Textzeilen. Der Zählername wird zudem mit 16+1 Byte gesendet, ankam also „(Remaining: %s %s…“.
+- `dragon_soul._1070_say` (en u. a. „the remaining %d“) wurde direkt mit `say` ausgegeben.
+
+### Geändert (`share/locale/english/`)
+Die zehn Beschriftungen wurden **nicht** mit `string.format` gefüllt, weil es an diesen Stellen keine passenden Argumente gibt; der Text ist jetzt nur das Wort (wie de/fr schon vorher).
+
+| Stelle | vorher | nachher |
+|---|---|---|
+| 10 Zähler-Schlüssel en | `(Remaining: %s %s, %s %s) ` | `Remaining ` |
+| dieselben de | `Verbleibend ` | unverändert |
+| dieselben cz, dk, es, hu, it, nl, pt, tr | Wort mit vier `%s` | `Zbývá `, `Resterende `, `Restantes `, `Fennmarad `, `Rimasti `, `Resterend `, `Em falta `, `Kalan ` |
+| `dragon_soul.quest:63` | `say(gameforge.dragon_soul._1070_say)` | `say(string.format(gameforge.dragon_soul._1070_say, 9))` (die Quest setzt danach `eye_left` = 9) |
+| `collect_quest_lv92/94._020_send_letter`, `new_quest_lv42._071_set_clock` in gr, pl, ro, ru | `…: %s` | ohne `: %s` |
+| `levelup._195_say` en (auch de, cz, fr, ro) | „50Specimens of this kind: “ | „50 Specimens of this kind: “ (de „50 Exemplare …“) |
+
+- `check_translate.py`: neue Regel **`E-NOFORMAT`** – ein Text mit Platzhalter darf nur als erstes Argument von `string.format` benutzt werden (Ausnahme: Zuweisung in `locale.lua`). Gezählt werden Platzhalter ohne Flags (ungarisch „100%-os“ zählt nicht). Auf den Stand vor diesem Eintrag angewendet: 75 Befunde in 15 Schlüsseln, jetzt 0.
+
+### Prüfung
+- Neue Suite `tests/suites/yang/b415.py` (Gruppe `yang`, in `ci`): **vor** dem Fix 4 von 8 FAIL (Zählername „(Remaining: %s %s“, `%s` im Dialog von `main_quest_lv90`/`98`, `%d` bei `dragon_soul`), **danach** 8/8 PASS (en/de; `event_flame_dungeon_open` nur Zählername). `b412.py`: „50Specimens“ vor dem Fix FAIL, danach PASS.
+- Nur statisch geprüft (`E-NOFORMAT`, `qc`): übrige Fundstellen in `main_quest_lv91`–`97` und `main_quest_flame_lv99`–`105`, die Sprachen außer en/de.
+- `check_translate.py`: en + de **0 Fehler**. Die übrigen Sprachen haben ältere `E-FORMAT`/`E-TYPE`-Befunde (Befundliste vor und nach diesem Eintrag gleich), TODO `[B4-19]`.
+- `tests/run.sh --setup ci` (lokal, ASan): **45/45 PASS**, ASan/UBSan/LSan sauber.
+- Server-CI `52897205101` (`src@8b7a138`, deckt `[B4-13]` bis `[B4-15]`): läuft bei Redaktionsschluss.
+- Nicht getestet: echter Windows-Client.
+
+### ⚑ Projektinhaber
+Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/dragon_soul.quest`; `share/locale/english/translate.lua`, `translate_cz.lua`, `translate_de.lua`, `translate_dk.lua`, `translate_es.lua`, `translate_fr.lua`, `translate_gr.lua`, `translate_hu.lua`, `translate_it.lua`, `translate_nl.lua`, `translate_pl.lua`, `translate_pt.lua`, `translate_ro.lua`, `translate_ru.lua`, `translate_tr.lua`. Quests neu übersetzen (`make.py`), Spielkerne neu starten. Für `[B4-15]` keine neue `db`/`game`, keine Migration, kein Client-Update.
