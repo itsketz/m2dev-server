@@ -24,6 +24,9 @@ Fehler (Rückgabewert 1):
                - braucht mehr Argumente, als eine Aufrufstelle übergibt (Lua-Fehler "no value").
              Geprüft für jede Sprache gegen die Aufrufstellen (nicht gegen den englischen Text:
              mehrere englische Texte haben Platzhalter verloren, die deutschen nicht).
+  E-CONCAT   Text mit Platzhalter (%s, %d, ... in irgendeiner translate*.lua) wird von einer Quest ohne
+             string.format angehängt: mit `..` oder als weiteres Argument von say/say_title/say_reward/
+             raw_script (der Platzhalter stünde wörtlich im Dialog, [B4-12]). Immer alle Sprachen.
 Warnungen (kein Fehler):
   W-MISSING  Schlüssel fehlt in der Sprache (Server zeigt Englisch)
   W-EXTRA    Schlüssel nur in der Sprache (nie benutzt, solange er in translate.lua fehlt)
@@ -284,6 +287,93 @@ def scan_all_keys():
     return keys
 
 
+# echter Platzhalter; ohne Leerzeichen-Flag, damit "10% of" nicht zählt
+PLACEHOLDER = re.compile(r'%[-+#0]*\d*(?:\.\d+)?[cdiouxXaAfeEgGsq]')
+SAY_CALLS = ('say', 'say_title', 'say_reward', 'raw_script')
+
+
+def strip_code(text):
+    """Kommentare entfernen und Zeichenketten leeren; Zeilenumbrüche bleiben (Zeilennummern)."""
+    def sub(m):
+        t = m.group(0)
+        if t.startswith('--'):
+            return '\n' * t.count('\n')
+        return t[0] + t[0]
+    return re.sub(r'--\[\[.*?\]\]|--[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', sub, text, flags=re.S)
+
+
+def enclosing_call(code, pos):
+    """Name des Aufrufs, in dessen Argumentliste pos steht, und ob dieser mehrere Argumente hat."""
+    depth, commas, i = 0, 0, pos - 1
+    while i >= 0:
+        c = code[i]
+        if c in ')]}':
+            depth += 1
+        elif c in '([{':
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == ',' and depth == 0:
+            commas += 1
+        i -= 1
+    if i < 0 or code[i] != '(':
+        return None, False
+    name = re.search(r'([A-Za-z_][A-Za-z0-9_.]*)\s*$', code[max(0, i - 80):i])
+    depth, j = 0, pos
+    while j < len(code):
+        c = code[j]
+        if c in '([{':
+            depth += 1
+        elif c in ')]}':
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == ',' and depth == 0:
+            commas += 1
+        j += 1
+    return (name.group(1) if name else None), commas > 0
+
+
+def scan_concat():
+    """-> [(schlüssel, datei, zeile, sprachen)] Platzhalter-Texte, die ohne string.format angehängt werden."""
+    keys = {}
+    for f in sorted(os.listdir(LOCALE_DIR)):
+        m = re.fullmatch(r'translate(?:_([a-z]+))?\.lua', f)
+        if m:
+            for k, (text, _no) in load(os.path.join(LOCALE_DIR, f), [], m.group(1) or 'en')[0].items():
+                if PLACEHOLDER.search(text.replace('%%', '')):
+                    keys.setdefault(k, []).append(m.group(1) or 'en')
+    locale_map = {}
+    lpath = os.path.join(QUEST_DIR, 'locale.lua')
+    if os.path.exists(lpath):
+        for line in open(lpath, encoding='utf-8', errors='replace'):
+            m = re.match(r'\s*(locale(?:\.[A-Za-z0-9_]+)+)\s*=\s*(gameforge(?:\.[A-Za-z0-9_]+)+)\s*(?:--.*)?$', line)
+            if m:
+                locale_map[m.group(1)] = m.group(2)
+    ref = re.compile(r'(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]\.)(?:gameforge|locale)(?:\.[A-Za-z0-9_]+)+')
+    files = [f for f in sorted(os.listdir(QUEST_DIR)) if f.endswith('.quest')]
+    files += ['questlib.lua', 'GFquestlib.lua', 'locale.lua']
+    found = []
+    for f in files:
+        p = os.path.join(QUEST_DIR, f)
+        if not os.path.exists(p):
+            continue
+        code = strip_code(open(p, encoding='utf-8', errors='replace').read())
+        for m in ref.finditer(code):
+            key = locale_map.get(m.group(0), m.group(0))
+            if key not in keys:
+                continue
+            before = code[:m.start()].rstrip()
+            after = code[m.end():].lstrip()
+            bad = before.endswith('..') or after.startswith('..')
+            if not bad:
+                name, several = enclosing_call(code, m.start())
+                bad = several and name in SAY_CALLS and before.endswith(('(', ',')) and after.startswith((',', ')'))
+            if bad:
+                found.append((key, f, code.count('\n', 0, m.start()) + 1, keys[key]))
+    return found
+
+
 def check(langs, list_missing=False):
     findings = []
     base_path = os.path.join(LOCALE_DIR, 'translate.lua')
@@ -313,6 +403,10 @@ def check(langs, list_missing=False):
         langs_data.append((lang, xx, xx_tab))
 
     used_keys = scan_all_keys()
+
+    for key, f, no, with_ph in scan_concat():
+        findings.append(('E-CONCAT', 'all', key, no, '%s:%d hängt den Text ohne string.format an (Platzhalter in: %s)'
+                         % (f, no, ' '.join(with_ph))))
 
     # Formate: jede Sprache gegen die Aufrufstellen (Lua-Fehler "no value", ungültige Umwandlung)
     for lang, d, tab in langs_data:

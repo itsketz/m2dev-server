@@ -61,7 +61,7 @@ quest levelup begin
                     reward_gold = special.levelup_reward_gold51
                 end
                 local max_gold_i = table.getn(reward_gold)
-                raw_script(reward_gold[1][1].."-"..reward_gold[max_gold_i][1].." "..locale.gold)
+                raw_script(string.format(locale.gold_amount, reward_gold[1][1].."-"..reward_gold[max_gold_i][1]))
             end
 
             raw_script(newline)
@@ -230,8 +230,8 @@ quest levelup begin
 
                 say(gameforge.levelup._150_say)
                 local sel = select(
-                mob_name(special.levelup_quest[lev][1]).." "..special.levelup_quest[lev][2]..gameforge.levelup._155_say, 
-                mob_name(special.levelup_quest[lev][3]).." "..special.levelup_quest[lev][4]..gameforge.levelup._155_say
+                string.format(gameforge.levelup._155_say, special.levelup_quest[lev][2].."x "..mob_name(special.levelup_quest[lev][1])), 
+                string.format(gameforge.levelup._155_say, special.levelup_quest[lev][4].."x "..mob_name(special.levelup_quest[lev][3]))
                 )
                 
                 
@@ -255,7 +255,7 @@ quest levelup begin
                     raw_script(", "..locale.levelup.random_item)
                 end
                 if lev>=21 then 
-                    raw_script(", "..locale.gold)
+                    raw_script(", "..gameforge.levelup._29_yang)
                 end
                 raw_script(newline)
 
@@ -311,7 +311,7 @@ quest levelup begin
                         end	
 
                         if lev>=21 then 
-                            raw_script(","..locale.gold)
+                            raw_script(","..gameforge.levelup._29_yang)
                         end
 
                         raw_script(newline)

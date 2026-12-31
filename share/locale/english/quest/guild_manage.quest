@@ -25,11 +25,11 @@ quest guild_manage begin
 			say(gameforge.guild_manage._40_say)
 
 			if u_withdrawTime>0 then
-				say(string.format(gameforge.guild_manage._50_say, time_to_str(u_withdrawTime)..gameforge.guild_manage._55_say.. withdrawDelay))
+				say(string.format(gameforge.guild_manage._50_say, time_to_str(u_withdrawTime)..string.format(gameforge.guild_manage._55_say, withdrawDelay)))
 			end
 
 			if u_disbandTime>0 then
-				say(string.format(gameforge.guild_manage._60_say, time_to_str(u_disbandTime)..gameforge.guild_manage._65_say.. disbandDelay))
+				say(string.format(gameforge.guild_manage._60_say, time_to_str(u_disbandTime)..string.format(gameforge.guild_manage._65_say, disbandDelay)))
 			end
 
 			local retryTime1 = u_withdrawTime + withdrawDelay*86400

@@ -4,11 +4,11 @@ quest christmas_santa begin
 			local intro_msg = locale.christmas_santa.intro_msg
 
 			local skill_book_buy_cost = locale.christmas_santa.skill_book_buy_cost
-			local skill_book_msg = locale.christmas_santa.skill_book_msg
+			local skill_book_msg = string.format(locale.christmas_santa.skill_book_msg, skill_book_buy_cost)
 			local skill_book_sold_out_msg = locale.christmas_santa.skill_book_sold_out_msg
 
 			local hairdye_buy_cost = locale.christmas_santa.hairdye_buy_cost
-			local hairdye_msg = locale.christmas_santa.hairdye_msg
+			local hairdye_msg = string.format(locale.christmas_santa.hairdye_msg, hairdye_buy_cost)
 			local hairdye_sold_out_msg = locale.christmas_santa.hairdye_sold_out_msg
 
 			local not_enough_money = locale.christmas_santa.not_enough_money

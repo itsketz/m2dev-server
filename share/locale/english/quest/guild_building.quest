@@ -22,7 +22,7 @@ quest guild_building begin
 		    else
 			local price, owner, guild_level_limit = building.get_land_info(land_id)
 			say_title(gameforge.guild_building._10_sayTitle)
-			say(string.format(gameforge.guild_building._60_say, guild_level_limit, price..locale.gold))
+			say(string.format(gameforge.guild_building._60_say, guild_level_limit, string.format(locale.gold_amount, price)))
 
 			if guild.level(pc.get_guild()) < guild_level_limit then
 			    say_title(gameforge.guild_building._10_sayTitle)

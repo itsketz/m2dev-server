@@ -15,7 +15,7 @@ quest questscroll3 begin
 		local t = table[1]
 		if  t == QUEST_SCROLL_TYPE_KILL_MOB then
 		    say(table[2])
-		    say(color(1,1,0),rt[2],locale.gold," ",locale.exp,rt[3]," ",(rt[4] != 0) and item_name(rt[4]) or ""," ",(rt[5] != 0) and item_name(rt[5]) or ""," ", (rt[6] != 0) and item_name(rt[6]) or "", color(1,1,1))
+		    say(color(1,1,0),string.format(locale.gold_amount, rt[2])," ",locale.exp,rt[3]," ",(rt[4] != 0) and item_name(rt[4]) or ""," ",(rt[5] != 0) and item_name(rt[5]) or ""," ", (rt[6] != 0) and item_name(rt[6]) or "", color(1,1,1))
 		    pc.setqf("idx", idx)
 		    pc.setqf("count", table[5])
 		    pc.setqf("target", mob_vnum(table[4]))
@@ -75,7 +75,7 @@ quest questscroll3 begin
 	    q.done()
 	    local rt = special.questscroll_reward[pc.getqf("idx")]
 	    say(locale.questscroll.finish)
-	    say(rt[2],locale.gold)
+	    say(string.format(locale.gold_amount, rt[2]))
 	    pc.changegold(rt[2])
 	    say(locale.exp ..  " " .. rt[3])
 	    pc.give_exp2(rt[3])
@@ -118,7 +118,7 @@ quest questscroll3 begin
 	    setstate(start)
 	    local rt = special.questscroll_reward[pc.getqf("idx")]
 	    say(locale.questscroll.finish)
-	    say(rt[2],locale.gold)
+	    say(string.format(locale.gold_amount, rt[2]))
 	    pc.changegold(rt[2])
 	    say(locale.exp .. " " .. rt[3])
 	    pc.give_exp2(rt[3])
