@@ -3583,3 +3583,21 @@ Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`ins
 
 ### ⚑ Projektinhaber
 Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`install.py`), Spielkerne neu starten.
+
+## `[B4-16]` — `guild_manage`: GM-Abfrage zeigt ganze Stunden auf eigener Zeile
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 17:51):** „Mache weiter wie du es für sinnvoll erachtest“ (`[B4-18]`, `[B4-17]`, `[B4-16]` nacheinander).
+- **Branch:** `ki`; `main` unverändert. **Commits:** Daten `srv@be22863`, Test `src@244eb96`, Doku dieser Eintrag. Keine Code-, Datenbank- oder Client-Änderung.
+
+### Geändert (`share/locale/english/`)
+- `quest/guild_manage.quest`: Restzeit mit `math.ceil` auf ganze Stunden **aufgerundet** (vorher „47.999722222222“). Aufgerundet, damit bei laufender Sperre nie „0 Stunden“ steht.
+- `translate.lua`: `guild_manage._75_say` beginnt mit `[ENTER]` (wie `translate_de.lua`; dort war keine Textänderung nötig). Die übrigen Sprachen sind unverändert.
+
+### Prüfung
+- `tests/suites/yang/b413.py` erweitert. **Vor** dem Fix 3 von 10 FAIL („47.999444444444“, kein Umbruch im Englischen, de ebenfalls ungerundet), **danach** 10/10 PASS (en: „Remaining time 48 hour(s)“, de: „Verbleibende Zeit: 47 Stunden“).
+- `make.py` mit dem `qc` aus dem Build: ohne Fehler. `check_translate.py` (en, de): 0 Fehler.
+- `tests/run.sh --setup ci` (lokal, ASan): **47/47 PASS**, ASan/UBSan/LSan sauber (deckt den Code-Stand von `[B4-18]` und `[B4-17]`).
+- Nicht getestet: echter Windows-Client.
+
+### ⚑ Projektinhaber
+Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_manage.quest`, `share/locale/english/translate.lua`. Quests neu übersetzen (`make.py`), Spielkerne neu starten.
