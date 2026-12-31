@@ -3476,3 +3476,27 @@ Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/` `christmas_s
 
 ### ⚑ Projektinhaber
 Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_manage.quest`; Quests neu übersetzen (`make.py` im Ordner `quest`), Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
+
+## `[B4-14]` — `game`: `CharacterVectorInteractor::m_bMyBegin` wird immer gesetzt
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 02:50):** „ja“ (`[B4-13]` bis `[B4-15]` nacheinander).
+- **Branch:** `ki`; `main` unverändert. **Commits:** Code + Test `src@5076b11`, `tests/README.md`, Doku dieser Eintrag.
+
+### Ursache
+`CharacterVectorInteractor(const CHARACTER_SET &)` (`src/game/char_manager.cpp`) setzte `m_bMyBegin` nur, wenn `BeginPendingDestroy()` gelang. Lief schon ein Aufschub (in `CHARACTER_MANAGER::Update`, Santa-Schleife), blieb der Wert zufällig; der Destruktor las ihn und rief gegebenenfalls vorzeitig `FlushPendingDestroy()`.
+
+### Geändert
+- `src/game/char_manager.cpp`: Initialisierung `m_bMyBegin(false)` in diesem Konstruktor.
+- Geprüft: der Standardkonstruktor (`char_manager.h`) setzte den Wert schon; `m_bMyBegin` ist das einzige eigene Feld der Klasse. Im Konstruktor von `CHARACTER_MANAGER` sind alle benutzten Zahlen-/Zeigerfelder gesetzt (`dummy1` ist ein ungenutzter Puffer).
+- `tests/suites/yang/b412.py`: `christmas_santa` (en/de, Buch und Beutel, 8 Fälle) läuft jetzt mit.
+
+### Prüfung
+- **Vor** dem Fix (Suite mit Santa, ASan-Build): `UBSan 1` – `char_manager.cpp:1184: runtime error: load of value 32, which is not a valid value for type 'bool'`.
+- **Danach:** Gruppe `yang` sauber; `tests/run.sh --setup ci` (lokal) **44/44 PASS**, ASan/UBSan/LSan sauber.
+- Server-CI: gemeinsam nach `[B4-15]`.
+
+### Beim Lesen gesehen, nicht geändert
+- TODO `[B4-17]` (Zuweisung `i = it->second`).
+
+### ⚑ Projektinhaber
+Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`install.py`), Spielkerne neu starten. Keine neue `db`, keine Migration, keine Quests, kein Client-Update.
