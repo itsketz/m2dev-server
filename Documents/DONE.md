@@ -3376,3 +3376,40 @@ Neue **`db`** aus `ki` einspielen und in der `share/conf/db.txt` des Servers die
 
 ### ⚑ Projektinhaber
 Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_war_bet.quest`, `share/locale/english/translate.lua`, `translate_de.lua`, `translate_fr.lua`; danach Quests neu übersetzen (`make.py` im Ordner `quest`) und die Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
+
+## `[B4-11]` — Wettdialog: Gildenwahl zeigt beide Gilden
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 01:05):** „ja behebe nacheinander“.
+- **Branch:** `ki`; `main` unverändert. **Commits:** Daten `srv@9a7c3ca`, Test `src@086f381`, Doku dieser Eintrag. Kein Server- oder Client-Code geändert.
+
+### Ursache
+`share/locale/english/quest/guild_war_bet.quest`:
+- Z. 40 `select(name1, name1)`: beide Knöpfe zeigten die stärkere Gilde, Knopf 2 wettete aber auf die andere (`bet_guild = g[s][guild_s+1]`).
+- Die Abfrage `guild_s != 3` erwartet einen dritten Eintrag, der fehlte. Der Server wertet ESC als **letzten** Eintrag; ESC wählte damit die zweite Gilde (weiter zum Betragsmenü).
+- Z. 39: `_80_say` bekam **ein** Argument (`Name1.." "..Name2.."with  "..Handicap`); die Texte en/de hatten dafür nur ein `%s` (`[F-04b]`-Notbehelf).
+
+### Geändert (`share/locale/english/`)
+- Z. 40: `select(name1, name2, gameforge.locale.cancel)`. Zuordnung: Knopf 1 → `g[s][2]`, Knopf 2 → `g[s][3]`, Knopf 3/ESC → nichts.
+- Z. 39: `string.format(gameforge.guild_war_bet._80_say, name1, name2, g[s][4])`. `g[s][2]` ist die Gilde mit der höheren Stärke; sie gewinnt die Wette nur mit mindestens `g[s][4]` (Handicap) Punkten Vorsprung (`db` `CGuildWarReserve::End`).
+- `_80_say` in `translate.lua`, `translate_de.lua`, `translate_fr.lua` neu. Die übrigen 11 Sprachen hatten schon drei Platzhalter in der Reihenfolge `%s … %s … %d`. `_45_say` wird nicht mehr benutzt (Schlüssel bleiben).
+
+| Stelle | vorher | nachher |
+|---|---|---|
+| Knöpfe (A stärker) | `A` / `A` | `A` / `B` / `Cancel` bzw. `Abbrechen` |
+| Satz en | `It seems that guild[ENTER]A Bwith  0 has a good chance of winning.[ENTER]Which guild do you want to bet on? ` | `Guild A has a decent chance to defeat guild B[ENTER]by at least 0 point(s).[ENTER]Which guild do you want to bet on? ` |
+| Satz de | `Wie es scheint, besitzt die Gilde[ENTER]A Bmit  0 gute Chancen auf den Sieg.[ENTER]Auf welche Gilde möchtest du setzen? ` | `Wie es scheint, besiegt die Gilde A[ENTER]die Gilde B mit mindestens[ENTER]0 Punkt(en) Vorsprung.[ENTER]Auf welche Gilde möchtest du setzen? ` |
+| Satz fr | 3 Platzhalter für 1 Argument (Lua-Fehler; `fr` inaktiv) | `La guilde A a de bonnes chances de battre[ENTER]la guilde B avec au moins[ENTER]0 point(s) d'avance.[ENTER]Sur quelle guilde voulez-vous parier ? ` |
+
+(Vorher-Stand aus Quest und Texten abgeleitet.)
+
+### Prüfung
+- `check_translate.py`: en + de **0 Fehler**; `--lang fr` meldet zu `guild_war_bet` nichts mehr (7 andere `fr`-Fehler bestehen).
+- Quests mit `qc` über `make.py` in der Testlaufzeit übersetzt.
+- `gwtime` erweitert (A Englisch, B Deutsch): vor dem Fix u. a. Knöpfe `B402B`/`B402B` (FAIL), danach 22/22 PASS: zwei verschiedene Namen, Satz mit Gilden und Handicap, „Cancel“ ohne Wette und Goldabzug, A Knopf 2 → Zeile in `guild_war_bet` mit der zweiten Gilde, B Knopf 1 → erste Gilde.
+- Nicht getestet: echter Windows-Client; Handicap > 0 (Testgilden haben gleiche Stärke).
+
+### Im selben Dialog gesehen, nicht geändert
+- `pc.getqf("info")` wird nirgends erhöht; die Erklärseite erscheint immer.
+
+### ⚑ Projektinhaber
+Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_war_bet.quest`, `share/locale/english/translate.lua`, `translate_de.lua`, `translate_fr.lua`; Quests neu übersetzen (`make.py` im Ordner `quest`), Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
