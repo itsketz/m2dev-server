@@ -3534,3 +3534,31 @@ Die zehn Beschriftungen wurden **nicht** mit `string.format` gefüllt, weil es a
 
 ### ⚑ Projektinhaber
 Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/dragon_soul.quest`; `share/locale/english/translate.lua`, `translate_cz.lua`, `translate_de.lua`, `translate_dk.lua`, `translate_es.lua`, `translate_fr.lua`, `translate_gr.lua`, `translate_hu.lua`, `translate_it.lua`, `translate_nl.lua`, `translate_pl.lua`, `translate_pt.lua`, `translate_ro.lua`, `translate_ru.lua`, `translate_tr.lua`. Quests neu übersetzen (`make.py`), Spielkerne neu starten. Für `[B4-15]` keine neue `db`/`game`, keine Migration, kein Client-Update.
+
+## `[B4-18]` — `game`: Questtitel und Zählernamen werden begrenzt und mit Nullbyte gesendet
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 17:51):** „Mache weiter wie du es für sinnvoll erachtest“ (`[B4-18]`, `[B4-17]`, `[B4-16]` nacheinander).
+- **Branch:** `ki`; `main` unverändert. Keine Client-, Quest- oder Datenbank-Änderung.
+
+### Ursache
+`PC::SendQuestInfoPakcet` (`src/game/questpc.cpp`) schrieb Titel (31 Byte), Uhrname (17), Zählername (17) und Symboldatei (25) mit fester Länge aus `std::string::c_str()`, davor nur `reserve()`:
+
+- Zu lange Texte gingen **ohne Nullbyte** auf die Leitung.
+- Bei kurzen Texten ging **alter bzw. uninitialisierter Speicher** hinter dem Nullbyte an den Client.
+- ASan meldet das nicht selbst, weil `reserve()` den gelesenen Bereich innerhalb der Belegung hält. Sichtbar ist es im Paket: das Füllmuster `0xbe` frisch belegten ASan-Speichers.
+
+Client (`m2dev-client-src`, `RecvQuestInfoPacket`): liest je Feld genau `sizeof` Byte und setzt das letzte Byte auf 0. **Kein Überlesen im Client**, deshalb keine Änderung. Er hätte aber ein UTF-8-Zeichen auf der Grenze zerteilen können.
+
+### Geändert
+- Neu `src/game/quest_packet_text.h`: `CopyQuestPacketText` – liest nie hinter der Quelle, füllt den Rest mit 0, lässt immer ein Nullbyte, kürzt nur an UTF-8-Zeichengrenzen.
+- `src/game/questpc.cpp`: alle vier Textfelder darüber; `reserve()` entfällt. Paketgrößen unverändert.
+- Sichtbarer Unterschied: passende Texte wie vorher; lange sind jetzt schon vom Server auf 30/16/24 Byte gekürzt (der Client zeigte auch bisher höchstens so viel).
+
+### Prüfung
+- Neue Suite `tests/suites/yang/b418.py` (Gruppe `yang`, in `ci`), echte Pakete eines ASan-Kerns, en/de: **vor** dem Fix 8 von 13 FAIL (z. B. „Attacking while riding has fail“ ohne Nullbyte; „The sick brother “ + Nullbyte + `0xbe…`), **danach** 13/13 PASS.
+- Neuer Unit-Test `tests/unit/test_quest_text.cpp` (ASan+UBSan, Quelle ohne Nullbyte exakt auf dem Heap): leer, kurz, genau passend, zu lang, 2/3/4-Byte-Zeichen auf der Grenze, ungültiges UTF-8.
+- Kein Quest setzt derzeit einen Uhrnamen (`set_clock_name`); dieses Feld ist nur über den Unit-Test abgedeckt.
+- Nicht getestet: echter Windows-Client.
+
+### ⚑ Projektinhaber
+Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`install.py`), Spielkerne neu starten. Keine neue `db`, keine Migration, kein Client-Update.
