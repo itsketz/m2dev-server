@@ -24,3 +24,9 @@ SIMPLE_SOCIALID 				= 1
 SAFEBOX_PASSWORD_PEPPER = ""
 // [B4-09] Gildenkrieg: Reservierungsphase (Wettfenster) in Sekunden, 5..3600
 GUILD_WAR_RESERVE_SECONDS = 30
+// [G-11] Teil 3: Schluessel fuer die Hashes der Charakter-Loeschcodes (HMAC-SHA-256, Documents/db.md Abschnitt 4b).
+// Eigener Wert (nicht SAFEBOX_PASSWORD_PEPPER): die Website braucht ihn ebenfalls. GLEICHER Wert in game.txt
+// (DELETE_CODE_PEPPER: ..., Auth), in der Website-Konfiguration (game.delete_code_pepper) und fuer pwhash.
+// Einmal zufaellig erzeugen (openssl rand -hex 32), NIE aendern, sicher aufbewahren, nicht ins Repository.
+// Leer = Hashes ohne Server-Geheimnis + SECURITY WARNING beim Start.
+DELETE_CODE_PEPPER = ""

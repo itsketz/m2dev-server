@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------------
 -- [R2-07]/[G-12]: bereits eingespielte Migrationen erkennen und eintragen
--- Stand: 30.12.2026 (Branch ki, + b5), Uebersicht: README.md in diesem Ordner
+-- Stand: 31.12.2026 (Branch ki, + b5, + g11c), Uebersicht: README.md in diesem Ordner
 --
 -- Seit [R2-07] starten db bzw. Auth nur, wenn jede Pflicht-Migration in
 -- player.schema_migration bzw. account.schema_migration eingetragen ist. Wer eine
@@ -51,6 +51,12 @@ SELECT 'f05b_account_registration' FROM DUAL WHERE
       AND s.TABLE_NAME = 'account' AND s.COLUMN_NAME = 'email' AND s.NON_UNIQUE = 0 AND s.SEQ_IN_INDEX = 1
       AND (SELECT COUNT(*) FROM information_schema.STATISTICS t WHERE t.TABLE_SCHEMA = s.TABLE_SCHEMA
            AND t.TABLE_NAME = s.TABLE_NAME AND t.INDEX_NAME = s.INDEX_NAME) = 1);
+
+-- g11c: Spalte account.delete_code_hash fasst Hashes (>= 110 Zeichen)
+INSERT IGNORE INTO `account`.`schema_migration` (`name`)
+SELECT 'g11c_delete_code_hash' FROM DUAL WHERE
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'account' AND TABLE_NAME = 'account'
+      AND COLUMN_NAME = 'delete_code_hash' AND CHARACTER_MAXIMUM_LENGTH >= 110);
 
 -- ===== Datenbank player =====================================================
 
@@ -108,6 +114,7 @@ SELECT m.`datenbank`, m.`migration`,
        IF(s.`name` IS NULL, CONCAT('FEHLT -> ', m.`migration`, '.sql ausfuehren'), 'eingetragen') AS `stand`
   FROM (SELECT 'account' AS `datenbank`, 'f05a_account_password_argon2id' AS `migration`
         UNION ALL SELECT 'account', 'f05b_account_registration'
+        UNION ALL SELECT 'account', 'g11c_delete_code_hash'
         UNION ALL SELECT 'player', '2b16_highscore'
         UNION ALL SELECT 'player', 'f07b_player_exp_unsigned'
         UNION ALL SELECT 'player', 'f12a_proto_namen_64'

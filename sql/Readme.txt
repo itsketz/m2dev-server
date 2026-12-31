@@ -99,8 +99,14 @@ MySQL/MariaDB PASSWORD() is no longer used by the server files (it does not exis
     ./pwhash --sql <login> > new_account.sql     (login: a-z and 0-9, 2 to 30 characters)
     mariadb -u <admin-user> -p account < new_account.sql
     rm new_account.sql
-  --delete-code <7 to 13 digits> sets social_id (the last 7 digits are the code for deleting a
-  character), otherwise a random 7-digit code is printed on the screen.
+  --delete-code <7 to 13 digits> sets the code for deleting a character (the last 7 digits),
+  otherwise a random 7-digit code is printed on the screen. Since [G-11] part 3 only a hash of the
+  code is stored (column delete_code_hash, social_id stays empty); pwhash needs the key
+  DELETE_CODE_PEPPER for it: --pepper-file share/conf/db.txt (or environment DELETE_CODE_PEPPER).
+  New delete code for an existing account: ./pwhash --reset-delete-code <login> --pepper-file
+  share/conf/db.txt (prints the code once on the screen and an UPDATE line). Check that db, auth,
+  website and pwhash use the same key: ./pwhash --key-id --pepper-file share/conf/db.txt must print
+  the "key id" from the db and auth syslog. Details: Documents/db.md section 4b.
   New password for an existing account: ./pwhash --update <login> (prints an UPDATE line).
   Passwords: 1 to 16 characters (the client sends at most 16), ASCII recommended.
 - The account "admin" in account.sql still has an old PASSWORD() hash (converted at its first login);
