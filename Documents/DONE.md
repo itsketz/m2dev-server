@@ -3529,7 +3529,7 @@ Die zehn Beschriftungen wurden **nicht** mit `string.format` gefüllt, weil es a
 - Nur statisch geprüft (`E-NOFORMAT`, `qc`): übrige Fundstellen in `main_quest_lv91`–`97` und `main_quest_flame_lv99`–`105`, die Sprachen außer en/de.
 - `check_translate.py`: en + de **0 Fehler**. Die übrigen Sprachen haben ältere `E-FORMAT`/`E-TYPE`-Befunde (Befundliste vor und nach diesem Eintrag gleich), TODO `[B4-19]`.
 - `tests/run.sh --setup ci` (lokal, ASan): **45/45 PASS**, ASan/UBSan/LSan sauber.
-- Server-CI `52897205101` (`src@8b7a138`, deckt `[B4-13]` bis `[B4-15]`): läuft bei Redaktionsschluss.
+- Server-CI `52897205101` (`src@8b7a138`, deckt `[B4-13]` bis `[B4-15]`): Windows (MSVC), FreeBSD (clang 23) und Linux (ASan+UBSan, 45/45) grün; clang 0 Warnungen, MSVC 471 wie im Lauf `52875755735` (je Datei und Warnnummer gleich); Linux-Job 42 von 55 Minuten.
 - Nicht getestet: echter Windows-Client.
 
 ### ⚑ Projektinhaber
