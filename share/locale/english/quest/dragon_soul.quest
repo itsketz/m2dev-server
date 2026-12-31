@@ -60,7 +60,7 @@ quest dragon_soul begin
 				say(gameforge.dragon_soul._1190_say)
 			-- MR-12: -- END OF -- Check min level for Dragonsoul qualification
 			elseif pc.count_item(gemstone) >= gemstone_need_count then
-				say(gameforge.dragon_soul._1070_say)
+				say(string.format(gameforge.dragon_soul._1070_say, 9))
 
 				pc.remove_item(gemstone, gemstone_need_count)
 				ds.give_qualification()

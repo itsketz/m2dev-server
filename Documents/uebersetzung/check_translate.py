@@ -27,6 +27,10 @@ Fehler (Rückgabewert 1):
   E-CONCAT   Text mit Platzhalter (%s, %d, ... in irgendeiner translate*.lua) wird von einer Quest ohne
              string.format angehängt: mit `..` oder als weiteres Argument von say/say_title/say_reward/
              raw_script (der Platzhalter stünde wörtlich im Dialog, [B4-12]). Immer alle Sprachen.
+  E-NOFORMAT Text mit Platzhalter wird von einer Quest direkt ausgegeben, also nicht als erstes Argument von
+             string.format (say, say_title, q.set_counter_name, send_letter, ..., [B4-15]). Gezählt werden nur
+             Platzhalter ohne Flags (%s, %d, %.1f), damit z. B. ungarisch „100%-os“ nicht zählt. Ausgenommen
+             ist die reine Zuweisung in locale.lua. Immer alle Sprachen.
 Warnungen (kein Fehler):
   W-MISSING  Schlüssel fehlt in der Sprache (Server zeigt Englisch)
   W-EXTRA    Schlüssel nur in der Sprache (nie benutzt, solange er in translate.lua fehlt)
@@ -290,6 +294,8 @@ def scan_all_keys():
 # echter Platzhalter; ohne Leerzeichen-Flag, damit "10% of" nicht zählt
 PLACEHOLDER = re.compile(r'%[-+#0]*\d*(?:\.\d+)?[cdiouxXaAfeEgGsq]')
 SAY_CALLS = ('say', 'say_title', 'say_reward', 'raw_script')
+# fuer E-NOFORMAT ohne Flags
+PLAIN_PLACEHOLDER = re.compile(r'%\d*(?:\.\d+)?[cdiouxXfgsq]')
 
 
 def strip_code(text):
@@ -335,14 +341,15 @@ def enclosing_call(code, pos):
 
 
 def scan_concat():
-    """-> [(schlüssel, datei, zeile, sprachen)] Platzhalter-Texte, die ohne string.format angehängt werden."""
+    """-> [(art, schlüssel, datei, zeile, sprachen)] Platzhalter-Texte, die angehängt (E-CONCAT) oder direkt
+    ausgegeben werden (E-NOFORMAT)."""
     keys = {}
     for f in sorted(os.listdir(LOCALE_DIR)):
         m = re.fullmatch(r'translate(?:_([a-z]+))?\.lua', f)
         if m:
             for k, (text, _no) in load(os.path.join(LOCALE_DIR, f), [], m.group(1) or 'en')[0].items():
                 if PLACEHOLDER.search(text.replace('%%', '')):
-                    keys.setdefault(k, []).append(m.group(1) or 'en')
+                    keys.setdefault(k, {})[m.group(1) or 'en'] = text
     locale_map = {}
     lpath = os.path.join(QUEST_DIR, 'locale.lua')
     if os.path.exists(lpath):
@@ -370,7 +377,13 @@ def scan_concat():
                 name, several = enclosing_call(code, m.start())
                 bad = several and name in SAY_CALLS and before.endswith(('(', ',')) and after.startswith((',', ')'))
             if bad:
-                found.append((key, f, code.count('\n', 0, m.start()) + 1, keys[key]))
+                found.append(('E-CONCAT', key, f, code.count('\n', 0, m.start()) + 1, keys[key]))
+                continue
+            if re.search(r'string\.format\s*\($', before) or (f == 'locale.lua' and (before.endswith('=') or re.match(r'=(?!=)', after))):
+                continue
+            plain = [l for l, t in keys[key].items() if PLAIN_PLACEHOLDER.search(t.replace('%%', ''))]
+            if plain:
+                found.append(('E-NOFORMAT', key, f, code.count('\n', 0, m.start()) + 1, plain))
     return found
 
 
@@ -404,9 +417,9 @@ def check(langs, list_missing=False):
 
     used_keys = scan_all_keys()
 
-    for key, f, no, with_ph in scan_concat():
-        findings.append(('E-CONCAT', 'all', key, no, '%s:%d hängt den Text ohne string.format an (Platzhalter in: %s)'
-                         % (f, no, ' '.join(with_ph))))
+    for kind, key, f, no, with_ph in scan_concat():
+        what = 'hängt den Text ohne string.format an' if kind == 'E-CONCAT' else 'gibt den Text ohne string.format aus'
+        findings.append((kind, 'all', key, no, '%s:%d %s (Platzhalter in: %s)' % (f, no, what, ' '.join(with_ph))))
 
     # Formate: jede Sprache gegen die Aufrufstellen (Lua-Fehler "no value", ungültige Umwandlung)
     for lang, d, tab in langs_data:
