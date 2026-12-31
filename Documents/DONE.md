@@ -3562,3 +3562,24 @@ Client (`m2dev-client-src`, `RecvQuestInfoPacket`): liest je Feld genau `sizeof`
 
 ### ⚑ Projektinhaber
 Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`install.py`), Spielkerne neu starten. Keine neue `db`, keine Migration, kein Client-Update.
+
+## `[B4-17]` — `game`: Lösch-Aufschub gilt auch für Schleifen außerhalb von `Update`
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 17:51):** „Mache weiter wie du es für sinnvoll erachtest“ (`[B4-18]`, `[B4-17]`, `[B4-16]` nacheinander).
+- **Branch:** `ki`; `main` unverändert. Keine Client-, Quest- oder Datenbank-Änderung.
+
+### Ursache
+- Gedacht: `CharacterVectorInteractor` hält eine Kopie der Figurenzeiger; solange es lebt, merkt sich `DestroyCharacter` die Figuren nur vor, der Destruktor löscht sie.
+- `GetCharactersByRaceNum` (`src/game/char_manager.cpp`) machte `i = it->second`: Der nicht-`explicit` Konstruktor baute ein temporäres Objekt, das den Aufschub begann; die implizite Zuweisung kopierte Zeiger **und** `m_bMyBegin`; der Destruktor des temporären Objekts beendete den Aufschub sofort wieder. Die Schleife des Aufrufers lief ohne Aufschub, `i` beendete ihn später ein zweites Mal.
+- Folgen heute: keine nachgewiesene. Die betroffenen Schleifen (Santa, Weihnachtsbaum, Feuerwerkshändler, Event-NPC, Gebäude-NPC 20040) laufen über die eigene Kopie, und das Löschen einer dieser Figuren löscht keine andere aus derselben Menge. Deshalb kein ASan-Szenario.
+
+### Geändert
+`src/game/char_manager.h`/`.cpp`: Konstruktor aus `CHARACTER_SET` durch `Assign()` ersetzt (kein temporäres Objekt), Kopieren und Zuweisen verboten (`= delete`). Unterschied im Verhalten: Löschungen in diesen Schleifen passieren jetzt am Ende des Blocks statt sofort, wie es `Update` schon immer tat.
+
+### Prüfung
+- Neue Suite `tests/suites/yang/b417.py` (Gruppe `yang`, in `ci`): zwei Santas, `/xmas_santa 0`. **Vor** dem Fix kein gesammelter Flush (sofort gelöscht, 2 von 5 FAIL), **danach** `FlushPendingDestroy size 2` und 5/5 PASS.
+- `tests/run.sh --setup ci` (lokal, ASan): 46 von 47 PASS, ASan/UBSan/LSan sauber. Einziger FAIL: `b4_gmquery`, dort lagen schon die neuen, noch nicht übernommenen Erwartungen für `[B4-16]`. Gruppe `yang` ohne diese Änderung erneut: 6/6 PASS.
+- Neu TODO `[B4-20]` (Santa-Event, nur Code gelesen).
+
+### ⚑ Projektinhaber
+Neue `game` bauen (`ki`, `m2dev-server-src`), in `m2dev-server` einspielen (`install.py`), Spielkerne neu starten.
