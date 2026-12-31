@@ -3413,3 +3413,41 @@ Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_war_bet.
 
 ### ⚑ Projektinhaber
 Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_war_bet.quest`, `share/locale/english/translate.lua`, `translate_de.lua`, `translate_fr.lua`; Quests neu übersetzen (`make.py` im Ordner `quest`), Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
+
+## `[B4-12]` — Quests: Yang-Platzhalter formatiert
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 01:05):** „ja behebe nacheinander“.
+- **Branch:** `ki`; `main` unverändert. **Commits:** Daten `srv@a405d57`, Test `src@78e92a9`, Doku dieser Eintrag. Kein Server- oder Client-Code geändert.
+
+### Ursache
+Quests hängten Texte mit Platzhaltern an (`..` bzw. weiteres Argument von `say`), statt sie mit `string.format` zu füllen. `gameforge.locale.gold` (`"Yang: %d "`) wurde **nirgends** formatiert benutzt, alle Verwendungen hängten ihn an. Der Schlüssel bleibt unverändert, ist jetzt aber unbenutzt.
+
+### Geändert (`share/locale/english/`)
+| Fundstelle | vorher en / de | nachher en / de |
+|---|---|---|
+| `guild_building.quest:25` Grundstückspreis | `65000000Yang: %d ` / `65000000Yang ` | `65000000 Yang` / `65000000 Yang` |
+| `levelup.quest:64` Spanne | `… Yang: %d ` / `… Yang ` | `20000-100000 Yang` (beide) |
+| `levelup.quest:258`, `:314` Belohnungsliste | `, Yang: %d ` / `, Yang ` | `, Yang` bzw. `,Yang` (neuer Schlüssel `levelup._29_yang`) |
+| `levelup.quest:233/234` Zielknöpfe | `<Monster> 10Kill %s. ` / `<Monster> 10töten ` | `Kill 10x <Monster>. ` / `10x <Monster> töten ` |
+| `questscroll1`–`4.quest` (je 3 Stellen) | `1500Yang: %d ` / `1500Yang ` | `1500 Yang` |
+| `locale.lua` + `christmas_santa.quest` Preise | `10000This skill book will cost you %d Yang…` / `10000Yang kostet dich…` | `This skill book will cost you 10000 Yang…` / `10000 Yang kostet dich…` (ebenso Haarfarbe/Beutel) |
+| `guild_manage.quest:28/32` (GM) | en `Abgezogene Zeit Tag ` (ohne Datum), de `…: <Datum>[ENTER]Wartezeit:  3: Tag)  ` | en `Time of leaving: <Datum> [ENTER]Waiting time: 3 day(s) `, de `Austrittszeitpunkt: <Datum> [ENTER]Wartezeit: 3 Tag(e) ` (Auflösung ebenso) |
+
+(„vorher“ aus Code und Texten abgeleitet.)
+
+- Neue Schlüssel en/de: `gameforge.locale.gold_amount = "%s Yang"` (Alias `locale.gold_amount`), `gameforge.levelup._29_yang = "Yang"`; andere Sprachen fallen auf Englisch zurück (`[F-04b]`).
+- Geänderte Texte: `levelup._155_say` de `"%s töten "`, fr `"Tuer %s "`; `christmas_santa.skill_book_msg`/`hairdye_msg` de mit `%d`; `guild_manage._50/_55/_60/_65_say` en/de; `_55/_65` in cz, dk, es, fr, hu, it, nl, pt, tr um `%s` ergänzt (sonst fiele die Wartezeit weg).
+- `check_translate.py`: neue Regel **`E-CONCAT`** – ein Text, der in irgendeiner `translate*.lua` einen Platzhalter enthält, darf in Quests nicht mit `..` oder als weiteres Argument von `say`/`say_title`/`say_reward`/`raw_script` angehängt werden. Auf den Stand vor diesem Eintrag angewendet: 22 Befunde, jetzt 0.
+- `_80_say` französisch (Platzhalterzahl) ist mit `[B4-11]` erledigt.
+
+### Prüfung
+- `check_translate.py`: en + de **0 Fehler** (`--lang fr`: 7 ältere `fr`-Fehler, `fr` inaktiv).
+- Neue Gruppe `yang` (in `ci`; `tests/suites/yang/b412.py`, A Englisch, B Deutsch): `guild_building`, `guild_manage`, `levelup` (Knöpfe, Yang-Zeile, Spanne, nach Neuanmeldung) ohne wörtliche Platzhalter, 21 Fälle PASS.
+- `christmas_santa` einmalig lokal mit derselben Suite geprüft (en/de, Buch und Beutel: 8/8 PASS), **nicht** in der CI: ein Santa in der Welt löst den UBSan-Fund `[B4-14]` aus.
+- `questscroll1`–`4`: **nicht** zur Laufzeit geprüft – ihre Namen stehen nicht in `questnpc.txt`, die `use`-Skripte laufen nie; nur statisch (`E-CONCAT`) und Übersetzen mit `qc`.
+- `tests/run.sh --setup ci` (lokal): **43/43 PASS**, ASan/UBSan/LSan sauber.
+- Server-CI `52875755735` (`src@78e92a9`, deckt `[B4-11]` und `[B4-12]`): Windows (MSVC), FreeBSD (clang 23) und Linux (ASan+UBSan, 43/43) grün; Linux-Job 40 von 55 Minuten. Kein C++ geändert, Warnungen nicht neu verglichen.
+- Nicht getestet: echter Windows-Client; andere Sprachen als en/de.
+
+### ⚑ Projektinhaber
+Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/` `christmas_santa.quest`, `guild_building.quest`, `guild_manage.quest`, `levelup.quest`, `questscroll1.quest`–`questscroll4.quest`, `locale.lua`; `share/locale/english/translate.lua`, `translate_cz.lua`, `translate_de.lua`, `translate_dk.lua`, `translate_es.lua`, `translate_fr.lua`, `translate_hu.lua`, `translate_it.lua`, `translate_nl.lua`, `translate_pt.lua`, `translate_tr.lua`. Quests neu übersetzen (`make.py`), Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
