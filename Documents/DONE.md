@@ -3451,3 +3451,28 @@ Quests hängten Texte mit Platzhaltern an (`..` bzw. weiteres Argument von `say`
 
 ### ⚑ Projektinhaber
 Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/` `christmas_santa.quest`, `guild_building.quest`, `guild_manage.quest`, `levelup.quest`, `questscroll1.quest`–`questscroll4.quest`, `locale.lua`; `share/locale/english/translate.lua`, `translate_cz.lua`, `translate_de.lua`, `translate_dk.lua`, `translate_es.lua`, `translate_fr.lua`, `translate_hu.lua`, `translate_it.lua`, `translate_nl.lua`, `translate_pt.lua`, `translate_tr.lua`. Quests neu übersetzen (`make.py`), Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
+
+## `[B4-13]` — `guild_manage`: Wartezeit anderer Spieler wird richtig gelesen
+
+- **Zeit:** 31.12.2026 (Europe/Berlin) · **Auftrag (Projektinhaber 31.12.2026 02:50):** „ja“ (`[B4-13]` bis `[B4-15]` nacheinander).
+- **Branch:** `ki`; `main` unverändert. **Commits:** Daten `srv@b862f9f`, Test `src@7ab9c85`, Doku dieser Eintrag. Kein Server- oder Client-Code geändert.
+
+### Ursache
+`pc.select(vid)` (`pc_select_vid`) wechselt nur auf das `PC`-Objekt des anderen Spielers. `pc.getqf`/`pc.setqf` bilden den Flagnamen aus dem **laufenden Quest dieses Objekts** (`GetCurrentQuestName()`), beim anderen Spieler also leer – gelesen wurde `.new_withdraw_time` statt `guild_manage.new_withdraw_time`. Ergebnis: immer „Immediate registration possible“. Über sich selbst funktionierte die Abfrage.
+
+### Geändert
+`share/locale/english/quest/guild_manage.quest`:
+- Z. 17/18: `pc.getqf("new_…_time")` → `pc.getf("guild_manage","new_…_time")` (vorhandene Funktion `pc_get_another_quest_flag`, voller Flagname).
+- Z. 54/55 (nur Testserver, Knopf „Immediate adjustment“, derselbe Fehler beim Schreiben): `pc.setqf` → `pc.setf("guild_manage",…)`.
+- Keine Texte geändert.
+
+### Prüfung
+- Neue Suite `tests/suites/yang/b413.py` (Gruppe `yang`, in `ci`), GM `KiTest` fragt nach `KiEmp2`: **vor** dem Fix 4 von 8 FAIL („Immediate registration possible“ trotz Austritt vor 1 Tag), **danach** 8/8 PASS: Austrittszeitpunkt, „Waiting time: 3 day(s)“, Restzeit 47,999… Stunden; Auflösung mit 7 Tagen; Spieler ohne Flags „sofort möglich“ (auch wenn der Fragende selbst Flags hat); Abfrage über sich selbst.
+- Testserver-Zweig einmalig lokal mit `TEST_SERVER: 1` (`conf/game.txt`): nach „Immediate adjustment“ zeigt die erneute Abfrage „Immediate registration possible“, Flags stehen als `guild_manage.new_*_time` in der Tabelle `quest` (2/2 PASS).
+- `check_translate.py`: en + de **0 Fehler**. Quests mit `qc` über `make.py` übersetzt (Testlaufzeit).
+- `tests/run.sh --setup ci` (lokal, ASan): **44/44 PASS**, ASan/UBSan/LSan sauber.
+- Server-CI: gemeinsam nach `[B4-15]` (siehe dort).
+- Nicht getestet: echter Windows-Client. Der abgefragte Spieler muss wie bisher auf demselben Kern sein (`find_pc_by_name`).
+
+### ⚑ Projektinhaber
+Aus `ki` (`m2dev-server`) einspielen: `share/locale/english/quest/guild_manage.quest`; Quests neu übersetzen (`make.py` im Ordner `quest`), Spielkerne neu starten. Keine neue `db`/`game`, keine Migration, kein Client-Update.
